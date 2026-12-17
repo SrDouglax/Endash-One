@@ -1,0 +1,101 @@
+# Endash One design
+
+The visual and interaction rules of the interface. It complements [vision.md](vision.md), which explains what the product does, and [architecture.md](architecture.md), which explains how it is built.
+
+## Principles
+
+- **Minimal.** The default theme is very minimal. The canvas and the agents are the content, and everything else stays out of the way.
+- **Neutral.** The palette is neutral. Color is rare and always carries meaning, mainly the action types in the tree.
+- **Alive.** Everything is animated, with short, purposeful motion that shows state, never decoration. Motion is what sets the interface apart, and it must look beautiful and professional.
+- **Yours.** Every visual decision is a design token, so themes can replace any of it.
+
+## Layout
+
+- The main view is a canvas, like Miro but with agents.
+- The default layout is an agent tree flowing from top to bottom, with the main agent at the top and its subagents below, usually one per folder.
+- Branches can be collapsed, minimized or expanded. Cross links between branches are drawn on top of the tree.
+- The main agent's composer (message box, attachments, input controls) always sits on the canvas.
+- Clicking an agent opens a side panel on the right with its full context, what it received and sent, and a composer to talk to it.
+- The approval inbox gathers approval requests from all agents and highlights the requesting node in the tree.
+
+## Agent nodes
+
+Each node shows, at a glance,
+- the agent's name and model,
+- the provider's official icon,
+- a badge when it runs through a subscription harness or ACP ("via Claude Code"),
+- its state, through the status line,
+- its remaining credit, going down as it works, and an over budget mark when it runs out,
+- its attached folder, when it has one.
+
+Details stay in the side panel, not on the node.
+
+## Edges and action types
+
+Edges between agents are animated. Each action type has its own color, shape, icon and way of moving along the line.
+
+| Action | Direction |
+|---|---|
+| Create agent | Parent to child |
+| Send task | Parent to child |
+| Return result | Child to parent |
+| Ask the parent | Child to parent |
+| Consult another branch | Across branches |
+
+- The tree shows that an action happened, not its content.
+- At most five colors in the action palette, each action also told apart by shape and icon, never by color alone.
+- The exact colors, shapes and motion are decided in the prototype.
+- The set of action types grows as the product evolves.
+
+## The status line
+
+The en dash is the logo and also the status indicator. Instead of three dots, the single line animates in a specific way for each state.
+
+| State | Meaning |
+|---|---|
+| Idle | Waiting for a task |
+| Thinking | Reasoning before acting |
+| Using a tool | Running a tool or command |
+| Waiting for you | Needs your answer or approval |
+| Delegating | Creating or briefing a subagent |
+| Finishing | Told to finish now, wrapping up |
+| Done | Task returned |
+| Error | Something failed |
+| Over budget | Credit ran out |
+
+Each animation is defined in the prototype. Every one starts from the idle line and returns to it.
+
+## Motion
+
+- Motion has a job, which is to show where something came from and went, confirm that an action happened, or show hierarchy.
+- Never linear. Ease out for entrances, ease in for exits, ease in out for changes in place, springs for anything you drag or touch.
+- Durations of 100 to 200 ms for micro interactions, 200 to 350 ms for components, 300 to 500 ms for large layout changes.
+- Animate only transform and opacity. GPU layers (`will-change: transform`) are turned on only for nodes that are animating and removed afterwards.
+- Motion never blocks interaction and can be interrupted at any time.
+- Built with the Motion library.
+
+## Accessibility
+
+- A reduced motion mode, which also follows the system setting and replaces motion with simple fades.
+- Nothing flashes more than three times per second.
+- Action types and states are told apart by shape and icon as well as color.
+- Contrast meets WCAG AA, focus is always visible, and the canvas, nodes, panel and inbox work with the keyboard and screen readers. This is one reason the canvas is drawn with DOM and SVG (React Flow) and not a bitmap canvas.
+
+## Themes
+
+- Light and dark, following the system setting by default.
+- A theme is a file of design tokens (colors, fonts, spacing, radii, motion durations and easings) that turns into CSS variables.
+- Spacing on a 4 px grid.
+- One well chosen sans serif typeface for the interface.
+
+## Icons
+
+- Providers and external services (Claude, OpenAI, Google, OpenRouter, MCP servers and others) use their official icons, taken from their brand kits and used as their guidelines allow, never imitations drawn by us.
+- Interface icons come from a single consistent icon set.
+
+## Writing
+
+- Short, functional, active voice, named from the user's side.
+- No en dash or em dash anywhere in the interface. Avoid colons.
+- No eyebrow text, the small uppercase label above a title. A section that needs a name gets a real title, or none.
+- Data is always humanized. No raw identifiers or event names on screen.

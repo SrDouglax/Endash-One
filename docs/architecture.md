@@ -124,6 +124,12 @@ The interface and future clients talk to the backend through JSON-RPC over WebSo
 - A subscription to the event stream that drives the tree, panels and inbox.
 - The same protocol later serves web and mobile, with a separate authentication design for remote access.
 
+## Code style
+
+Object-oriented wherever it fits. Modules, services, adapters, stores and plugins are classes that implement typed interfaces and receive their dependencies through the constructor. Plain functions stay for small pure helpers, and React components stay functional.
+
+No comments in the code. Names and types carry the meaning.
+
 ## Main libraries
 
 - **Canvas.** React Flow, used only as the drawing layer. The agent tree lives in Endash One's own state, so the library can be replaced later. Nodes and edges are Endash One's own React components. GPU layers (`will-change: transform`) are turned on only for nodes that are animating, and motion sticks to transform and opacity.

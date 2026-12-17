@@ -114,6 +114,8 @@ You should be able to bring skills, instructions and memory from other agents in
 
 ## Interface
 
+The detailed visual and interaction rules live in [design.md](design.md).
+
 The main view is a canvas, like Miro but with agents. Its default layout is an agent tree that flows from top to bottom.
 
 - The main agent sits at the top.
@@ -146,6 +148,7 @@ The tree is where you follow what was delegated to other agents.
 
 - The default theme is very minimal, in light and dark versions, following the system setting by default.
 - Everything is animated, with short, purposeful motion that shows state, never decoration. Motion is what sets the interface apart, and the result must look beautiful and professional.
+- Providers and external services (Claude, OpenAI, Google, OpenRouter, MCP servers and others) are shown with their official icons, taken from their brand kits and used as their guidelines allow, never with imitations drawn by us.
 - The palette is neutral. Color is used sparingly, mainly where it carries meaning, such as the action types in the tree.
 
 Accessibility comes built in.
