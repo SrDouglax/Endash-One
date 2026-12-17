@@ -1,0 +1,36 @@
+body {
+  margin: 0;
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+
+h1 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+}
+
+p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+p::before {
+  content: "";
+  width: 20px;
+  height: 4px;
+  background: currentColor;
+}
+
+[data-status="connected"]::before {
+  background: light-dark(#177446, #65d69b);
+}
+
+[data-status="disconnected"]::before {
+  background: light-dark(#b32b2b, #ff918c);
+}

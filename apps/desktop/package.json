@@ -1,0 +1,28 @@
+{
+  "name": "@endash/desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "productName": "Endash One",
+  "main": "./out/main/index.js",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@endash/backend": "workspace:*",
+    "@endash/protocol": "workspace:*",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "45.8.1",
+    "electron-vite": "6.0.0",
+    "vite": "8.4.4"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "endash-one",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": { "node": ">=24.14.0" },
+  "scripts": {
+    "dev": "pnpm --filter @endash/backend... build && pnpm --filter @endash/desktop dev",
+    "dev:backend": "pnpm --filter @endash/backend... build && node packages/backend/dist/standalone.js",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "typescript": "7.1.2"
+  }
+}
