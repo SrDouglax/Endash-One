@@ -2,7 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { useI18n } from "../../runtime/context";
 import { Button } from "./Button";
 
-export type ErrorScope = "app" | "region";
+export type ErrorScope = "app" | "region" | "step";
 
 export interface ErrorBoundaryProps {
   readonly scope?: ErrorScope;
@@ -54,8 +54,8 @@ function ErrorFallback({ scope, className, dismiss, onRetry }: ErrorFallbackProp
   const { t } = useI18n();
   return (
     <div className={["ed-fallback", `ed-fallback--${scope}`, className].filter(Boolean).join(" ")} role="alert">
-      <p className="ed-fallback__title">{t(scope === "app" ? "app.crash.appTitle" : "app.crash.title")}</p>
-      <p className="ed-fallback__detail">{t("app.crash.detail")}</p>
+      <p className="ed-fallback__title">{t(scope === "app" ? "app.crash.appTitle" : scope === "step" ? "app.crash.stepTitle" : "app.crash.title")}</p>
+      <p className="ed-fallback__detail">{t(scope === "step" ? "app.crash.stepDetail" : "app.crash.detail")}</p>
       <div className="ed-fallback__actions">
         <Button tone={scope === "app" ? "primary" : "secondary"} onClick={onRetry}>
           {t("app.retry")}

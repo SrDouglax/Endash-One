@@ -292,6 +292,13 @@ export function ImportStep() {
     if (on) next.add(source);
     else next.delete(source);
     setChosen(next);
+    if (on) {
+      setPicks((current) => {
+        const rest = { ...current };
+        delete rest[source];
+        return rest;
+      });
+    }
   };
 
   return (
@@ -301,12 +308,20 @@ export function ImportStep() {
           {SOURCES.map((source) => {
             const preview = previews[source];
             const counts = typeof preview === "object" ? Object.entries(preview.counts).filter(([, count]) => count > 0) : [];
+            const pick = typeof preview === "object" ? pickOf(preview) : null;
+            const on = selected.has(source) && counts.length > 0;
+            const full = counts.reduce((sum, [, count]) => sum + count, 0);
+            const picked = typeof preview === "object" && pick ? pickedTotal(preview, pick) : 0;
             const summary =
               preview === "loading" || preview === undefined
                 ? t("services.loading")
                 : counts.length === 0
                   ? t("onboarding.import.nothing")
-                  : counts.map(([kind, count]) => t(`services.imports.kind.${importKind(kind)}`, { count }));
+                  : counts.map(([kind, count]) => {
+                      const label = t(`services.imports.kind.${importKind(kind)}`, { count });
+                      const part = on && pick && typeof preview === "object" ? pick.chosen(kind, preview.items.filter((item) => item.kind === kind), count) : count;
+                      return part < count ? t("services.imports.partOf", { count: part, kind: label }) : label;
+                    });
             const choosable = typeof preview === "object" && preview.totalItems > 0 && selected.has(source);
             const expanded = choosable && open === source;
             return (
@@ -314,7 +329,8 @@ export function ImportStep() {
                 <div className="ed-onboarding__source-head">
                   <label className="ed-check">
                     <Checkbox
-                      checked={selected.has(source) && counts.length > 0}
+                      checked={on && picked >= full}
+                      indeterminate={on && picked > 0 && picked < full}
                       disabled={counts.length === 0}
                       onChange={(event) => toggle(source, event.target.checked)}
                     />

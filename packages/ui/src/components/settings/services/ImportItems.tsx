@@ -111,12 +111,12 @@ function ImportGroup({
         <Checkbox
           checked={chosen === total}
           indeterminate={chosen > 0 && chosen < total}
-          aria-label={`${label}, ${t("services.imports.selectedOf", { count: chosen, total })}`}
+          aria-label={`${label}, ${t("services.imports.selectedOf", { chosen, count: total })}`}
           onChange={(event) => onChange(pick.withKind(kind, entries, event.target.checked))}
         />
         <button type="button" className="ed-import-group__toggle" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((value) => !value)}>
           <span className="ed-import-group__name">{label}</span>
-          <span className="ed-import-group__count">{chosen === total ? total : t("services.imports.selectedOf", { count: chosen, total })}</span>
+          <span className="ed-import-group__count">{chosen === total ? total : t("services.imports.selectedOf", { chosen, count: total })}</span>
           <ChevronDown className="ed-import-group__chevron" aria-hidden="true" />
         </button>
       </div>

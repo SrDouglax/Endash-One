@@ -15,6 +15,8 @@ export const ptBR = {
       appTitle: "Algo deu errado",
       detail: "Seus agentes continuam rodando. Tente de novo e, se repetir, recarregue a janela.",
       reload: "Recarregar janela",
+      stepTitle: "Esta etapa não carregou",
+      stepDetail: "Tente de novo, ou pule e ajuste isso depois nas Configurações.",
     },
   },
   state: {
@@ -721,7 +723,8 @@ export const ptBR = {
         skill: "Habilidades",
         memory: "Memórias",
       },
-      selectedOf: "{count} de {total} selecionados",
+      selectedOf: { one: "{chosen} de {count} selecionado", other: "{chosen} de {count} selecionados" },
+      partOf: "{count} de {kind}",
       scope: {
         project: "Este projeto",
         home: "Sua pasta pessoal",

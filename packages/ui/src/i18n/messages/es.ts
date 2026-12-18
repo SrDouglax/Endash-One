@@ -15,6 +15,8 @@ export const es = {
       appTitle: "Algo salió mal",
       detail: "Tus agentes siguen funcionando. Reintenta y, si se repite, recarga la ventana.",
       reload: "Recargar ventana",
+      stepTitle: "Este paso no se cargó",
+      stepDetail: "Reintenta, o sáltalo y ajústalo luego en la Configuración.",
     },
   },
   state: {
@@ -721,7 +723,8 @@ export const es = {
         skill: "Habilidades",
         memory: "Memorias",
       },
-      selectedOf: "{count} de {total} seleccionados",
+      selectedOf: { one: "{chosen} de {count} seleccionado", other: "{chosen} de {count} seleccionados" },
+      partOf: "{count} de {kind}",
       scope: {
         project: "Este proyecto",
         home: "Tu carpeta personal",

@@ -15,6 +15,8 @@ export const ru = {
       appTitle: "Что-то пошло не так",
       detail: "Ваши агенты продолжают работать. Повторите, а если ошибка вернётся, перезагрузите окно.",
       reload: "Перезагрузить окно",
+      stepTitle: "Этот шаг не загрузился",
+      stepDetail: "Повторите или пропустите его и настройте позже в настройках.",
     },
   },
   state: {
@@ -772,7 +774,8 @@ export const ru = {
         skill: "Навыки",
         memory: "Память",
       },
-      selectedOf: "Выбрано {count} из {total}",
+      selectedOf: "Выбрано {chosen} из {count}",
+      partOf: "{count} из {kind}",
       scope: {
         project: "Этот проект",
         home: "Ваша домашняя папка",

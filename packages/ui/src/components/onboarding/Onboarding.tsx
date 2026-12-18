@@ -155,7 +155,7 @@ export function Onboarding() {
                 <Anchor onMount={anchor} />
                 <StepHeading step={step} />
                 <CommitContext.Provider value={register}>
-                  <ErrorBoundary resetKey={step}>
+                  <ErrorBoundary scope="step" resetKey={step}>
                     <Step />
                   </ErrorBoundary>
                 </CommitContext.Provider>

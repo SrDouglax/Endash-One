@@ -12,6 +12,8 @@ export const en = {
       appTitle: "Something went wrong",
       detail: "Your agents keep running. Try again, and if it repeats, reload the window.",
       reload: "Reload window",
+      stepTitle: "This step did not load",
+      stepDetail: "Try again, or skip it and set this up later in Settings.",
     },
   },
   state: {
@@ -718,7 +720,8 @@ export const en = {
         skill: "Skills",
         memory: "Memories",
       },
-      selectedOf: "{count} of {total} selected",
+      selectedOf: "{chosen} of {count} selected",
+      partOf: "{count} of {kind}",
       scope: {
         project: "This project",
         home: "Your home folder",

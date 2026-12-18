@@ -148,8 +148,13 @@
 }
 
 .ed-fallback__title {
+  margin-bottom: var(--ed-space-2);
   font-size: var(--ed-type-size-title);
   font-weight: var(--ed-type-weight-medium);
+}
+
+.ed-stage:has(.ed-panel) .ed-fallback--stage {
+  padding-right: calc(408px + var(--ed-space-8));
 }
 
 .ed-fallback--app .ed-fallback__title {

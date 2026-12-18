@@ -470,7 +470,7 @@
 
 .ed-node--main .ed-node__model-switch:hover,
 .ed-node--main .ed-node__model-switch[data-open] {
-  border-color: var(--ed-on-inverse-muted);
+  border-color: color-mix(in srgb, var(--ed-color-text-on-block) 28%, transparent);
   color: var(--ed-color-text-on-block);
 }
 
@@ -484,8 +484,8 @@
   z-index: 40;
   top: 0;
   left: 0;
-  width: 360px;
-  max-width: 360px;
+  width: 400px;
+  max-width: calc(100vw - 24px);
   padding: 0;
   color: var(--ed-color-text);
   text-align: left;
