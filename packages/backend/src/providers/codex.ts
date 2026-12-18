@@ -33,17 +33,15 @@ export async function codex(
   const folder = ctx.agent.folder
   const full = ctx.agent.mode === 'full'
   const writable = nativeWrites && (full || ctx.agent.mode === 'folder')
-  const access = { type: 'restricted', includePlatformDefaults: true, readableRoots: [folder] }
   const sandboxPolicy = writable
     ? {
         type: 'workspaceWrite',
         writableRoots: [folder],
-        readOnlyAccess: access,
         networkAccess: full,
         excludeTmpdirEnvVar: true,
         excludeSlashTmp: true,
       }
-    : { type: 'readOnly', access, networkAccess: false }
+    : { type: 'readOnly', networkAccess: false }
   const approvalPolicy = full ? 'never' : 'on-request'
   const child = worker.spawn(['app-server'], { ENDASH_MCP_TOKEN: mcp.token })
   const send = (message: object) => child.stdin.write(JSON.stringify(message) + '\n')

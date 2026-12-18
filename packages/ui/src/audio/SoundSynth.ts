@@ -27,7 +27,7 @@ const CUES: Record<SoundCue, CueSpec> = {
   drain: { samples: ["maximize_006"], level: 0.55, spread: 0.03 },
 };
 
-const MASTER = 0.3;
+const MASTER = 0.1;
 const ROOM = 0.08;
 const TARGET_RMS = 0.12;
 
