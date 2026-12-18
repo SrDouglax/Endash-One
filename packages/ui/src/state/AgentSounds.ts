@@ -1,28 +1,39 @@
 import type { SoundCue, SoundSynth } from "../audio/SoundSynth";
 import type { AgentState } from "../data/types";
+import type { MotionPreference } from "../theme/MotionPreference";
 import type { SoundPreference } from "../theme/SoundPreference";
+import { statusAccentMs } from "../components/status/statusShapes";
 import type { WorkspaceState, WorkspaceStore } from "./WorkspaceStore";
 
 const ENTERING: Partial<Record<AgentState, SoundCue>> = {
-  thinking: "start",
+  thinking: "think",
   usingTool: "tool",
   delegating: "delegate",
+  finishing: "finish",
   done: "done",
   error: "error",
-  overBudget: "error",
+  overBudget: "drain",
 };
+
+interface Pending {
+  readonly cue: SoundCue;
+  readonly state: AgentState | null;
+}
 
 const SPACING: Record<SoundCue, number> = {
   send: 80,
   start: 160,
+  think: 400,
   tool: 260,
   delegate: 200,
   approval: 400,
+  finish: 300,
   done: 300,
   error: 400,
+  drain: 600,
 };
 
-const BACKGROUND = new Set<SoundCue>(["approval", "done", "error"]);
+const BACKGROUND = new Set<SoundCue>(["approval", "done", "error", "drain"]);
 const PER_SECOND = 5;
 
 export class AgentSounds {
@@ -38,6 +49,7 @@ export class AgentSounds {
   constructor(
     private readonly workspace: WorkspaceStore,
     private readonly preference: SoundPreference,
+    private readonly motion: MotionPreference,
     private readonly synth: SoundSynth,
   ) {}
 
@@ -56,12 +68,12 @@ export class AgentSounds {
 
   private sync(state: WorkspaceState): void {
     if (state.status !== "ready") return;
-    const cues = new Set<SoundCue>();
+    const cues = new Map<SoundCue, Pending>();
     for (const agent of Object.values(state.agents)) {
       const previous = this.states.get(agent.id);
       if (this.primed && previous !== agent.state) {
         const cue = ENTERING[agent.state];
-        if (cue && !(cue === "start" && previous === "usingTool")) cues.add(cue);
+        if (cue && !(cue === "think" && previous === "usingTool")) cues.set(cue, { cue, state: agent.state });
       }
       this.states.set(agent.id, agent.state);
     }
@@ -69,17 +81,23 @@ export class AgentSounds {
       const seen = this.conversations.get(agentId) ?? (this.primed ? 0 : items.length);
       if (this.primed) {
         for (const item of items.slice(seen)) {
-          if (item.kind === "message" && item.counterpart?.kind === "user") cues.add("send");
+          if (item.kind === "message" && item.counterpart?.kind === "user") cues.set("send", { cue: "send", state: null });
         }
       }
       this.conversations.set(agentId, items.length);
     }
     for (const approval of state.approvals) {
-      if (this.primed && !this.approvals.has(approval.id)) cues.add("approval");
+      if (this.primed && !this.approvals.has(approval.id)) cues.set("approval", { cue: "approval", state: "waitingForYou" });
     }
     this.approvals = new Set(state.approvals.map((approval) => approval.id));
     this.primed = true;
-    for (const cue of cues) this.play(cue);
+    for (const pending of cues.values()) this.schedule(pending);
+  }
+
+  private schedule({ cue, state }: Pending): void {
+    const delay = state && !this.motion.reduced ? Math.max(0, statusAccentMs(state) - this.synth.hitOffsetMs(cue)) : 0;
+    if (delay === 0) this.play(cue);
+    else window.setTimeout(() => this.play(cue), delay);
   }
 
   private play(cue: SoundCue): void {

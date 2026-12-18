@@ -1,4 +1,4 @@
-export type SoundCue = "send" | "start" | "tool" | "delegate" | "approval" | "done" | "error";
+export type SoundCue = "send" | "start" | "think" | "tool" | "delegate" | "approval" | "finish" | "done" | "error" | "drain";
 
 interface Knock {
   readonly kind: "knock";
@@ -45,6 +45,7 @@ const ROOM = 0.1;
 const CUES: Record<SoundCue, readonly Layer[]> = {
   send: [{ kind: "swish", at: 0, from: 900, to: 3200, length: 0.09, gain: 0.16 }],
   start: [{ kind: "click", at: 0, center: 1900, gain: 0.22 }],
+  think: [{ kind: "swish", at: 0, from: 520, to: 1250, length: 0.2, gain: 0.07 }],
   tool: [{ kind: "click", at: 0, center: 3400, gain: 0.09 }],
   delegate: [
     { kind: "swish", at: 0, from: 1400, to: 2600, length: 0.06, gain: 0.1 },
@@ -54,11 +55,33 @@ const CUES: Record<SoundCue, readonly Layer[]> = {
     { kind: "knock", at: 0, pitch: 1, gain: 0.26 },
     { kind: "knock", at: 0.13, pitch: 0.94, gain: 0.22 },
   ],
+  finish: [{ kind: "swish", at: 0, from: 2200, to: 900, length: 0.16, gain: 0.08 }],
+  drain: [
+    { kind: "swish", at: 0, from: 1600, to: 380, length: 0.34, gain: 0.09 },
+    { kind: "thud", at: 0.3, gain: 0.1 },
+  ],
   done: [{ kind: "pop", at: 0, from: 380, to: 820, gain: 0.22 }],
   error: [{ kind: "thud", at: 0, gain: 0.24 }],
 };
 
+const HIT: Record<SoundCue, number> = {
+  send: 0,
+  start: 0,
+  think: 0.08,
+  tool: 0,
+  delegate: 0.055,
+  approval: 0,
+  finish: 0.06,
+  drain: 0.3,
+  done: 0.02,
+  error: 0.01,
+};
+
 export class SoundSynth {
+  hitOffsetMs(cue: SoundCue): number {
+    return HIT[cue] * 1000;
+  }
+
   private context: AudioContext | null = null;
   private dry: GainNode | null = null;
   private noise: AudioBuffer | null = null;

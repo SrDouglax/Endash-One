@@ -1,8 +1,5 @@
 import type { AgentState } from "../../data/types";
-import { flatPoint, LINE, staticPose, statusShape, type LinePoint, type StatusShape } from "./statusShapes";
-
-const SETTLE_MS = 160;
-const RAMP_MS = 280;
+import { flatPoint, LINE, RAMP_MS, SETTLE_MS, staticPose, statusShape, type LinePoint, type StatusShape } from "./statusShapes";
 
 type Phase =
   | { readonly kind: "settle"; readonly start: number; readonly from: readonly LinePoint[] }

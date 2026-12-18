@@ -126,7 +126,8 @@ Agents make small sounds as they work, so you can follow them without looking. E
 
 - Every sound is synthesized in the app from filtered noise and pitched bodies, with a little room and a slight random variation each time, so nothing sounds electronic or identical twice. There are no audio files, and every cue sits far below normal system volume.
 - A message you send leaves with a soft paper swish. An agent starting work gives a light switch click, and each tool call a faint tick. Delegating plays a quick swish that lands on a click, like handing something over. A request for your approval knocks twice on wood, the only cue meant to catch your attention. Finishing gives a small satisfying pop, and an error or a budget running out a soft low thud.
-- Sounds are short, from about 20 to 250 ms. They never pile up. Repeats of the same cue are merged, tool ticks are spaced out, and only a few sounds play per second however many agents are working. While the window is in the background, only approvals, finishes and errors play.
+- Each sound matches the motion of its status line and lands on it. Every line animation has an accent moment (the first crest of the thinking wave, the drop when delegating, the bend when done, the kink of an error, the slack of a drained budget), and the sound's own hit is scheduled to fall exactly on that frame. The thinking wave breathes in, finishing winds down, a drained budget deflates. With reduced motion there is no line animation, so sounds play right away.
+- Sounds are short, from about 20 to 350 ms. They never pile up. Repeats of the same cue are merged, tool ticks are spaced out, and only a few sounds play per second however many agents are working. While the window is in the background, only approvals, finishes and errors play.
 - Sounds are on by default and can be turned off next to theme and motion. The choice is saved with your other preferences.
 
 ## Accessibility
