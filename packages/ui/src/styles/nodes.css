@@ -5,9 +5,8 @@
   width: max-content;
   min-width: 232px;
   max-width: 320px;
-  padding: var(--ed-space-3) var(--ed-space-4) var(--ed-space-4) var(--ed-space-3);
+  padding: var(--ed-space-3) var(--ed-space-4) var(--ed-space-4);
   border: 1px solid var(--ed-color-border);
-  border-left: 4px solid var(--ed-color-border-strong);
   border-radius: 0;
   background: var(--ed-color-card);
 }
@@ -18,35 +17,17 @@
 }
 
 .ed-node[data-selected] {
-  border-left-width: 8px;
-  padding-left: calc(var(--ed-space-3) - 4px);
-}
-
-.ed-node[data-state="error"] {
-  border-left-color: var(--ed-color-state-error);
-}
-
-.ed-node[data-state="overBudget"] {
-  border-left-color: var(--ed-color-state-over-budget);
-}
-
-.ed-node[data-state="waitingForYou"] {
-  border-left-color: var(--ed-color-state-waiting);
-}
-
-.ed-node[data-state="idle"],
-.ed-node[data-state="done"] {
-  border-left-color: var(--ed-color-text-subtle);
+  border-color: var(--ed-color-text-muted);
 }
 
 .ed-node[data-connecting="target"]:hover,
 .ed-node[data-connecting="source"] {
-  border-left-color: var(--ed-color-action-consult);
+  border-color: var(--ed-color-action-consult);
 }
 
 .ed-node__halo {
   position: absolute;
-  inset: -7px -7px -7px -11px;
+  inset: -7px;
   border: 2px solid var(--ed-color-state-waiting);
   opacity: 0;
   pointer-events: none;
