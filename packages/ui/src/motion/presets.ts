@@ -11,7 +11,7 @@ export const POP: Transition = { duration: 0.32, ease: [0.34, 1.56, 0.64, 1] };
 export const ENTER: Transition = { duration: 0.3, ease: EASE_OUT };
 export const LEAVE: Transition = { duration: 0.16, ease: EASE_IN };
 export const MICRO: Transition = { duration: 0.16, ease: EASE_OUT };
-export const FOLD: Transition = { duration: 0.16, ease: [0.3, 0, 0.6, 1] };
+export const FOLD: Transition = { duration: 0.16, ease: [0.2, 0, 0.4, 1] };
 
 export const rise: Variants = {
   hidden: { opacity: 0, y: 10 },
