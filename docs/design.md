@@ -52,7 +52,7 @@ Edges between agents are animated. Each action type has its own color, shape, ic
 | Ask the parent | Child to parent |
 | Consult another branch | Across branches |
 
-- The motion of each action is free in shape too. What travels along the edge can bend, wave, pulse, break into dashes or trace the path, not only slide as a dot or a straight segment.
+- The motion of each action follows the same rope rule. The edge is always one single continuous line that can bend, wave, ripple, tighten, slacken, coil or draw itself along the path, never split into pieces, dashes or dots.
 - The tree shows that an action happened, not its content.
 - At most five colors in the action palette, each action also told apart by shape and icon, never by color alone.
 - The exact colors, shapes and motion are decided in the prototype.
@@ -74,7 +74,7 @@ The en dash is the logo and also the status indicator. Instead of three dots, th
 | Error | Something failed |
 | Over budget | Credit ran out |
 
-The line is free to change shape. It can bend, wave, curl, break into dashes, stretch or shrink, as long as it starts from and returns to the straight idle dash. Each animation is defined in the prototype.
+The line is free to change shape, but it is always one single continuous line, like a rope. It can bend, wave, curl, coil, tighten, slacken, stretch or shrink, never split into pieces, dashes or dots, and it starts from and returns to the straight idle dash. Each animation is defined in the prototype.
 
 ## Motion
 
