@@ -12,6 +12,10 @@ export type ProviderHealth =
   | "unreachable"
   | "checking";
 
+export function isUsable(health: ProviderHealth): boolean {
+  return health === "ready" || health === "needsUpdate";
+}
+
 export type ProviderOperation = "detecting" | "installing" | "updating" | "loggingIn" | "verifyingKey";
 
 export type ProviderBrand =

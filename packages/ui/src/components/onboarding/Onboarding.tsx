@@ -1,3 +1,4 @@
+import { isUsable } from "../../data/ProviderSource";
 import { ArrowLeft } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type JSX } from "react";
@@ -39,7 +40,7 @@ export function Onboarding() {
   const { tokens } = useThemeSnapshot();
   const step = useOnboarding((state) => state.step);
   const direction = useOnboarding((state) => state.direction);
-  const ready = useProviders((state) => state.providers.some((entry) => entry.health === "ready"));
+  const ready = useProviders((state) => state.providers.some((entry) => isUsable(entry.health)));
   const commitRef = useRef<Commit | null>(null);
   const [busy, setBusy] = useState(false);
   const steps = runtime.onboarding.steps;

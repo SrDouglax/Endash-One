@@ -1,3 +1,4 @@
+import { isUsable } from "../../data/ProviderSource";
 import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { importKind } from "../../data/importKinds";
@@ -54,7 +55,7 @@ export function ModelStep() {
   const providers = useProviders((state) => state.providers);
   const catalog = useProviders((state) => state.models);
   const models = useMemo(() => {
-    const ready = new Map(providers.filter((entry) => entry.health === "ready").map((entry) => [entry.id, entry.name]));
+    const ready = new Map(providers.filter((entry) => isUsable(entry.health)).map((entry) => [entry.id, entry.name]));
     return catalog.filter((model) => ready.has(model.entryId)).map((model) => catalogToPicker(model, ready.get(model.entryId) ?? model.entryId));
   }, [providers, catalog]);
   const current = main?.model.id ?? "";
