@@ -7,6 +7,7 @@ import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
 import { z } from 'zod'
 import type { Invocation, Answer } from '../ai/contracts.js'
 import { Rejected } from '../ai/errors.js'
+import { AgentStyle } from './style.js'
 
 export class ApiProvider {
   constructor(private readonly name: string) {}
@@ -30,6 +31,7 @@ export class ApiProvider {
   async run(ctx: Invocation, apiKey: string, baseURL?: string): Promise<Answer> {
     const stream = streamText({
       model: this.model(apiKey, ctx.agent.model, baseURL),
+      system: AgentStyle.text,
       messages: ctx.messages,
       tools: ctx.tools,
       toolChoice: ctx.decideBudget ? { type: 'tool', toolName: 'budgetdecision' } : undefined,

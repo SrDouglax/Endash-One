@@ -26,7 +26,8 @@ Swiss grotesque. The interface takes its character from Swiss poster design, not
 - The default layout is an agent tree flowing from top to bottom, with the main agent at the top and its subagents below, usually one per folder.
 - Branches can be collapsed, minimized or expanded. Cross links between branches are drawn on top of the tree.
 - The main agent's composer (message box, attachments, input controls) always sits on the canvas.
-- Clicking an agent opens a side panel on the right with its full context, what it received and sent, and a composer to talk to it. The panel has its own fill, a step away from the canvas, and its fields and controls sit one step lighter in dark mode (white in light mode).
+- Clicking an agent opens a side panel on the right with its full context, what it received and sent, and a composer to talk to it.
+- The conversation reads like a chat. Your messages sit on the right in a filled block, and the agent's replies to you are left aligned prose, rendered from Markdown as they stream in. Exchanges with other agents and system events (approvals, stops) are compact lines with an icon and a title. There is no filter. Earlier messages load on their own as you scroll up, and the panel follows new text while you are at the bottom. The panel has its own fill, a step away from the canvas, and its fields and controls sit one step lighter in dark mode (white in light mode).
 - Approval requests appear right away as notifications, not in the header. Each one is a card stacked in a corner of the canvas with the agent, what it wants to do, and approve and deny buttons, and it highlights the requesting node in the tree. They stay until answered, since they need an answer, and when several pile up they collapse into a stack you can expand. When the window is not focused, the system also shows a native notification. Answered requests stay in a history you can open from the side panel.
 
 ### Tree shape
@@ -67,9 +68,10 @@ Each node shows, at a glance,
 - a badge when it runs through a subscription harness or ACP ("via Claude Code"),
 - its state, through the status line,
 - what it is spending, as a percentage of its plan or as money, and an over budget mark when its budget runs out,
-- its attached folder, when it has one.
+- its attached folder, when it has one,
+- its latest reply to you, as plain text. The main block shows up to four lines and follows the end of the text while the agent writes. Subagents show one line.
 
-Details stay in the side panel, not on the node.
+Everything else stays in the side panel, not on the node.
 
 ## Edges and action types
 
@@ -163,6 +165,7 @@ Agents make small sounds as they work, so you can follow them without looking. E
 - No en dash or em dash anywhere in the interface. Avoid colons.
 - No eyebrow text, the small uppercase label above a title. A section that needs a name gets a real title, or none.
 - Data is always humanized. No raw identifiers or event names on screen.
+- Agents follow the same voice. Every agent gets one shared style instruction (packages/backend/src/providers/style.ts) through the right channel for its provider (developer instructions for Codex, a system message elsewhere): reply in the user's language, plain and direct, no emoji, no en or em dashes, Markdown only where it helps.
 
 ## Model picker
 

@@ -23,6 +23,7 @@ import { ApiProvider } from './api.js'
 import { claude } from './claude.js'
 import { codex } from './codex.js'
 import { acp } from './acp.js'
+import { AgentStyle } from './style.js'
 
 const models = {
   openai: ['gpt-4.1-mini', 'gpt-5'],
@@ -100,7 +101,8 @@ export class Providers implements TrustedPlugin {
           if (name === 'acp' || isHarness(name)) {
             const path = this.binary(name)
             if (!path) throw new Rejected('providers.notInstalled', { provider: name })
-            const prompt = input.messages.map((m) => JSON.stringify(m)).join('\n')
+            const lines = input.messages.map((m) => JSON.stringify(m))
+            const prompt = (name === 'codex' ? lines : [AgentStyle.message(), ...lines]).join('\n')
             const nativeCodexWrites =
               name === 'codex' && !ctx.readOnly && !ctx.mediatedBudget && this.workspaces.nativeCodexWrites(ctx.agent)
             const run = async (folder: string) => {

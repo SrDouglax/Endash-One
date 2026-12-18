@@ -2,6 +2,7 @@ import { codexWindows, CodexRateRead } from './windows.js'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { Rejected } from '../ai/errors.js'
+import { AgentStyle } from './style.js'
 import type { Answer, Invocation } from '../ai/contracts.js'
 import type { HarnessWorker } from './worker.js'
 
@@ -57,6 +58,7 @@ export async function codex(
         model: ctx.agent.model,
         cwd: ctx.agent.folder,
         ephemeral: true,
+        developerInstructions: AgentStyle.text,
         sandbox: writable ? 'workspace-write' : 'read-only',
         approvalPolicy,
         config: {
