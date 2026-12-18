@@ -461,9 +461,17 @@
   color: var(--ed-color-text-subtle);
 }
 
+.ed-picker__owner {
+  flex: none;
+}
+
 .ed-picker__note {
-  color: var(--ed-color-text-subtle);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ed-color-text-muted);
   font-weight: var(--ed-type-weight-regular, 400);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ed-spend {

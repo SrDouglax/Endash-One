@@ -15,6 +15,7 @@ import { Button, IconButton } from "../common/Button";
 import { Segmented } from "../common/Segmented";
 import { Composer } from "../composer/Composer";
 import { StatusLine } from "../status/StatusLine";
+import { ProviderCompanies } from "../../data/providerCompanies";
 
 export function AgentPanel() {
   const selectedId = useView((state) => state.selectedAgentId);
@@ -79,7 +80,7 @@ function PanelContent({ agent }: { readonly agent: Agent }) {
             {harnessMark && agent.harness ? (
               <span className="ed-badge">
                 <BrandIcon mark={harnessMark} size={12} />
-                <span>{t("harness.via", { name: agent.harness.name })}</span>
+                <span>{text(ProviderCompanies.harnessConnection(agent.harness))}</span>
               </span>
             ) : null}
           </p>
@@ -380,7 +381,7 @@ function DetailsView({ agent }: { readonly agent: Agent }) {
         </div>
         <div className="ed-details__row">
           <dt>{t("panel.runsThrough")}</dt>
-          <dd>{agent.harness ? agent.harness.name : t("panel.apiKey")}</dd>
+          <dd>{agent.harness ? text(ProviderCompanies.harnessConnection(agent.harness)) : t("panel.apiKey")}</dd>
         </div>
         {isMain ? null : (
           <div className="ed-details__row">

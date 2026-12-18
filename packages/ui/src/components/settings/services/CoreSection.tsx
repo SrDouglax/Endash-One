@@ -2,6 +2,7 @@ import { Plus, ShieldCheck, Trash } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PlanLimit, Policy, PolicyAction, PolicyDecision, PolicyRule, PolicyRuleKind, UsageSettings } from "../../../data/ServicesSource";
 import { providerName } from "../../../data/ProviderSource";
+import { ProviderCompanies } from "../../../data/providerCompanies";
 import { planWindowLabel } from "../../../data/planWindows";
 import { BrandIcon } from "../../../icons/BrandIcon";
 import { markFor } from "../ProvidersSection";
@@ -199,7 +200,8 @@ function UsageGroup() {
                   <div className="ed-usage-plan__head">
                     <h4 className="ed-usage-plan__name">
                       {mark ? <BrandIcon mark={mark} size={16} /> : null}
-                      {nameOf(plan.provider)}
+                      {entry ? ProviderCompanies.owner(entry, text) : nameOf(plan.provider)}
+                      {entry ? <span className="ed-usage-plan__via">{text(ProviderCompanies.connection(entry))}</span> : null}
                     </h4>
                     <span className="ed-field__label ed-usage-plan__column" aria-hidden="true">
                       {t("services.core.planLimit")}

@@ -6,7 +6,7 @@ import { memo, useRef, type KeyboardEvent } from "react";
 import { useBottomAnchor } from "./useBottomAnchor";
 import type { Agent, AgentId } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
-import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
+import { PROVIDER_MARKS } from "../../icons/brandMarks";
 import { TreeNavigator } from "../../layout/TreeNavigator";
 import { useI18n, useOnboarding, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
@@ -17,6 +17,7 @@ import { Composer } from "../composer/Composer";
 import { StatusLine } from "../status/StatusLine";
 import { useCanvasApi } from "./CanvasContext";
 import { NodeModelSwitch } from "./NodeModelSwitch";
+import { ProviderCompanies } from "../../data/providerCompanies";
 
 export interface AgentNodeData extends Record<string, unknown> {
   readonly agentId: AgentId;
@@ -92,7 +93,6 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
   if (!agent) return null;
 
   const provider = PROVIDER_MARKS[agent.model.provider];
-  const harnessMark = agent.harness ? HARNESS_MARKS[agent.harness.id] : null;
   const credit = SpendView.of(agent);
   const ratio = credit.ratio;
   const overBudget = credit.overBudget;
@@ -105,7 +105,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
   const label = [
     agent.name,
     agent.model.name,
-    agent.harness ? t("harness.via", { name: agent.harness.name }) : null,
+    agent.harness ? text(ProviderCompanies.harnessConnection(agent.harness)) : null,
     activity ? `${stateLabel}, ${activity}` : stateLabel,
     overBudget ? t("state.overBudget") : describeSpend(agent, t, format).label,
     agent.folder ? t("node.folder", { folder: agent.folder }) : null,
@@ -165,12 +165,6 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
           </span>
           <NodeModelSwitch agent={agent} />
         </div>
-        {harnessMark && agent.harness ? (
-          <span className="ed-badge ed-node__harness" title={t("harness.via", { name: agent.harness.name })}>
-            <BrandIcon mark={harnessMark} size={12} />
-            <span>{t("harness.via", { name: agent.harness.name })}</span>
-          </span>
-        ) : null}
       </div>
       <div className="ed-node__status">
         <StatusLine state={agent.state} size="sm" />
@@ -293,7 +287,6 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
   const ratio = SpendView.of(agent).ratio;
   const stateLabel = t(`state.${agent.state}`);
   const activity = agent.activity ? text(agent.activity) : null;
-  const harnessMark = agent.harness ? HARNESS_MARKS[agent.harness.id] : null;
   return (
     <motion.div
       ref={anchorRef}
@@ -332,7 +325,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
         </span>
         <div className="ed-node__titles">
           <span className="ed-node__name">{agent.name}</span>
-          <NodeModelSwitch agent={agent} suffix={harnessMark && agent.harness ? ` ${t("harness.via", { name: agent.harness.name })}` : undefined} />
+          <NodeModelSwitch agent={agent} />
         </div>
         <SpendFigure agent={agent} className="ed-node__credit" />
       </div>

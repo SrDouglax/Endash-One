@@ -1,7 +1,8 @@
 import { Check, Search, Star } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { BrandIcon } from "../../icons/BrandIcon";
-import { HARNESS_MARKS, PROVIDER_MARKS, type BrandMark } from "../../icons/brandMarks";
+import { COMPANY_MARKS, HARNESS_MARKS, PROVIDER_MARKS, type BrandMark } from "../../icons/brandMarks";
+import { ProviderCompanies } from "../../data/providerCompanies";
 import { isSubscriptionHarness } from "../../data/subscriptionHarness";
 import type { ProviderId } from "../../data/types";
 import { motion, useAnimate, type Transition } from "motion/react";
@@ -22,6 +23,7 @@ export interface ModelPickerProps {
 interface ModelGroup {
   readonly key: string;
   readonly name: string;
+  readonly connection: string;
   readonly mark: BrandMark;
   readonly included: boolean;
   readonly models: readonly PickerModel[];
@@ -79,6 +81,7 @@ function markOf(model: PickerModel): BrandMark {
 
 function sourceMarkOf(model: PickerModel): BrandMark {
   if (model.harness) return markOf(model);
+  if (model.company) return COMPANY_MARKS[model.company];
   const entry = model.entryId && model.entryId in PROVIDER_MARKS ? PROVIDER_MARKS[model.entryId as ProviderId] : null;
   return entry ?? markOf(model);
 }
@@ -86,12 +89,22 @@ function sourceMarkOf(model: PickerModel): BrandMark {
 function groupModels(models: readonly PickerModel[]): readonly ModelGroup[] {
   const groups = new Map<string, PickerModel[]>();
   for (const model of models) {
-    const name = model.harness?.name ?? model.source;
-    const list = groups.get(name);
+    const key = model.entryId ?? `${model.owner}|${model.connection}`;
+    const list = groups.get(key);
     if (list) list.push(model);
-    else groups.set(name, [model]);
+    else groups.set(key, [model]);
   }
-  return [...groups].map(([name, list]) => ({ key: name, name, mark: sourceMarkOf(list[0] as PickerModel), included: list.every(isIncluded), models: list }));
+  return [...groups]
+    .map(([key, list], position) => ({ key, list, position, first: list[0] as PickerModel }))
+    .sort((a, b) => ProviderCompanies.rank(a.first.company) - ProviderCompanies.rank(b.first.company) || a.position - b.position)
+    .map(({ key, list, first }) => ({
+      key,
+      name: first.owner,
+      connection: first.connection,
+      mark: sourceMarkOf(first),
+      included: list.every(isIncluded),
+      models: list,
+    }));
 }
 
 export function ModelPicker({ label, hideLabel = false, tall = false, models, value, onChange }: ModelPickerProps) {
@@ -253,7 +266,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
     const selected = model.id === value;
     const favorite = favorites.includes(model.id);
     const meta = [
-      grouped ? null : model.harness ? t("harness.via", { name: model.harness.name }) : model.source,
+      grouped ? null : model.source,
       model.contextTokens ? t("models.contextTokens", { size: format.compact(model.contextTokens) }) : null,
       group?.included ? null : price(model),
     ]
@@ -353,8 +366,8 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
                     type="button"
                     className="ed-picker__jump"
                     aria-current={view === "all" && current === group.key ? "true" : undefined}
-                    aria-label={group.name}
-                    title={group.name}
+                    aria-label={`${group.name}, ${group.connection}`}
+                    title={`${group.name}\n${group.connection}`}
                     onClick={() => jump(group.key)}
                   >
                     <BrandIcon mark={group.mark} size={16} />
@@ -380,8 +393,8 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
                 groups.map((group, position) => (
                   <div key={group.key} role="group" aria-labelledby={`${listId}-group-${position}`} className="ed-picker__group" data-key={group.key}>
                     <p id={`${listId}-group-${position}`} className="ed-picker__heading" data-row="">
-                      {group.name}
-                      {group.included ? <span className="ed-picker__note">{t("models.included")}</span> : null}
+                      <span className="ed-picker__owner">{group.name}</span>
+                      <span className="ed-picker__note">{group.connection}</span>
                     </p>
                     {group.models.map((model) => option(model, group))}
                   </div>

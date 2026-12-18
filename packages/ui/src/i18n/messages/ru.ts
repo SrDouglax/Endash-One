@@ -62,10 +62,14 @@ export const ru = {
     mergeWork: "Слить работу",
   },
   harness: {
-    via: "через {name}",
     note: "Работает через {name}, поэтому некоторые гарантии действуют иначе.",
   },
   node: {
+    kind: {
+      subscription: "Подписка",
+      api: "API",
+      program: "{name}",
+    },
     changeModel: "Сменить модель",
     noFolder: "Без папки",
     hidden: { one: "{count} скрыт", few: "{count} скрыто", many: "{count} скрыто", other: "{count} скрыто" },
@@ -156,7 +160,7 @@ export const ru = {
     empty: "Пока ничего не отправлено и не получено",
     emptyFiltered: "Здесь пока пусто",
     model: "Модель",
-    runsThrough: "Работает через",
+    runsThrough: "Подключение",
     apiKey: "API ключ",
     folder: "Папка",
     context: "Контекст",
@@ -349,6 +353,15 @@ export const ru = {
       compatible: "Совместимый с OpenAI",
       acp: "Агент ACP",
     },
+    connection: {
+      subscription: "Подписка, через {name}",
+      apiKey: "API-ключ",
+      apiKeyVia: "API-ключ, через {name}",
+      program: "Локальная программа",
+      programVia: "Локальная программа, через {name}",
+      custom: "Ваша программа, через ACP",
+      endpoint: "API-ключ, на вашем сервере",
+    },
     versionUpdate: "Версия {version} · доступна {latest}",
     programForm: {
       save: "Сохранить программу",
@@ -361,16 +374,6 @@ export const ru = {
     loadFailed: "Не удалось загрузить провайдеров.",
     catalogFailed: "Не удалось обновить модели {name}",
     title: "Провайдеры",
-    group: {
-      subscription: "Подписки",
-      acp: "Агенты через ACP",
-      apiKey: "API ключи",
-    },
-    groupDetail: {
-      subscription: "Запускает официальный инструмент провайдера с вашим входом.",
-      acp: "Любой агент, который поддерживает Agent Client Protocol.",
-      apiKey: "Оплата за использование по вашему ключу.",
-    },
     health: {
       notConfigured: "Не настроен",
       ready: "Готов",

@@ -1,5 +1,5 @@
 import { Checkbox } from "../common/Checkbox";
-import { isUsable, providerName } from "../../data/ProviderSource";
+import { isUsable } from "../../data/ProviderSource";
 import { ChevronDown, TriangleAlert } from "lucide-react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -77,8 +77,8 @@ export function ModelStep() {
   const providers = useProviders((state) => state.providers);
   const catalog = useProviders((state) => state.models);
   const models = useMemo(() => {
-    const ready = new Map(providers.filter((entry) => isUsable(entry.health)).map((entry) => [entry.id, providerName(entry, text)]));
-    return catalog.filter((model) => ready.has(model.entryId)).map((model) => catalogToPicker(model, ready.get(model.entryId) ?? model.entryId));
+    const ready = new Map(providers.filter((entry) => isUsable(entry.health)).map((entry) => [entry.id, entry]));
+    return catalog.filter((model) => ready.has(model.entryId)).map((model) => catalogToPicker(model, ready.get(model.entryId), text));
   }, [providers, catalog, text]);
   const current = (main ? matchPickerModel(models, main)?.id : undefined) ?? "";
   const [choice, setChoice] = useState<string | null>(null);

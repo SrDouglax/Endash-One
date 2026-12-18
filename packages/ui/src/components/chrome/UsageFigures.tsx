@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import type { ProviderEntry } from "../../data/ProviderSource";
-import { providerName } from "../../data/ProviderSource";
+import { ProviderCompanies } from "../../data/providerCompanies";
 import { planWindowLabel } from "../../data/planWindows";
 import type { ProviderUsage, UsageWindow } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
@@ -23,7 +23,7 @@ export function UsageFigures() {
   const entries = useProviders((state) => state.providers);
   const named = (provider: string): { readonly name: string; readonly entry: ProviderEntry | undefined } => {
     const entry = entries.find((candidate) => candidate.id === provider);
-    return { name: entry ? providerName(entry, text) : provider, entry };
+    return { name: entry ? `${ProviderCompanies.owner(entry, text)}\n${text(ProviderCompanies.connection(entry))}` : provider, entry };
   };
   const windowLine = (window: UsageWindow) =>
     [
@@ -51,8 +51,8 @@ export function UsageFigures() {
         const high = window.percent >= (window.limit ?? 100) * 0.8;
         return (
           <li key={plan.provider} className="ed-usage__item" data-high={high || undefined} title={[name, ...ordered.map(windowLine)].join("\n")}>
-            {mark ? <BrandIcon mark={mark} size={14} /> : <span className="ed-usage__name">{name}</span>}
-            <span className="ed-visually-hidden">{[name, ...ordered.map(windowLine)].join(". ")}</span>
+            {mark ? <BrandIcon mark={mark} size={14} /> : <span className="ed-usage__name">{entry ? ProviderCompanies.owner(entry, text) : name}</span>}
+            <span className="ed-visually-hidden">{[name.replace("\n", ", "), ...ordered.map(windowLine)].join(". ")}</span>
             <span className="ed-usage__value" aria-hidden="true">
               <Rolling value={format.points(window.percent)} />
             </span>

@@ -1,16 +1,16 @@
 import { AnimatePresence, motion } from "motion/react";
 import { EASE_IN, EASE_OUT } from "../../motion/presets";
 import { Download, KeyRound, LogIn, RefreshCw, RotateCw, Server, SquareTerminal, Trash, type LucideIcon } from "lucide-react";
-import { useId, useState, type FormEvent } from "react";
-import { providerName, type ProviderEntry, type ProviderEntryKind, type ProviderHealth } from "../../data/ProviderSource";
+import { useId, useMemo, useState, type FormEvent } from "react";
+import { providerName, type ProviderEntry, type ProviderHealth } from "../../data/ProviderSource";
+import { ProviderCompanies, type CompanyGroup } from "../../data/providerCompanies";
+import type { LocalizedText } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { COMPANY_MARKS, HARNESS_MARKS, PROVIDER_MARKS, type BrandMark } from "../../icons/brandMarks";
 import { useI18n, useProviders, useRuntime } from "../../runtime/context";
 import { Button } from "../common/Button";
 import { Dialog } from "../common/Dialog";
 import { splitArguments } from "./services/arguments";
-
-const GROUPS: readonly ProviderEntryKind[] = ["subscription", "acp", "apiKey"];
 
 const HEALTH_TONE: Readonly<Record<ProviderHealth, "ok" | "warn" | "danger" | "muted">> = {
   ready: "ok",
@@ -86,26 +86,41 @@ export function ProvidersCheck() {
   );
 }
 
+export function companyMark(group: CompanyGroup<ProviderEntry>): BrandMark | null {
+  if (group.company) return COMPANY_MARKS[group.company];
+  const first = group.entries[0];
+  return first ? markFor(first) : null;
+}
+
+export function companyName(group: CompanyGroup<ProviderEntry>, text: (message: LocalizedText) => string): string {
+  if (group.company) return ProviderCompanies.name(group.company);
+  const first = group.entries[0];
+  return first ? providerName(first, text) : group.key;
+}
+
 export function ProviderGroups({ headingLevel = 4 }: { readonly headingLevel?: 3 | 4 }) {
-  const { t } = useI18n();
+  const { text } = useI18n();
   const providers = useProviders((state) => state.providers);
   const [confirming, setConfirming] = useState<Confirmation | null>(null);
   const [keyFor, setKeyFor] = useState<string | null>(null);
   const Heading = headingLevel === 3 ? "h3" : "h4";
+  const groups = useMemo(() => ProviderCompanies.group(providers), [providers]);
 
   return (
     <>
-      {GROUPS.map((group) => {
-        const entries = providers.filter((entry) => entry.kind === group);
-        if (entries.length === 0) return null;
+      {groups.map((group) => {
+        const mark = companyMark(group);
+        const name = companyName(group, text);
         return (
-          <div key={group} className="ed-providers__group">
+          <div key={group.key} className="ed-providers__group">
             <div className="ed-providers__group-head">
-              <Heading className="ed-providers__group-title">{t(`providers.group.${group}`)}</Heading>
-              <p className="ed-providers__group-detail">{t(`providers.groupDetail.${group}`)}</p>
+              <span className="ed-providers__group-mark" aria-hidden="true">
+                {mark ? <BrandIcon mark={mark} size={20} /> : <Server className="ed-provider__generic" />}
+              </span>
+              <Heading className="ed-providers__group-title">{name}</Heading>
             </div>
-            <ul className="ed-providers__list">
-              {entries.map((entry) => (
+            <ul className="ed-providers__list" aria-label={name}>
+              {group.entries.map((entry) => (
                 <ProviderRow
                   key={entry.id}
                   entry={entry}
@@ -123,6 +138,15 @@ export function ProviderGroups({ headingLevel = 4 }: { readonly headingLevel?: 3
   );
 }
 
+function ConnectionMark({ entry }: { readonly entry: ProviderEntry }) {
+  if (entry.brand.kind === "harness" && ProviderCompanies.ofHarness(entry.brand.id)) {
+    const mark = markFor(entry);
+    if (mark) return <BrandIcon mark={mark} size={24} />;
+  }
+  const Icon = entry.brand.kind === "harness" ? SquareTerminal : KeyRound;
+  return <Icon className="ed-provider__generic" aria-hidden="true" />;
+}
+
 interface ProviderRowProps {
   readonly entry: ProviderEntry;
   readonly editingKey: boolean;
@@ -137,7 +161,6 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
   const unconfigured = entry.health === "notInstalled" && !entry.capabilities.setup && entry.capabilities.executable;
   const manualLogin = entry.health === "needsLogin" && !entry.capabilities.login;
   const busy = entry.operation !== null;
-  const mark = markFor(entry);
   const details = [
     entry.version
       ? entry.health === "needsUpdate" && entry.latestVersion
@@ -178,11 +201,11 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
   return (
     <li className="ed-provider" data-health={health} aria-busy={busy || undefined}>
       <span className="ed-provider__mark">
-        {mark ? <BrandIcon mark={mark} size={24} /> : <Server className="ed-provider__generic" aria-hidden="true" />}
+        <ConnectionMark entry={entry} />
       </span>
       <div className="ed-provider__body">
         <div className="ed-provider__line">
-          <span className="ed-provider__name">{providerName(entry, text)}</span>
+          <span className="ed-provider__name">{text(ProviderCompanies.connection(entry))}</span>
           <AnimatePresence mode="wait" initial={false}>
             <motion.span
               key={unconfigured ? "unconfigured" : health}

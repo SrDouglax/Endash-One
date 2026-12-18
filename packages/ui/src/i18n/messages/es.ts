@@ -62,10 +62,14 @@ export const es = {
     mergeWork: "Integrar el trabajo",
   },
   harness: {
-    via: "vía {name}",
     note: "Funciona a través de {name}, así que algunas garantías funcionan de otra forma.",
   },
   node: {
+    kind: {
+      subscription: "Suscripción",
+      api: "API",
+      program: "{name}",
+    },
     changeModel: "Cambiar modelo",
     noFolder: "Sin carpeta",
     hidden: { one: "{count} oculto", other: "{count} ocultos" },
@@ -151,7 +155,7 @@ export const es = {
     empty: "Todavía no se envió ni recibió nada",
     emptyFiltered: "Todavía no hay nada aquí",
     model: "Modelo",
-    runsThrough: "Funciona con",
+    runsThrough: "Conexión",
     apiKey: "Clave de API",
     folder: "Carpeta",
     context: "Contexto",
@@ -314,6 +318,15 @@ export const es = {
       compatible: "Compatible con OpenAI",
       acp: "Agente ACP",
     },
+    connection: {
+      subscription: "Suscripción, vía {name}",
+      apiKey: "Clave de API",
+      apiKeyVia: "Clave de API, vía {name}",
+      program: "Programa local",
+      programVia: "Programa local, vía {name}",
+      custom: "Tu programa, vía ACP",
+      endpoint: "Clave de API, en tu servidor",
+    },
     versionUpdate: "Versión {version} · disponible {latest}",
     programForm: {
       save: "Guardar programa",
@@ -326,16 +339,6 @@ export const es = {
     loadFailed: "No se pudieron cargar los proveedores.",
     catalogFailed: "No se pudieron actualizar los modelos de {name}",
     title: "Proveedores",
-    group: {
-      subscription: "Suscripciones",
-      acp: "Agentes por ACP",
-      apiKey: "Claves de API",
-    },
-    groupDetail: {
-      subscription: "Usa la herramienta oficial de cada proveedor con tu propia sesión.",
-      acp: "Cualquier agente que hable el Agent Client Protocol.",
-      apiKey: "Paga por uso con tu propia clave.",
-    },
     health: {
       notConfigured: "Sin configurar",
       ready: "Listo",

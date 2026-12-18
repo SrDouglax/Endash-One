@@ -62,10 +62,14 @@ export const ptBR = {
     mergeWork: "Juntar o trabalho",
   },
   harness: {
-    via: "via {name}",
     note: "Roda pelo {name}, então algumas garantias funcionam de outro jeito.",
   },
   node: {
+    kind: {
+      subscription: "Assinatura",
+      api: "API",
+      program: "{name}",
+    },
     changeModel: "Trocar modelo",
     noFolder: "Sem pasta",
     hidden: { one: "{count} oculto", other: "{count} ocultos" },
@@ -151,7 +155,7 @@ export const ptBR = {
     empty: "Nada enviado ou recebido ainda",
     emptyFiltered: "Nada aqui ainda",
     model: "Modelo",
-    runsThrough: "Roda pelo",
+    runsThrough: "Conexão",
     apiKey: "Chave de API",
     folder: "Pasta",
     context: "Contexto",
@@ -314,6 +318,15 @@ export const ptBR = {
       compatible: "Compatível com OpenAI",
       acp: "Agente ACP",
     },
+    connection: {
+      subscription: "Assinatura, via {name}",
+      apiKey: "Chave de API",
+      apiKeyVia: "Chave de API, via {name}",
+      program: "Programa local",
+      programVia: "Programa local, via {name}",
+      custom: "Seu programa, via ACP",
+      endpoint: "Chave de API, no seu servidor",
+    },
     versionUpdate: "Versão {version} · disponível {latest}",
     programForm: {
       save: "Salvar programa",
@@ -326,16 +339,6 @@ export const ptBR = {
     loadFailed: "Não foi possível carregar os provedores.",
     catalogFailed: "Não foi possível atualizar os modelos de {name}",
     title: "Provedores",
-    group: {
-      subscription: "Assinaturas",
-      acp: "Agentes via ACP",
-      apiKey: "Chaves de API",
-    },
-    groupDetail: {
-      subscription: "Usa a ferramenta oficial de cada provedor com o seu próprio login.",
-      acp: "Qualquer agente que fale o Agent Client Protocol.",
-      apiKey: "Pague pelo uso com a sua própria chave.",
-    },
     health: {
       notConfigured: "Não configurado",
       ready: "Pronto",

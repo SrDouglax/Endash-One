@@ -60,8 +60,8 @@ const API_MODELS: Readonly<Record<string, readonly CatalogModel[]>> = {
     { id: "gemini-2-5-pro", name: "Gemini 2.5 Pro", entryId: "google", provider: "google", harness: null, contextTokens: 1_000_000, capabilities: ["tools", "vision", "reasoning", "audio"], inputPerMillion: 1.25, outputPerMillion: 10 },
     { id: "gemini-2-5-flash", name: "Gemini 2.5 Flash", entryId: "google", provider: "google", harness: null, contextTokens: 1_000_000, capabilities: ["tools", "vision", "audio"], inputPerMillion: 0.3, outputPerMillion: 2.5 },
   ],
-  "gemini-cli": [
-    { id: "gemini-2-5-pro-cli", name: "Gemini 2.5 Pro", entryId: "gemini-cli", provider: "google", harness: "geminiCli", contextTokens: 1_000_000, capabilities: ["tools", "vision", "reasoning"], inputPerMillion: null, outputPerMillion: null },
+  antigravity: [
+    { id: "gemini-2-5-pro-agy", name: "Gemini 2.5 Pro", entryId: "antigravity", provider: "google", harness: "antigravity", contextTokens: 1_000_000, capabilities: ["tools", "vision", "reasoning"], inputPerMillion: null, outputPerMillion: null },
   ],
   opencode: [
     { id: "opencode-default", name: "OpenCode default model", entryId: "opencode", provider: "opencode", harness: "opencode", contextTokens: null, capabilities: ["tools"], inputPerMillion: null, outputPerMillion: null },
@@ -69,7 +69,7 @@ const API_MODELS: Readonly<Record<string, readonly CatalogModel[]>> = {
 };
 
 const ACP_HARNESSES: Readonly<Record<string, Harness>> = {
-  geminiCli: { id: "geminiCli", name: "Gemini CLI", degraded: [say("harness.compactionAcp", { name: "Gemini CLI" })] },
+  antigravity: { id: "antigravity", name: "Antigravity CLI", degraded: [] },
   opencode: { id: "opencode", name: "OpenCode", degraded: [say("harness.compactionAcp", { name: "OpenCode" })] },
 };
 
@@ -88,13 +88,13 @@ export class MockProviderSource implements ProviderSource {
     const seed: ProviderEntry[] = [
       { ...BASE_ENTRY, id: "claude-code", name: "Claude Code", kind: "subscription", brand: { kind: "harness", id: "claudeCode" }, health: "ready", version: "2.1.4", latestVersion: "2.1.4", account: say("account.subscription", { plan: "Max" }), checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "codex", name: "Codex", kind: "subscription", brand: { kind: "harness", id: "codex" }, health: "needsUpdate", version: "0.61.0", latestVersion: "0.68.2", account: say("account.subscription", { plan: "ChatGPT Plus" }), checkedAt: now - 3 * 60_000 },
-      { ...BASE_ENTRY, id: "gemini-cli", name: "Gemini CLI", kind: "acp", brand: { kind: "harness", id: "geminiCli" }, health: "needsLogin", version: "0.18.0", latestVersion: "0.18.0", checkedAt: now - 3 * 60_000 },
+      { ...BASE_ENTRY, id: "antigravity", name: "Antigravity CLI", kind: "subscription", brand: { kind: "harness", id: "antigravity" }, health: "needsLogin", version: "1.2.0", latestVersion: "1.2.0", checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "opencode", name: "OpenCode", kind: "acp", brand: { kind: "harness", id: "opencode" }, health: "notInstalled", latestVersion: "1.0.9", checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "openrouter", name: "OpenRouter", kind: "apiKey", brand: { kind: "provider", id: "openrouter" }, health: "ready", keyHint: "8f2a", checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "anthropic", name: "Anthropic", kind: "apiKey", brand: { kind: "company", id: "anthropic" }, health: "needsKey", checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "openai", name: "OpenAI", kind: "apiKey", brand: { kind: "provider", id: "openai" }, health: "ready", keyHint: "c41d", checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "google", name: "Google", kind: "apiKey", brand: { kind: "company", id: "google" }, health: "unreachable", keyHint: "77b0", checkedAt: now - 3 * 60_000, message: say("providerMessage.unreachable", { host: "generativelanguage.googleapis.com" }) },
-      { ...BASE_ENTRY, id: "openai-compatible", name: "OpenAI compatible", kind: "apiKey", brand: { kind: "generic" }, health: "needsKey" },
+      { ...BASE_ENTRY, id: "openai-compatible", name: "OpenAI compatible", label: { key: "providers.name.compatible", fallback: "OpenAI compatible" }, kind: "apiKey", brand: { kind: "generic" }, health: "needsKey" },
     ];
     for (const entry of seed) {
       const local = entry.kind !== "apiKey";

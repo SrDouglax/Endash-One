@@ -60,7 +60,7 @@ export const MOCK_USAGE: UsageOverview = {
       milliseconds: 17 * 60_000,
     },
     { provider: "opencode", kind: "plan", windows: [], day: null, month: null, estimated: false, turns: 0, milliseconds: 0 },
-    { provider: "gemini-cli", kind: "plan", windows: [], day: null, month: null, estimated: false, turns: 3, milliseconds: 4 * 60_000 },
+    { provider: "antigravity", kind: "plan", windows: [], day: null, month: null, estimated: false, turns: 3, milliseconds: 4 * 60_000 },
     { provider: "anthropic", kind: "api", windows: [], day: 1.84, month: 23.1, estimated: false, turns: 64, milliseconds: 52 * 60_000 },
     { provider: "openai", kind: "api", windows: [], day: 0.42, month: 6.75, estimated: true, turns: 12, milliseconds: 9 * 60_000 },
   ],

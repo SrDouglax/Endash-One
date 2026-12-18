@@ -59,10 +59,14 @@ export const en = {
     mergeWork: "Merge work back",
   },
   harness: {
-    via: "via {name}",
     note: "Runs through {name}, so some guarantees work differently.",
   },
   node: {
+    kind: {
+      subscription: "Subscription",
+      api: "API",
+      program: "{name}",
+    },
     changeModel: "Change model",
     noFolder: "No folder",
     hidden: { one: "{count} hidden", other: "{count} hidden" },
@@ -148,7 +152,7 @@ export const en = {
     empty: "Nothing sent or received yet",
     emptyFiltered: "Nothing here yet",
     model: "Model",
-    runsThrough: "Runs through",
+    runsThrough: "Connection",
     apiKey: "API key",
     folder: "Folder",
     context: "Context",
@@ -311,6 +315,15 @@ export const en = {
       compatible: "OpenAI compatible",
       acp: "ACP agent",
     },
+    connection: {
+      subscription: "Subscription, via {name}",
+      apiKey: "API key",
+      apiKeyVia: "API key, via {name}",
+      program: "Local program",
+      programVia: "Local program, via {name}",
+      custom: "Your program, via ACP",
+      endpoint: "API key, on your server",
+    },
     versionUpdate: "Version {version} · {latest} available",
     programForm: {
       save: "Save program",
@@ -323,16 +336,6 @@ export const en = {
     loadFailed: "Could not load providers.",
     catalogFailed: "Could not refresh the models of {name}",
     title: "Providers",
-    group: {
-      subscription: "Subscriptions",
-      acp: "Agents over ACP",
-      apiKey: "API keys",
-    },
-    groupDetail: {
-      subscription: "Runs each provider's official tool with your own login.",
-      acp: "Any agent that speaks the Agent Client Protocol.",
-      apiKey: "Pay per use with your own key.",
-    },
     health: {
       notConfigured: "Not configured",
       ready: "Ready",

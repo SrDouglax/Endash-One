@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { EASE_IN, EASE_OUT } from "../../motion/presets";
 import { scrollBounds } from "../../support/scrollBounds";
 
@@ -8,6 +8,7 @@ export interface SelectOption<T extends string> {
   readonly value: T;
   readonly label: string;
   readonly detail?: string;
+  readonly group?: string;
 }
 
 export interface SelectProps<T extends string> {
@@ -21,6 +22,7 @@ export interface SelectProps<T extends string> {
 }
 
 const ROW = 40;
+const GROUP_ROW = 28;
 
 export function Select<T extends string>({ value, options, onChange, id, label, className, disabled }: SelectProps<T>) {
   const own = useId();
@@ -59,7 +61,8 @@ export function Select<T extends string>({ value, options, onChange, id, label, 
       const bounds = scrollBounds(triggerRef.current);
       const below = bounds.bottom - rect.bottom - 8;
       const above = rect.top - bounds.top - 8;
-      const needed = Math.min(options.length * ROW + 10, 320);
+      const headings = new Set(options.map((option) => option.group).filter(Boolean)).size;
+      const needed = Math.min(options.length * ROW + headings * GROUP_ROW + 10, 320);
       const upward = below < needed && above > below;
       setPlacement(upward ? "top" : "bottom");
       setRoom(Math.max(ROW * 3, Math.min(320, upward ? above : below)));
@@ -143,7 +146,10 @@ export function Select<T extends string>({ value, options, onChange, id, label, 
         }}
         onKeyDown={onKeyDown}
       >
-        <span className="ed-select__value">{current?.label}</span>
+        <span className="ed-select__value">
+          {current?.group ? <span className="ed-select__value-group">{current.group}</span> : null}
+          {current?.label}
+        </span>
         <ChevronDown className="ed-select__chevron" aria-hidden="true" />
       </button>
       <AnimatePresence>
@@ -162,25 +168,33 @@ export function Select<T extends string>({ value, options, onChange, id, label, 
           >
             {options.map((option, index) => {
               const selected = index === selectedIndex;
+              const heading = option.group && option.group !== options[index - 1]?.group ? option.group : null;
               return (
-                <li
-                  key={option.value}
-                  id={optionId(index)}
-                  data-index={index}
-                  role="option"
-                  aria-selected={selected}
-                  data-active={index === active || undefined}
-                  className="ed-select__option"
-                  onPointerMove={() => setActive(index)}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => choose(index)}
-                >
-                  <span className="ed-select__names">
-                    <span className="ed-select__label">{option.label}</span>
-                    {option.detail ? <span className="ed-select__detail">{option.detail}</span> : null}
-                  </span>
-                  {selected ? <Check className="ed-select__check" aria-hidden="true" /> : null}
-                </li>
+                <Fragment key={option.value}>
+                  {heading ? (
+                    <li role="presentation" className="ed-select__group">
+                      {heading}
+                    </li>
+                  ) : null}
+                  <li
+                    id={optionId(index)}
+                    data-index={index}
+                    role="option"
+                    aria-label={option.group ? `${option.group}, ${option.label}` : undefined}
+                    aria-selected={selected}
+                    data-active={index === active || undefined}
+                    className="ed-select__option"
+                    onPointerMove={() => setActive(index)}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => choose(index)}
+                  >
+                    <span className="ed-select__names">
+                      <span className="ed-select__label">{option.label}</span>
+                      {option.detail ? <span className="ed-select__detail">{option.detail}</span> : null}
+                    </span>
+                    {selected ? <Check className="ed-select__check" aria-hidden="true" /> : null}
+                  </li>
+                </Fragment>
               );
             })}
           </motion.ul>

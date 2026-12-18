@@ -338,6 +338,23 @@
   font-size: var(--ed-type-size-small);
 }
 
+.ed-select__group {
+  padding: 10px 12px 4px;
+  color: var(--ed-color-text-muted);
+  font-size: var(--ed-type-size-small);
+  font-weight: var(--ed-type-weight-medium);
+}
+
+.ed-select__group:not(:first-child) {
+  margin-top: 4px;
+  border-top: 1px solid var(--ed-color-border);
+}
+
+.ed-select__value-group {
+  margin-inline-end: 6px;
+  color: var(--ed-color-text-muted);
+}
+
 .ed-select__check {
   flex: none;
   width: 16px;

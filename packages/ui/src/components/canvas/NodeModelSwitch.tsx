@@ -9,18 +9,20 @@ import { useI18n, useMotionSnapshot, useProviders, useRuntime, useThemeSnapshot,
 import { useDismiss } from "../common/useDismiss";
 import { ModelPicker } from "../models/ModelPicker";
 import { childModels, matchPickerModel, usePickerModels } from "../models/pickerModels";
+import { ProviderCompanies } from "../../data/providerCompanies";
 
 const GAP = 6;
 const EDGE = 12;
 
 interface NodeModelSwitchProps {
   readonly agent: Agent;
-  readonly suffix?: string;
 }
 
-export function NodeModelSwitch({ agent, suffix }: NodeModelSwitchProps) {
+export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
   const runtime = useRuntime();
-  const { t } = useI18n();
+  const { t, text } = useI18n();
+  const kind = text(ProviderCompanies.kind(agent.harness));
+  const connection = agent.harness ? text(ProviderCompanies.harnessConnection(agent.harness)) : t("panel.apiKey");
   const { tokens } = useThemeSnapshot();
   const { reduced } = useMotionSnapshot();
   const all = usePickerModels();
@@ -79,9 +81,9 @@ export function NodeModelSwitch({ agent, suffix }: NodeModelSwitchProps) {
 
   if (!editable) {
     return (
-      <span className="ed-node__model" title={agent.model.name}>
-        {agent.model.name}
-        {suffix ?? ""}
+      <span className="ed-node__model" title={`${agent.model.name}, ${connection}`}>
+        <span className="ed-node__model-name">{agent.model.name}</span>
+        <span className="ed-node__model-kind">{kind}</span>
       </span>
     );
   }
@@ -101,9 +103,9 @@ export function NodeModelSwitch({ agent, suffix }: NodeModelSwitchProps) {
           setOpen(!open);
         }}
       >
-        <span className="ed-node__model-name">
-          {agent.model.name}
-          {suffix ?? ""}
+        <span className="ed-node__model-name">{agent.model.name}</span>
+        <span className="ed-node__model-kind" title={connection}>
+          {kind}
         </span>
         <ChevronDown className="ed-node__model-chevron" aria-hidden="true" />
       </button>

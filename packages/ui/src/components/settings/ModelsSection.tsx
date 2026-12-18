@@ -1,4 +1,4 @@
-import { providerName } from "../../data/ProviderSource";
+import { ProviderCompanies } from "../../data/providerCompanies";
 import { RefreshCw, Search } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { BrandIcon } from "../../icons/BrandIcon";
@@ -9,6 +9,7 @@ import { catalogToPicker, matchesQuery } from "../models/pickerModels";
 import { isSubscriptionHarness } from "../../data/subscriptionHarness";
 import { Select } from "../common/Select";
 import { ModelCapabilities } from "../models/ModelCapabilities";
+import { companyName } from "./ProvidersSection";
 
 export function ModelsSection() {
   const runtime = useRuntime();
@@ -23,15 +24,28 @@ export function ModelsSection() {
   const filterId = useId();
   const countId = useId();
 
-  const names = useMemo(() => new Map(providers.map((entry) => [entry.id, providerName(entry, text)])), [providers, text]);
-  const sources = useMemo(() => providers.filter((entry) => catalog.some((model) => model.entryId === entry.id)), [providers, catalog]);
+  const entries = useMemo(() => new Map(providers.map((entry) => [entry.id, entry])), [providers]);
+  const sources = useMemo(
+    () => ProviderCompanies.group(providers.filter((entry) => catalog.some((model) => model.entryId === entry.id))),
+    [providers, catalog],
+  );
+  const filterOptions = useMemo(
+    () => [
+      { value: "all", label: t("models.allProviders") },
+      ...sources.flatMap((group) => {
+        const owner = companyName(group, text);
+        return group.entries.map((entry) => ({ value: entry.id, label: text(ProviderCompanies.connection(entry)), group: owner }));
+      }),
+    ],
+    [sources, t, text],
+  );
   const rows = useMemo(
     () =>
       catalog
         .filter((model) => entryId === "all" || model.entryId === entryId)
-        .map((model) => catalogToPicker(model, names.get(model.entryId) ?? model.entryId))
+        .map((model) => catalogToPicker(model, entries.get(model.entryId), text))
         .filter((model) => matchesQuery(model, query)),
-    [catalog, entryId, names, query],
+    [catalog, entryId, entries, text, query],
   );
 
   const price = (value: number | null, included: boolean) =>
@@ -77,7 +91,7 @@ export function ModelsSection() {
           id={filterId}
           className="ed-models__provider"
           value={entryId}
-          options={[{ value: "all", label: t("models.allProviders") }, ...sources.map((entry) => ({ value: entry.id as string, label: providerName(entry, text) }))]}
+          options={filterOptions}
           onChange={setEntryId}
         />
         <span id={countId} className="ed-settings__note" role="status">
@@ -127,7 +141,7 @@ export function ModelsSection() {
                       </span>
                       <span className="ed-models__source" title={model.source}>
                         <span className="ed-models__source-mark">
-                          {model.harness ? <BrandIcon mark={HARNESS_MARKS[model.harness.id]} size={12} /> : null}
+                          {model.harness && model.company ? <BrandIcon mark={HARNESS_MARKS[model.harness.id]} size={12} /> : null}
                         </span>
                         <span className="ed-models__clip">{model.source}</span>
                       </span>

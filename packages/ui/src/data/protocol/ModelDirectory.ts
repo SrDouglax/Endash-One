@@ -22,7 +22,7 @@ export interface BackendProviderInfo {
 const HARNESSES: Readonly<Record<string, { readonly id: HarnessId; readonly name: string; readonly provider: ProviderId }>> = {
   claude: { id: "claudeCode", name: "Claude Code", provider: "anthropic" },
   codex: { id: "codex", name: "Codex", provider: "openai" },
-  gemini: { id: "geminiCli", name: "Gemini CLI", provider: "google" },
+  antigravity: { id: "antigravity", name: "Antigravity CLI", provider: "google" },
   opencode: { id: "opencode", name: "OpenCode", provider: "opencode" },
   acp: { id: "acp", name: "ACP", provider: "generic" },
 };
@@ -60,7 +60,7 @@ const NAMES: Readonly<Record<string, string>> = {
   compatible: "OpenAI compatible",
   claude: "Claude Code",
   codex: "Codex",
-  gemini: "Gemini CLI",
+  antigravity: "Antigravity CLI",
   opencode: "OpenCode",
   acp: "ACP agent",
 };

@@ -22,7 +22,7 @@ export type ProviderId =
   | "ollama"
   | "generic";
 
-export type HarnessId = "claudeCode" | "codex" | "geminiCli" | "opencode" | "acp";
+export type HarnessId = "claudeCode" | "codex" | "antigravity" | "opencode" | "acp";
 
 export type AgentState =
   | "idle"

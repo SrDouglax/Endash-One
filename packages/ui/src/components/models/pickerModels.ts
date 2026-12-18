@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { providerName, type CatalogModel, type ModelCapability, type ProviderEntry } from "../../data/ProviderSource";
-import type { HarnessId, ModelRef, PermissionMode, ProviderId } from "../../data/types";
+import { ProviderCompanies, type CompanyId } from "../../data/providerCompanies";
+import type { HarnessId, LocalizedText, ModelRef, PermissionMode, ProviderId } from "../../data/types";
 import { useI18n, useProviders, useWorkspace } from "../../runtime/context";
 
 export interface PickerModel {
@@ -9,6 +10,9 @@ export interface PickerModel {
   readonly provider: ProviderId;
   readonly harness: { readonly id: HarnessId; readonly name: string } | null;
   readonly entryId: string | null;
+  readonly company: CompanyId | null;
+  readonly owner: string;
+  readonly connection: string;
   readonly source: string;
   readonly contextTokens: number | null;
   readonly capabilities: readonly ModelCapability[];
@@ -16,14 +20,21 @@ export interface PickerModel {
   readonly outputPerMillion: number | null;
 }
 
-export function catalogToPicker(model: CatalogModel, sourceName: string): PickerModel {
+type Text = (message: LocalizedText) => string;
+
+export function catalogToPicker(model: CatalogModel, entry: ProviderEntry | undefined, text: Text): PickerModel {
+  const name = entry ? providerName(entry, text) : model.entryId;
+  const company = entry ? ProviderCompanies.ofBrand(entry.brand) : ProviderCompanies.ofHarness(model.harness);
   return {
     id: model.id,
     name: model.name,
     provider: model.provider,
-    harness: model.harness ? { id: model.harness, name: sourceName } : null,
+    harness: model.harness ? { id: model.harness, name } : null,
     entryId: model.entryId,
-    source: sourceName,
+    company,
+    owner: company ? ProviderCompanies.name(company) : name,
+    connection: entry ? text(ProviderCompanies.connection(entry)) : name,
+    source: entry ? text(ProviderCompanies.connection(entry, true)) : name,
     contextTokens: model.contextTokens,
     capabilities: model.capabilities,
     inputPerMillion: model.inputPerMillion,
@@ -66,7 +77,7 @@ export function matchPickerModel(models: readonly PickerModel[], current: Curren
 export function matchesQuery(model: PickerModel, query: string): boolean {
   const needle = query.trim().toLowerCase();
   if (!needle) return true;
-  return [model.name, model.source, model.provider, model.id].some((value) => value.toLowerCase().includes(needle));
+  return [model.name, model.source, model.owner, model.provider, model.id].some((value) => value.toLowerCase().includes(needle));
 }
 
 export function childModels(
@@ -90,22 +101,31 @@ export function usePickerModels(): readonly PickerModel[] {
   const { text } = useI18n();
   return useMemo(() => {
     if (available && catalog.length > 0) {
-      const names = new Map(providers.map((entry) => [entry.id, providerName(entry, text)]));
-      return catalog
-        .filter((model) => names.has(model.entryId))
-        .map((model) => catalogToPicker(model, names.get(model.entryId) ?? model.entryId));
+      const entries = new Map(providers.map((entry) => [entry.id, entry]));
+      return catalog.filter((model) => entries.has(model.entryId)).map((model) => catalogToPicker(model, entries.get(model.entryId), text));
     }
-    return snapshotModels.map((option) => ({
-      id: option.model.id,
-      name: option.model.name,
-      provider: option.model.provider,
-      harness: option.harness ? { id: option.harness.id, name: option.harness.name } : null,
-      entryId: null,
-      source: option.harness?.name ?? option.model.provider,
-      contextTokens: null,
-      capabilities: [],
-      inputPerMillion: null,
-      outputPerMillion: null,
-    }));
+    return snapshotModels.map((option) => {
+      const company = option.harness ? ProviderCompanies.ofHarness(option.harness.id) : ProviderCompanies.ofProvider(option.model.provider);
+      const connection: LocalizedText = option.harness
+        ? company
+          ? { key: "providers.connection.subscription", params: { name: option.harness.name } }
+          : { key: "providers.connection.programVia", params: { name: option.harness.name } }
+        : { key: "providers.connection.apiKey" };
+      return {
+        id: option.model.id,
+        name: option.model.name,
+        provider: option.model.provider,
+        harness: option.harness ? { id: option.harness.id, name: option.harness.name } : null,
+        entryId: null,
+        company,
+        owner: company ? ProviderCompanies.name(company) : (option.harness?.name ?? option.model.provider),
+        connection: text(connection),
+        source: text(connection),
+        contextTokens: null,
+        capabilities: [],
+        inputPerMillion: null,
+        outputPerMillion: null,
+      };
+    });
   }, [available, catalog, providers, snapshotModels, text]);
 }

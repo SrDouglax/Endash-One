@@ -32,7 +32,7 @@ const OPERATIONS: Readonly<Record<SetupAction, ProviderOperation>> = {
 };
 
 const SUBSCRIPTIONS = new Set(["claude", "codex"]);
-const INSTALLABLE = new Set(["claude", "codex", "opencode", "gemini"]);
+const INSTALLABLE = new Set(["claude", "codex", "opencode", "antigravity"]);
 
 const GENERIC_NAMES: Readonly<Record<string, string>> = {
   acp: "providers.name.acp",
