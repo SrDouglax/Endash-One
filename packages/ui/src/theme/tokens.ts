@@ -15,6 +15,8 @@ export interface ColorTokens {
   readonly textSubtle: string;
   readonly textOnInverse: string;
   readonly inverse: string;
+  readonly block: string;
+  readonly textOnBlock: string;
   readonly focus: string;
   readonly edge: string;
   readonly edgeConsult: string;
@@ -41,18 +43,24 @@ export interface ColorTokens {
 
 export interface TypographyTokens {
   readonly fontSans: string;
+  readonly fontDisplay: string;
   readonly fontMono: string;
   readonly sizeCaption: string;
   readonly sizeSmall: string;
   readonly sizeBody: string;
   readonly sizeTitle: string;
   readonly sizeHeading: string;
+  readonly sizeDisplay: string;
+  readonly sizeHero: string;
   readonly weightRegular: string;
   readonly weightMedium: string;
   readonly weightStrong: string;
+  readonly weightDisplay: string;
+  readonly stretchDisplay: string;
   readonly lineTight: string;
   readonly lineBody: string;
   readonly trackingTitle: string;
+  readonly trackingDisplay: string;
 }
 
 export interface SpaceTokens {
@@ -106,19 +114,25 @@ export interface ThemeTokens {
 }
 
 const typography: TypographyTokens = {
-  fontSans: '"Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif',
+  fontSans: '"Archivo Variable", "Roboto Flex Variable", ui-sans-serif, system-ui, sans-serif',
+  fontDisplay: '"Archivo Variable", "Roboto Flex Variable", ui-sans-serif, system-ui, sans-serif',
   fontMono: 'ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, monospace',
   sizeCaption: "11px",
   sizeSmall: "12px",
   sizeBody: "13px",
-  sizeTitle: "14px",
-  sizeHeading: "16px",
+  sizeTitle: "15px",
+  sizeHeading: "20px",
+  sizeDisplay: "28px",
+  sizeHero: "44px",
   weightRegular: "400",
   weightMedium: "500",
   weightStrong: "600",
-  lineTight: "1.2",
+  weightDisplay: "500",
+  stretchDisplay: "125%",
+  lineTight: "1.1",
   lineBody: "1.5",
   trackingTitle: "-0.01em",
+  trackingDisplay: "-0.02em",
 };
 
 const space: SpaceTokens = {
@@ -135,10 +149,10 @@ const space: SpaceTokens = {
 };
 
 const radius: RadiusTokens = {
-  sm: "4px",
-  md: "8px",
-  lg: "12px",
-  xl: "16px",
+  sm: "0px",
+  md: "2px",
+  lg: "2px",
+  xl: "2px",
   full: "999px",
 };
 
@@ -157,51 +171,53 @@ export const lightTheme: ThemeTokens = {
   name: "Endash light",
   scheme: "light",
   color: {
-    canvas: "#f6f6f4",
-    canvasDot: "#dcdcd7",
+    canvas: "#ffffff",
+    canvasDot: "#e6e6e6",
     surface: "#ffffff",
     surfaceRaised: "#ffffff",
-    surfaceSunken: "#efefec",
-    surfaceHover: "#f2f2ef",
-    surfacePressed: "#e8e8e4",
-    border: "#e3e3df",
-    borderStrong: "#cbcbc5",
-    text: "#1a1a18",
-    textMuted: "#5c5c57",
-    textSubtle: "#71716b",
-    textOnInverse: "#fafaf8",
-    inverse: "#1a1a18",
-    focus: "#2f6fe4",
-    edge: "#c9c9c3",
-    edgeConsult: "#a99ae6",
-    actionCreate: "#1a1a18",
-    actionTask: "#2f6fe4",
-    actionResult: "#16875a",
-    actionAsk: "#b7791f",
-    actionConsult: "#7357d4",
-    stateIdle: "#a3a39d",
-    stateActive: "#1a1a18",
-    stateWaiting: "#b7791f",
-    stateDone: "#16875a",
-    stateError: "#d1432f",
-    stateOverBudget: "#c2410c",
-    warningSurface: "#fbf3e2",
-    warningText: "#8a5a10",
-    dangerSurface: "#fbeae7",
-    dangerText: "#b3341f",
-    successSurface: "#e6f4ed",
-    successText: "#106a46",
-    highlight: "#e5a325",
-    overlay: "rgba(20, 20, 18, 0.28)",
+    surfaceSunken: "#f3f3f3",
+    surfaceHover: "#f0f0f0",
+    surfacePressed: "#e4e4e4",
+    border: "#e2e2e2",
+    borderStrong: "#0a0a0a",
+    text: "#0a0a0a",
+    textMuted: "#454545",
+    textSubtle: "#666666",
+    textOnInverse: "#ffffff",
+    inverse: "#0a0a0a",
+    block: "#0a0a0a",
+    textOnBlock: "#ffffff",
+    focus: "#0047ff",
+    edge: "#0a0a0a",
+    edgeConsult: "#6b4ce6",
+    actionCreate: "#0a0a0a",
+    actionTask: "#0047ff",
+    actionResult: "#00875a",
+    actionAsk: "#c77700",
+    actionConsult: "#6b4ce6",
+    stateIdle: "#9a9a9a",
+    stateActive: "#0a0a0a",
+    stateWaiting: "#c77700",
+    stateDone: "#00875a",
+    stateError: "#e10600",
+    stateOverBudget: "#d14900",
+    warningSurface: "#fff3df",
+    warningText: "#8a5200",
+    dangerSurface: "#ffe9e7",
+    dangerText: "#c00500",
+    successSurface: "#e3f5ec",
+    successText: "#006b47",
+    highlight: "#ffb300",
+    overlay: "rgba(10, 10, 10, 0.4)",
   },
   typography,
   space,
   radius,
   shadow: {
-    node: "0 1px 2px rgba(24, 24, 20, 0.04), 0 4px 14px rgba(24, 24, 20, 0.05)",
-    nodeHover: "0 1px 2px rgba(24, 24, 20, 0.05), 0 8px 24px rgba(24, 24, 20, 0.08)",
-    floating: "0 2px 6px rgba(24, 24, 20, 0.05), 0 12px 32px rgba(24, 24, 20, 0.10)",
-    overlay: "0 4px 12px rgba(24, 24, 20, 0.08), 0 24px 64px rgba(24, 24, 20, 0.16)",
+    node: "none",
+    nodeHover: "none",
+    floating: "0 0 0 1px #0a0a0a",
+    overlay: "0 0 0 1px #0a0a0a",
   },
   motion,
 };
@@ -210,51 +226,53 @@ export const darkTheme: ThemeTokens = {
   name: "Endash dark",
   scheme: "dark",
   color: {
-    canvas: "#0f1011",
-    canvasDot: "#26272a",
-    surface: "#18191b",
-    surfaceRaised: "#1f2023",
-    surfaceSunken: "#131415",
-    surfaceHover: "#232427",
-    surfacePressed: "#2a2b2f",
-    border: "rgba(255, 255, 255, 0.08)",
-    borderStrong: "rgba(255, 255, 255, 0.16)",
-    text: "#ededeb",
-    textMuted: "#a8a8a2",
-    textSubtle: "#8d8d87",
-    textOnInverse: "#141414",
-    inverse: "#ededeb",
-    focus: "#6d9bff",
-    edge: "#3a3b3f",
-    edgeConsult: "#6b5bb0",
-    actionCreate: "#ededeb",
-    actionTask: "#6d9bff",
+    canvas: "#0a0a0a",
+    canvasDot: "#232323",
+    surface: "#0a0a0a",
+    surfaceRaised: "#121212",
+    surfaceSunken: "#151515",
+    surfaceHover: "#1c1c1c",
+    surfacePressed: "#262626",
+    border: "#2a2a2a",
+    borderStrong: "#f5f5f5",
+    text: "#f5f5f5",
+    textMuted: "#c2c2c2",
+    textSubtle: "#9a9a9a",
+    textOnInverse: "#0a0a0a",
+    inverse: "#f5f5f5",
+    block: "#1c1c1c",
+    textOnBlock: "#f5f5f5",
+    focus: "#6f9bff",
+    edge: "#f5f5f5",
+    edgeConsult: "#a58cff",
+    actionCreate: "#f5f5f5",
+    actionTask: "#6f9bff",
     actionResult: "#3fcf8e",
-    actionAsk: "#f0b440",
+    actionAsk: "#ffb340",
     actionConsult: "#a58cff",
-    stateIdle: "#6c6c67",
-    stateActive: "#ededeb",
-    stateWaiting: "#f0b440",
+    stateIdle: "#6e6e6e",
+    stateActive: "#f5f5f5",
+    stateWaiting: "#ffb340",
     stateDone: "#3fcf8e",
-    stateError: "#ff6b57",
+    stateError: "#ff5a4f",
     stateOverBudget: "#ff8a3d",
-    warningSurface: "rgba(240, 180, 64, 0.12)",
-    warningText: "#f5c86a",
-    dangerSurface: "rgba(255, 107, 87, 0.12)",
-    dangerText: "#ff8b7a",
-    successSurface: "rgba(63, 207, 142, 0.12)",
+    warningSurface: "#2a1f08",
+    warningText: "#ffc766",
+    dangerSurface: "#2e0f0d",
+    dangerText: "#ff8478",
+    successSurface: "#0b2a1d",
     successText: "#6fe0ad",
-    highlight: "#f0b440",
-    overlay: "rgba(0, 0, 0, 0.5)",
+    highlight: "#ffb340",
+    overlay: "rgba(0, 0, 0, 0.6)",
   },
   typography,
   space,
   radius,
   shadow: {
-    node: "0 1px 2px rgba(0, 0, 0, 0.3)",
-    nodeHover: "0 4px 16px rgba(0, 0, 0, 0.35)",
-    floating: "0 8px 28px rgba(0, 0, 0, 0.45)",
-    overlay: "0 24px 64px rgba(0, 0, 0, 0.55)",
+    node: "none",
+    nodeHover: "none",
+    floating: "0 0 0 1px #f5f5f5",
+    overlay: "0 0 0 1px #f5f5f5",
   },
   motion,
 };

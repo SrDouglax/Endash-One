@@ -1,6 +1,6 @@
 import { File, MessageSquare, OctagonPause, ShieldCheck, ShieldX, Square, Trash, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ACTION_STYLES } from "../../actions/actionCatalog";
 import type { Agent, ConversationItem, Party } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
@@ -8,6 +8,7 @@ import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
 import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import type { PanelFilter } from "../../state/ViewStore";
+import { APPROVAL_KIND_ICONS } from "../approvals/ApprovalStack";
 import { Button, IconButton } from "../common/Button";
 import { Segmented } from "../common/Segmented";
 import { Composer } from "../composer/Composer";
@@ -35,12 +36,17 @@ export function AgentPanel() {
   );
 }
 
+type PanelTab = "conversation" | "details" | "requests";
+
+const PANEL_TABS: readonly PanelTab[] = ["conversation", "details", "requests"];
+
 function PanelContent({ agent }: { readonly agent: Agent }) {
   const runtime = useRuntime();
   const { t, text } = useI18n();
   const mainAgentId = useWorkspace((state) => state.mainAgentId);
+  const firstPending = useWorkspace((state) => state.approvals.find((approval) => approval.agentId === agent.id)?.id ?? null);
   const pending = useWorkspace((state) => state.approvals.filter((approval) => approval.agentId === agent.id).length);
-  const [tab, setTab] = useState<"conversation" | "details">("conversation");
+  const [tab, setTab] = useState<PanelTab>("conversation");
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const harnessMark = agent.harness ? HARNESS_MARKS[agent.harness.id] : null;
@@ -49,7 +55,7 @@ function PanelContent({ agent }: { readonly agent: Agent }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       const view = runtime.view.state;
-      if (event.key !== "Escape" || view.menu || view.pendingDelete || view.settings || view.inboxOpen || event.defaultPrevented) return;
+      if (event.key !== "Escape" || view.menu || view.pendingDelete || view.settings || event.defaultPrevented) return;
       runtime.view.select(null);
     };
     document.addEventListener("keydown", onKey);
@@ -96,13 +102,13 @@ function PanelContent({ agent }: { readonly agent: Agent }) {
       {pending > 0 ? (
         <div className="ed-panel__notice">
           <span>{t("panel.approvalsWaiting", { count: pending })}</span>
-          <Button size="sm" tone="secondary" onClick={() => runtime.view.setInboxOpen(true)}>
+          <Button size="sm" tone="secondary" onClick={() => firstPending && runtime.approvals.activate(firstPending)}>
             {t("panel.review")}
           </Button>
         </div>
       ) : null}
       <div className="ed-tabs" role="tablist" aria-label={agent.name}>
-        {(["conversation", "details"] as const).map((value) => (
+        {PANEL_TABS.map((value, index) => (
           <button
             key={value}
             type="button"
@@ -116,13 +122,14 @@ function PanelContent({ agent }: { readonly agent: Agent }) {
             onKeyDown={(event) => {
               if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
                 event.preventDefault();
-                const next = value === "conversation" ? "details" : "conversation";
+                const step = event.key === "ArrowRight" ? 1 : PANEL_TABS.length - 1;
+                const next = PANEL_TABS[(index + step) % PANEL_TABS.length] ?? "conversation";
                 setTab(next);
                 document.getElementById(`${titleId}-${next}-tab`)?.focus();
               }
             }}
           >
-            {t(`panel.${value}`)}
+            {value === "requests" ? t("approvals.history") : t(`panel.${value}`)}
           </button>
         ))}
       </div>
@@ -132,7 +139,13 @@ function PanelContent({ agent }: { readonly agent: Agent }) {
         id={`${titleId}-${tab}`}
         aria-labelledby={`${titleId}-${tab}-tab`}
       >
-        {tab === "conversation" ? <ConversationView agent={agent} /> : <DetailsView agent={agent} />}
+        {tab === "conversation" ? (
+          <ConversationView agent={agent} />
+        ) : tab === "details" ? (
+          <DetailsView agent={agent} />
+        ) : (
+          <ApprovalHistory agentId={agent.id} />
+        )}
       </div>
       <div className="ed-panel__composer">
         <Composer agentId={agent.id} variant="panel" />
@@ -330,5 +343,43 @@ function DetailsView({ agent }: { readonly agent: Agent }) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function ApprovalHistory({ agentId }: { readonly agentId: string }) {
+  const { t, format } = useI18n();
+  const history = useWorkspace((state) => state.approvalHistory);
+  const entries = useMemo(() => history.filter((entry) => entry.agentId === agentId).reverse(), [history, agentId]);
+  if (entries.length === 0) {
+    return (
+      <div className="ed-empty">
+        <p>{t("approvals.historyEmpty")}</p>
+        <p className="ed-empty__detail">{t("approvals.historyDetail")}</p>
+      </div>
+    );
+  }
+  return (
+    <ol className="ed-history">
+      {entries.map((entry) => {
+        const Icon = entry.kind ? APPROVAL_KIND_ICONS[entry.kind] : null;
+        return (
+          <li key={entry.id} className="ed-history__item" data-decision={entry.decision}>
+            <div className="ed-history__head">
+              <span className="ed-history__decision">{t(`approvals.decision.${entry.decision}`)}</span>
+              <time className="ed-history__time" dateTime={new Date(entry.resolvedAt).toISOString()} title={format.absoluteTime(entry.resolvedAt)}>
+                {format.relativeTime(entry.resolvedAt)}
+              </time>
+            </div>
+            {entry.kind && Icon ? (
+              <p className="ed-history__kind">
+                <Icon aria-hidden="true" />
+                <span>{t(`approvalKind.${entry.kind}`)}</span>
+              </p>
+            ) : null}
+            <code className="ed-history__subject">{entry.subject}</code>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

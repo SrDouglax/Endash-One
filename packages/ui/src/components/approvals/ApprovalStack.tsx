@@ -1,0 +1,241 @@
+import { Check, FileText, Globe, GitMerge, Lock, SquareTerminal, X, type LucideIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useId, useRef, type KeyboardEvent } from "react";
+import type { ApprovalKind, ApprovalRequest } from "../../data/types";
+import { BrandIcon } from "../../icons/BrandIcon";
+import { PROVIDER_MARKS } from "../../icons/brandMarks";
+import { useI18n, useMotionSnapshot, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
+import { AgentGraph } from "../../state/AgentGraph";
+import { shortFolder } from "../../support/paths";
+import { Button } from "../common/Button";
+
+export const APPROVAL_KIND_ICONS: Readonly<Record<ApprovalKind, LucideIcon>> = {
+  writeFile: FileText,
+  runCommand: SquareTerminal,
+  network: Globe,
+  readSensitive: Lock,
+  mergeWork: GitMerge,
+};
+
+const SHEETS = 2;
+
+export function ApprovalStack() {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const { tokens } = useThemeSnapshot();
+  const { reduced } = useMotionSnapshot();
+  const approvals = useWorkspace((state) => state.approvals);
+  const expanded = useView((state) => state.approvalsExpanded);
+  const focus = useView((state) => state.approvalFocus);
+  const regionRef = useRef<HTMLElement>(null);
+  const holdsFocus = useRef(false);
+  const hintId = useId();
+  const open = expanded && approvals.length > 1;
+  const visible = open ? approvals : approvals.slice(0, 1);
+  const hidden = approvals.length - visible.length;
+
+  useEffect(() => {
+    if (approvals.length <= 1) runtime.view.setApprovalsExpanded(false);
+  }, [approvals.length, runtime]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const index = approvals.findIndex((approval) => approval.id === focus.id);
+    if (index < 0) return;
+    if (index > 0) runtime.view.setApprovalsExpanded(true);
+    let frame = 0;
+    let tries = 0;
+    const attempt = () => {
+      const card = regionRef.current?.querySelector<HTMLElement>(`[data-approval-id="${CSS.escape(focus.id)}"] .ed-approval__approve`);
+      if (card) {
+        card.focus();
+        card.scrollIntoView({ block: "nearest" });
+        return;
+      }
+      tries += 1;
+      if (tries < 30) frame = requestAnimationFrame(attempt);
+    };
+    frame = requestAnimationFrame(attempt);
+    return () => cancelAnimationFrame(frame);
+  }, [focus, approvals, runtime]);
+
+  useEffect(() => {
+    if (!holdsFocus.current) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && regionRef.current?.contains(active)) return;
+    if (active && active !== document.body) {
+      holdsFocus.current = false;
+      return;
+    }
+    const next = regionRef.current?.querySelector<HTMLElement>(".ed-approval__approve");
+    if (next) next.focus();
+    else {
+      holdsFocus.current = false;
+      runtime.view.focusComposer();
+    }
+  }, [approvals, runtime]);
+
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey || event.code !== "KeyA") return;
+      const first = runtime.workspace.state.approvals[0];
+      if (!first) return;
+      event.preventDefault();
+      runtime.view.focusApproval(first.id);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [runtime]);
+
+  if (approvals.length === 0) return null;
+
+  return (
+    <section
+      ref={regionRef}
+      className="ed-approvals"
+      data-open={open || undefined}
+      aria-label={t("approvals.title")}
+      aria-describedby={hintId}
+      aria-keyshortcuts="Control+Shift+A"
+      onPointerLeave={() => runtime.view.highlight(null)}
+      onFocus={() => {
+        holdsFocus.current = true;
+      }}
+      onBlur={(event) => {
+        const next = event.relatedTarget as Node | null;
+        if (event.currentTarget.contains(next)) return;
+        runtime.view.highlight(null);
+        if (next) holdsFocus.current = false;
+      }}
+    >
+      <p id={hintId} className="ed-visually-hidden">
+        {t("approvals.shortcuts")}
+      </p>
+      {approvals.length > 1 ? (
+        <button
+          type="button"
+          className="ed-approvals__toggle"
+          aria-expanded={open}
+          onClick={() => runtime.view.setApprovalsExpanded(!open)}
+        >
+          {open ? t("approvals.showFewer") : t("approvals.more", { count: hidden })}
+        </button>
+      ) : null}
+      <div className="ed-approvals__deck">
+        <ol className="ed-approvals__list">
+          <AnimatePresence initial={false}>
+            {visible.map((approval) => (
+              <ApprovalCard key={approval.id} approval={approval} />
+            ))}
+          </AnimatePresence>
+        </ol>
+        {!open && hidden > 0
+          ? Array.from({ length: Math.min(SHEETS, hidden) }, (_, index) => (
+              <motion.span
+                key={index}
+                className="ed-approvals__sheet"
+                aria-hidden="true"
+                initial={{ opacity: 0, y: 0 }}
+                animate={{ opacity: 1, y: -(index + 1) * 6 }}
+                transition={{ duration: reduced ? 0 : tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut }}
+                style={{ zIndex: -1 - index }}
+              />
+            ))
+          : null}
+      </div>
+    </section>
+  );
+}
+
+function ApprovalCard({ approval }: { readonly approval: ApprovalRequest }) {
+  const runtime = useRuntime();
+  const { t, text, format } = useI18n();
+  const { tokens } = useThemeSnapshot();
+  const { reduced } = useMotionSnapshot();
+  const agent = useWorkspace((state) => state.agents[approval.agentId]);
+  const titleId = useId();
+  const Icon = APPROVAL_KIND_ICONS[approval.kind];
+  const name = agent?.name ?? t("app.removedAgent");
+  const keyApprove = t("approvals.keyApprove");
+  const keyDeny = t("approvals.keyDeny");
+
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const target = event.target as HTMLElement;
+    if (target.closest("input, textarea, [contenteditable='true']")) return;
+    const key = event.key.toLocaleLowerCase();
+    if (key === keyApprove.toLocaleLowerCase()) {
+      event.preventDefault();
+      void runtime.controller.approve(approval.id);
+    } else if (key === keyDeny.toLocaleLowerCase()) {
+      event.preventDefault();
+      void runtime.controller.deny(approval.id);
+    }
+  };
+
+  return (
+    <motion.li
+      layout={reduced ? false : "position"}
+      className="ed-approval"
+      data-approval-id={approval.id}
+      aria-labelledby={titleId}
+      initial={{ opacity: 0, x: reduced ? 0 : 16 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={{ opacity: 0, x: reduced ? 0 : 16 }}
+      transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
+      onPointerEnter={() => runtime.view.highlight(approval.agentId)}
+      onFocus={() => runtime.view.highlight(approval.agentId)}
+      onKeyDown={onKeyDown}
+    >
+      <div className="ed-approval__head">
+        {agent ? (
+          <button
+            type="button"
+            id={titleId}
+            className="ed-approval__name"
+            title={t("approvals.showInTree", { name })}
+            onClick={() => runtime.view.requestReveal(approval.agentId, AgentGraph.of(runtime.workspace.state).ancestors(approval.agentId))}
+          >
+            <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={16} />
+            <span>{name}</span>
+          </button>
+        ) : (
+          <span id={titleId} className="ed-approval__name">
+            {name}
+          </span>
+        )}
+        <time className="ed-approval__time" dateTime={new Date(approval.at).toISOString()} title={format.absoluteTime(approval.at)}>
+          {format.relativeTime(approval.at)}
+        </time>
+      </div>
+      <p className="ed-approval__what">
+        <Icon className="ed-approval__icon" aria-hidden="true" />
+        <span>{t(`approvalKind.${approval.kind}`)}</span>
+      </p>
+      <code className="ed-approval__subject">{approval.subject}</code>
+      {approval.reason ? <p className="ed-approval__reason">{text(approval.reason)}</p> : null}
+      {approval.folder ? <p className="ed-approval__folder">{shortFolder(approval.folder)}</p> : null}
+      <div className="ed-approval__actions">
+        <Button
+          size="sm"
+          tone="primary"
+          icon={Check}
+          className="ed-approval__approve"
+          aria-keyshortcuts={keyApprove}
+          onClick={() => void runtime.controller.approve(approval.id)}
+        >
+          {t("approvals.approve")}
+          <kbd className="ed-kbd" aria-hidden="true">
+            {keyApprove}
+          </kbd>
+        </Button>
+        <Button size="sm" tone="secondary" icon={X} aria-keyshortcuts={keyDeny} onClick={() => void runtime.controller.deny(approval.id)}>
+          {t("approvals.deny")}
+          <kbd className="ed-kbd" aria-hidden="true">
+            {keyDeny}
+          </kbd>
+        </Button>
+      </div>
+    </motion.li>
+  );
+}

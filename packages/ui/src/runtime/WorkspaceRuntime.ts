@@ -2,12 +2,14 @@ import { cubicBezier } from "motion";
 import type { AgentWorkspaceSource } from "../data/AgentWorkspaceSource";
 import type { ConnectionMonitor } from "../data/ConnectionMonitor";
 import type { OnboardingProgressStore, OnboardingStep } from "../data/OnboardingProgress";
+import type { SystemNotifier } from "../data/SystemNotifier";
 import type { WindowFrame } from "../data/WindowFrame";
 import type { ProviderSource } from "../data/ProviderSource";
 import type { ServicesSource } from "../data/ServicesSource";
 import { I18n } from "../i18n/I18n";
 import { LayoutAnimator } from "../layout/LayoutAnimator";
 import { defaultLayoutMetrics, TreeLayout, type LayoutMetrics } from "../layout/TreeLayout";
+import { ApprovalNotifier } from "../state/ApprovalNotifier";
 import { OnboardingController } from "../state/OnboardingController";
 import { ProviderController } from "../state/ProviderController";
 import { ProviderStore } from "../state/ProviderStore";
@@ -25,6 +27,7 @@ export interface WorkspaceRuntimeOptions {
   readonly connection?: ConnectionMonitor;
   readonly capture?: ScreenCapture;
   readonly window?: WindowFrame;
+  readonly notifier?: SystemNotifier;
   readonly onboarding?: OnboardingProgressStore;
   readonly i18n?: I18n;
   readonly theme?: ThemeController;
@@ -45,6 +48,7 @@ export class WorkspaceRuntime {
   readonly connection: ConnectionMonitor | null;
   readonly window: WindowFrame | null;
   readonly onboarding: OnboardingController;
+  readonly approvals: ApprovalNotifier;
   readonly layout: TreeLayout;
   readonly animator: LayoutAnimator;
   readonly metrics: LayoutMetrics;
@@ -69,6 +73,7 @@ export class WorkspaceRuntime {
     if (!options.providers) exclude.push("providers");
     if (!options.services) exclude.push("permissions", "import", "privacy");
     this.onboarding = new OnboardingController(options.onboarding ?? null, this.view, exclude);
+    this.approvals = new ApprovalNotifier(this.workspace, this.view, this.i18n, options.notifier ?? null);
   }
 
   attach(element: HTMLElement): () => void {
@@ -79,7 +84,9 @@ export class WorkspaceRuntime {
     void this.providers.start();
     this.services.start();
     void this.onboarding.start();
+    this.approvals.start();
     return () => {
+      this.approvals.stop();
       this.controller.stop();
       this.providers.stop();
       this.services.stop();

@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { BrowserWindow, ipcMain, nativeTheme, net, protocol, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, ipcMain, nativeTheme, net, Notification, protocol, type IpcMainInvokeEvent } from 'electron'
 import type { Connection } from '@endash/protocol'
 
 const development = import.meta.env.DEV && process.env.ELECTRON_RENDERER_URL
@@ -35,7 +35,7 @@ export function createWindow(connection: Connection) {
     frame: false,
     minWidth: 480,
     minHeight: 400,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1011' : '#f6f6f4',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#ffffff',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -98,6 +98,42 @@ export function createWindow(connection: Connection) {
   ipcMain.handle('window.close', event => {
     trusted(event)
     window.close()
+  })
+  const notices = new Map<string, Notification>()
+  const text = (value: unknown, limit: number) => {
+    if (typeof value !== 'string' || value.length === 0) throw new Error('Invalid notification')
+    return value.slice(0, limit)
+  }
+  ipcMain.handle('notification.show', (event, notice: unknown) => {
+    trusted(event)
+    if (typeof notice !== 'object' || notice === null) throw new Error('Invalid notification')
+    const fields = notice as Record<string, unknown>
+    const id = text(fields.id, 200)
+    const title = text(fields.title, 200)
+    const body = text(fields.body, 600)
+    if (window.isFocused() || !Notification.isSupported() || notices.has(id)) return
+    const shown = new Notification({ title, body, icon: join(import.meta.dirname, '../../resources/icon.png') })
+    shown.on('click', () => {
+      notices.delete(id)
+      if (window.isDestroyed()) return
+      if (window.isMinimized()) window.restore()
+      window.show()
+      window.focus()
+      window.webContents.send('notification.activate', id)
+    })
+    shown.on('close', () => notices.delete(id))
+    notices.set(id, shown)
+    shown.show()
+  })
+  ipcMain.handle('notification.dismiss', (event, id: unknown) => {
+    trusted(event)
+    const key = text(id, 200)
+    notices.get(key)?.close()
+    notices.delete(key)
+  })
+  window.on('closed', () => {
+    for (const notice of notices.values()) notice.close()
+    notices.clear()
   })
   void window.loadURL(page)
   return window

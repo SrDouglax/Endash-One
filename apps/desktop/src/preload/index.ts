@@ -14,6 +14,15 @@ export interface Bridge {
   minimize(): Promise<void>
   toggleMaximize(): Promise<void>
   close(): Promise<void>
+  notify(notice: SystemNotice): Promise<void>
+  dismissNotification(id: string): Promise<void>
+  onNotificationActivate(listener: (id: string) => void): () => void
+}
+
+export interface SystemNotice {
+  id: string
+  title: string
+  body: string
 }
 
 const bridge: Bridge = {
@@ -34,5 +43,16 @@ const bridge: Bridge = {
   minimize: () => ipcRenderer.invoke('window.minimize'),
   toggleMaximize: () => ipcRenderer.invoke('window.toggleMaximize'),
   close: () => ipcRenderer.invoke('window.close'),
+  notify: notice => ipcRenderer.invoke('notification.show', { id: notice.id, title: notice.title, body: notice.body }),
+  dismissNotification: id => ipcRenderer.invoke('notification.dismiss', id),
+  onNotificationActivate: listener => {
+    const receive = (_event: unknown, id: unknown) => {
+      if (typeof id === 'string') listener(id)
+    }
+    ipcRenderer.on('notification.activate', receive)
+    return () => {
+      ipcRenderer.removeListener('notification.activate', receive)
+    }
+  },
 }
 contextBridge.exposeInMainWorld('endash', bridge)

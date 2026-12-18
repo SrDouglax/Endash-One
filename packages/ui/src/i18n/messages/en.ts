@@ -1,5 +1,6 @@
 export const en = {
   app: {
+    wordmark: "One",
     name: "Endash One",
     loading: "Connecting to your workspace",
     loadFailed: "Could not reach the workspace",
@@ -184,14 +185,22 @@ export const en = {
     approved: "You approved {subject}",
     denied: "You denied {subject}",
   },
-  inbox: {
-    title: "Approvals",
-    button: { zero: "Approvals", one: "{count} approval", other: "{count} approvals" },
-    empty: "No approvals waiting",
-    emptyDetail: "Agents ask here before they write files, run commands or reach the network.",
+  approvals: {
+    title: "Approval requests",
     approve: "Approve",
     deny: "Deny",
+    keyApprove: "A",
+    keyDeny: "D",
     showInTree: "Show {name} in the tree",
+    more: { one: "{count} more request", other: "{count} more requests" },
+    showFewer: "Show fewer",
+    shortcuts: "Press A to approve or D to deny. Ctrl Shift A brings you here.",
+    arrived: "{name} needs your approval. {kind}",
+    noticeTitle: "{name} needs your approval",
+    history: "Requests",
+    historyEmpty: "No answered requests yet",
+    historyDetail: "Requests you approve or deny for this agent stay here.",
+    decision: { approved: "Approved", denied: "Denied", expired: "Expired" },
   },
   topBar: {
     stopAll: "Stop all",
@@ -544,7 +553,7 @@ export const en = {
       title: "Work and changes",
       detail: "Isolated worktrees for tasks and the file changes agents made.",
       worktrees: "Worktrees",
-      worktreesDetail: "Finished work waits here. Merging asks for your approval in the inbox.",
+      worktreesDetail: "Finished work waits here. Merging asks for your approval first.",
       noWorktrees: "No worktrees yet.",
       state: {
         active: "Working",

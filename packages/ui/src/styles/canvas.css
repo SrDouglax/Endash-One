@@ -89,7 +89,7 @@
   gap: var(--ed-space-2);
   padding: 4px 4px 4px 12px;
   border: 1px solid var(--ed-color-border);
-  border-radius: var(--ed-radius-full);
+  border-radius: 0;
   background: var(--ed-color-surface-raised);
   box-shadow: var(--ed-shadow-floating);
   transform: translateX(-50%);
@@ -115,7 +115,7 @@
   min-height: 32px;
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 0;
   background: transparent;
   text-align: start;
 }
@@ -209,7 +209,7 @@
   align-items: center;
   gap: var(--ed-space-2);
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: 0;
   cursor: pointer;
 }
 

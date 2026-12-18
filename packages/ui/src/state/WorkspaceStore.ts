@@ -13,6 +13,7 @@ import type {
   ModelOption,
   Party,
   PermissionMode,
+  ResolvedApproval,
   WorkspaceSnapshot,
 } from "../data/types";
 
@@ -28,6 +29,7 @@ export interface WorkspaceState {
   readonly links: readonly Link[];
   readonly conversation: Readonly<Record<AgentId, readonly ConversationItem[]>>;
   readonly approvals: readonly ApprovalRequest[];
+  readonly approvalHistory: readonly ResolvedApproval[];
   readonly permissionMode: PermissionMode;
   readonly creditLimit: CreditLimit;
   readonly models: readonly ModelOption[];
@@ -53,6 +55,7 @@ const EMPTY_STATE: WorkspaceState = {
   links: [],
   conversation: {},
   approvals: [],
+  approvalHistory: [],
   permissionMode: "readFreely",
   creditLimit: { used: 0, limit: null, window: "day" },
   models: [],
@@ -98,6 +101,7 @@ export class WorkspaceStore {
       links: [...snapshot.links],
       conversation,
       approvals: [...snapshot.approvals],
+      approvalHistory: WorkspaceStore.historyFrom(conversation),
       permissionMode: snapshot.permissionMode,
       creditLimit: snapshot.creditLimit,
       models: snapshot.models,
@@ -242,8 +246,18 @@ export class WorkspaceStore {
         const approval = state.approvals.find((candidate) => candidate.id === event.approvalId);
         if (!approval) return state;
         const remaining = state.approvals.filter((candidate) => candidate.id !== event.approvalId);
-        if (event.decision === "expired") return { ...state, approvals: remaining };
-        return this.withItems({ ...state, approvals: remaining }, event, [
+        const resolved: ResolvedApproval = {
+          id: approval.id,
+          agentId: approval.agentId,
+          kind: approval.kind,
+          subject: approval.subject,
+          decision: event.decision,
+          requestedAt: approval.at,
+          resolvedAt: event.at,
+        };
+        const next = { ...state, approvals: remaining, approvalHistory: [...state.approvalHistory, resolved] };
+        if (event.decision === "expired") return next;
+        return this.withItems(next, event, [
           {
             agentId: approval.agentId,
             direction: "received",
@@ -275,12 +289,32 @@ export class WorkspaceStore {
           agentOrder: state.agentOrder.filter((id) => !removed.has(id)),
           links: state.links.filter((link) => !removed.has(link.from) && !removed.has(link.to)),
           approvals: state.approvals.filter((approval) => !removed.has(approval.agentId)),
+          approvalHistory: state.approvalHistory.filter((approval) => !removed.has(approval.agentId)),
         };
       }
     }
   }
 
-  private ensureLink(state: WorkspaceState, from: AgentId, to: AgentId): WorkspaceState {
+  private static historyFrom(conversation: Readonly<Record<AgentId, readonly ConversationItem[]>>): ResolvedApproval[] {
+    const history: ResolvedApproval[] = [];
+    for (const items of Object.values(conversation)) {
+      for (const item of items) {
+        if (item.kind !== "approved" && item.kind !== "denied") continue;
+        history.push({
+          id: item.id,
+          agentId: item.agentId,
+          kind: null,
+          subject: item.text,
+          decision: item.kind,
+          requestedAt: null,
+          resolvedAt: item.at,
+        });
+      }
+    }
+    return history.sort((a, b) => a.resolvedAt - b.resolvedAt);
+  }
+
+    private ensureLink(state: WorkspaceState, from: AgentId, to: AgentId): WorkspaceState {
     const exists = state.links.some(
       (link) => (link.from === from && link.to === to) || (link.from === to && link.to === from),
     );

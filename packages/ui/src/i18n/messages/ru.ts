@@ -3,6 +3,7 @@ import type { EnglishMessages } from "./en";
 
 export const ru = {
   app: {
+    wordmark: "One",
     name: "Endash One",
     loading: "Подключаемся к рабочему пространству",
     loadFailed: "Не удалось подключиться к рабочему пространству",
@@ -199,20 +200,27 @@ export const ru = {
     approved: "Вы одобрили {subject}",
     denied: "Вы отклонили {subject}",
   },
-  inbox: {
-    title: "Одобрения",
-    button: {
-      zero: "Одобрения",
-      one: "{count} запрос",
-      few: "{count} запроса",
-      many: "{count} запросов",
-      other: "{count} запроса",
-    },
-    empty: "Нет запросов на одобрение",
-    emptyDetail: "Агенты спрашивают здесь, прежде чем менять файлы, выполнять команды или обращаться к сети.",
+  approvals: {
+    title: "Запросы на одобрение",
     approve: "Одобрить",
     deny: "Отклонить",
+    keyApprove: "Д",
+    keyDeny: "Н",
     showInTree: "Показать {name} в дереве",
+    more: {
+      one: "Ещё {count} запрос",
+      few: "Ещё {count} запроса",
+      many: "Ещё {count} запросов",
+      other: "Ещё {count} запроса",
+    },
+    showFewer: "Свернуть",
+    shortcuts: "Нажмите Д, чтобы одобрить, или Н, чтобы отклонить. Ctrl Shift A переводит сюда.",
+    arrived: "{name} ждёт вашего одобрения. {kind}",
+    noticeTitle: "{name} ждёт вашего одобрения",
+    history: "Запросы",
+    historyEmpty: "Отвеченных запросов пока нет",
+    historyDetail: "Запросы, которые вы одобрили или отклонили для этого агента, остаются здесь.",
+    decision: { approved: "Одобрено", denied: "Отклонено", expired: "Истекло" },
   },
   topBar: {
     stopAll: "Остановить всех",
@@ -592,7 +600,7 @@ export const ru = {
       title: "Работа и изменения",
       detail: "Изолированные worktree для задач и изменения файлов, сделанные агентами.",
       worktrees: "Worktree",
-      worktreesDetail: "Готовая работа ждёт здесь. Слияние требует вашего одобрения во входящих.",
+      worktreesDetail: "Готовая работа ждёт здесь. Слияние сначала требует вашего одобрения.",
       noWorktrees: "Worktree пока нет.",
       state: {
         active: "В работе",

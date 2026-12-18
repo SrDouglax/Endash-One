@@ -115,6 +115,18 @@ export interface ApprovalRequest {
   readonly at: number;
 }
 
+export type ApprovalDecision = "approved" | "denied" | "expired";
+
+export interface ResolvedApproval {
+  readonly id: string;
+  readonly agentId: AgentId;
+  readonly kind: ApprovalKind | null;
+  readonly subject: string;
+  readonly decision: ApprovalDecision;
+  readonly requestedAt: number | null;
+  readonly resolvedAt: number;
+}
+
 export type CreditWindow = "day" | "month" | "sinceStart";
 
 export interface CreditLimit {

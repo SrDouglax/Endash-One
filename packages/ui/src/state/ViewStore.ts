@@ -53,7 +53,8 @@ export type PanelFilter = "all" | "received" | "sent";
 export interface ViewState {
   readonly selectedAgentId: AgentId | null;
   readonly focusedAgentId: AgentId | null;
-  readonly inboxOpen: boolean;
+  readonly approvalsExpanded: boolean;
+  readonly approvalFocus: { readonly id: string; readonly nonce: number } | null;
   readonly settings: SettingsSection | null;
   readonly highlightedAgentId: AgentId | null;
   readonly revealRequest: { readonly agentId: AgentId; readonly nonce: number; readonly center: boolean } | null;
@@ -73,7 +74,8 @@ export interface ViewState {
 const INITIAL_VIEW: ViewState = {
   selectedAgentId: null,
   focusedAgentId: null,
-  inboxOpen: false,
+  approvalsExpanded: false,
+  approvalFocus: null,
   settings: null,
   highlightedAgentId: null,
   revealRequest: null,
@@ -116,8 +118,13 @@ export class ViewStore {
     this.api.setState({ panelFilter: filter });
   }
 
-  setInboxOpen(open: boolean): void {
-    this.api.setState({ inboxOpen: open, ...(open ? {} : { highlightedAgentId: null }) });
+  setApprovalsExpanded(expanded: boolean): void {
+    if (this.state.approvalsExpanded === expanded) return;
+    this.api.setState({ approvalsExpanded: expanded });
+  }
+
+  focusApproval(id: string): void {
+    this.api.setState({ approvalFocus: { id, nonce: (this.state.approvalFocus?.nonce ?? 0) + 1 }, settings: null, menu: null });
   }
 
   focusComposer(): void {
@@ -125,7 +132,7 @@ export class ViewStore {
   }
 
   openSettings(section: SettingsSection | null): void {
-    this.api.setState({ settings: section, menu: null, inboxOpen: false });
+    this.api.setState({ settings: section, menu: null });
   }
 
   highlight(agentId: AgentId | null): void {

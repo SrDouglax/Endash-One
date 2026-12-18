@@ -3,6 +3,7 @@ import type { EnglishMessages } from "./en";
 
 export const es = {
   app: {
+    wordmark: "One",
     name: "Endash One",
     loading: "Conectando con tu espacio de trabajo",
     loadFailed: "No se pudo acceder al espacio de trabajo",
@@ -187,14 +188,22 @@ export const es = {
     approved: "Aprobaste {subject}",
     denied: "Rechazaste {subject}",
   },
-  inbox: {
-    title: "Aprobaciones",
-    button: { zero: "Aprobaciones", one: "{count} aprobación", other: "{count} aprobaciones" },
-    empty: "No hay aprobaciones pendientes",
-    emptyDetail: "Los agentes preguntan aquí antes de escribir archivos, ejecutar comandos o acceder a la red.",
+  approvals: {
+    title: "Solicitudes de aprobación",
     approve: "Aprobar",
     deny: "Rechazar",
+    keyApprove: "A",
+    keyDeny: "R",
     showInTree: "Mostrar {name} en el árbol",
+    more: { one: "{count} solicitud más", other: "{count} solicitudes más" },
+    showFewer: "Mostrar menos",
+    shortcuts: "Pulsa A para aprobar o R para rechazar. Ctrl Mayús A te trae aquí.",
+    arrived: "{name} necesita tu aprobación. {kind}",
+    noticeTitle: "{name} necesita tu aprobación",
+    history: "Solicitudes",
+    historyEmpty: "Aún no hay solicitudes respondidas",
+    historyDetail: "Las solicitudes que apruebes o rechaces para este agente quedan aquí.",
+    decision: { approved: "Aprobada", denied: "Rechazada", expired: "Caducada" },
   },
   topBar: {
     stopAll: "Detener todo",
@@ -547,7 +556,7 @@ export const es = {
       title: "Trabajo y cambios",
       detail: "Worktrees aislados para las tareas y los cambios que hicieron los agentes en archivos.",
       worktrees: "Worktrees",
-      worktreesDetail: "El trabajo terminado espera aquí. Fusionar pide tu aprobación en la bandeja.",
+      worktreesDetail: "El trabajo terminado espera aquí. Fusionar pide tu aprobación antes.",
       noWorktrees: "Aún no hay worktrees.",
       state: {
         active: "En curso",

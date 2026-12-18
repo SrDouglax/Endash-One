@@ -3,6 +3,7 @@ import { MotionConfig } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { RuntimeContext, useI18n, useMotionSnapshot, useOnboarding, useRuntime, useView, useWorkspace } from "../runtime/context";
 import type { WorkspaceRuntime } from "../runtime/WorkspaceRuntime";
+import { ApprovalStack } from "./approvals/ApprovalStack";
 import { AgentCanvas } from "./canvas/AgentCanvas";
 import { DeleteDialog } from "./chrome/DeleteDialog";
 import { TopBar } from "./chrome/TopBar";
@@ -51,6 +52,7 @@ function WorkspaceShell() {
             ) : (
               <>
                 {status === "ready" ? <AgentCanvas /> : <StageState failed={status === "failed"} />}
+                {status === "ready" ? <ApprovalStack /> : null}
                 <AgentPanel />
               </>
             )}

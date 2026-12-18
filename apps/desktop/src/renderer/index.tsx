@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { EndashWorkspace, I18n, LocalOnboardingProgress, ProtocolBackend, WorkspaceRuntime } from '@endash/ui'
+import { ElectronSystemNotifier } from './ElectronSystemNotifier.js'
 import { ElectronWindowFrame } from './ElectronWindowFrame.js'
 import type { Bridge } from '../preload/index.js'
 import './style.css'
@@ -26,6 +27,7 @@ class DesktopApp {
     connection: this.backend.connection,
     capture: () => window.endash.capture(),
     window: this.frame,
+    notifier: new ElectronSystemNotifier(window.endash),
     onboarding: new LocalOnboardingProgress(),
     i18n: this.i18n,
   })

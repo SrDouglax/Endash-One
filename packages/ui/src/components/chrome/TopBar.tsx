@@ -1,4 +1,4 @@
-import { Inbox, OctagonX, Settings, Settings2, ShieldCheck, WifiOff } from "lucide-react";
+import { Settings, Settings2, ShieldCheck, WifiOff } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useRef, useState, type MouseEvent } from "react";
 import { SUPPORTED_LOCALES, type LocaleCode } from "../../i18n/locales";
@@ -10,7 +10,6 @@ import { Button, IconButton } from "../common/Button";
 import { Segmented } from "../common/Segmented";
 import { useDismiss } from "../common/useDismiss";
 import { BrandLogo } from "../brand/BrandLogo";
-import { ApprovalInbox } from "../inbox/ApprovalInbox";
 import { WindowControls } from "./WindowControls";
 
 const INTERACTIVE = "button, a, input, select, textarea, label, [role='dialog'], [role='region'], .ed-popover";
@@ -32,7 +31,10 @@ export function TopBar() {
     <header className="ed-topbar" data-frameless={frame ? "" : undefined} onDoubleClick={onDoubleClick}>
       <div className="ed-topbar__brand">
         <BrandLogo className="ed-topbar__logo" size={20} breathe={running === 0 && connection === "connected"} />
-        <span className="ed-topbar__name">{t("app.name")}</span>
+        <span className="ed-topbar__name">
+          <span className="ed-visually-hidden">{t("app.name")}</span>
+          <span aria-hidden="true">{t("app.wordmark")}</span>
+        </span>
       </div>
       {onboarding ? <span className="ed-topbar__spacer" /> : <TopBarTools />}
       {frame ? <WindowControls frame={frame} /> : null}
@@ -43,12 +45,8 @@ export function TopBar() {
 function TopBarTools() {
   const runtime = useRuntime();
   const { t, format } = useI18n();
-  const { tokens } = useThemeSnapshot();
-  const approvals = useWorkspace((state) => state.approvals.length);
   const running = useWorkspace((state) => AgentGraph.of(state).activeAgents().length);
   const limit = useWorkspace((state) => state.creditLimit);
-  const inboxOpen = useView((state) => state.inboxOpen);
-  const inboxRef = useRef<HTMLButtonElement>(null);
   const ratio = limit.limit !== null && limit.limit > 0 ? Math.min(1, limit.used / limit.limit) : 0;
   const usage =
     limit.limit === null
@@ -58,56 +56,21 @@ function TopBarTools() {
   return (
     <div className="ed-topbar__side">
       <ConnectionChip />
-      <div className="ed-topbar__credit" title={ratio >= 0.85 ? t("credit.nearLimit") : undefined}>
-        <span className="ed-topbar__credit-text">{usage}</span>
-        {limit.limit !== null ? (
-          <span
-            className="ed-meter"
-            role="meter"
-            aria-label={t("credit.label")}
-            aria-valuemin={0}
-            aria-valuemax={limit.limit}
-            aria-valuenow={limit.used}
-            aria-valuetext={usage}
-          >
-            <motion.span
-              className="ed-meter__fill"
-              data-high={ratio >= 0.85 || undefined}
-              initial={false}
-              animate={{ scaleX: ratio }}
-              transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
-            />
-          </span>
-        ) : null}
-      </div>
+      <p className="ed-topbar__credit" data-high={ratio >= 0.85 || undefined} title={ratio >= 0.85 ? t("credit.nearLimit") : undefined}>
+        <span className="ed-visually-hidden">{t("credit.label")}</span>
+        {usage}
+      </p>
       <PermissionChip />
-      <div className="ed-topbar__inbox">
-        <Button
-          ref={inboxRef}
-          size="sm"
-          tone={approvals > 0 ? "secondary" : "ghost"}
-          icon={Inbox}
-          className="ed-topbar__inbox-button"
-          data-pending={approvals > 0 || undefined}
-          aria-expanded={inboxOpen}
-          aria-controls="ed-inbox"
-          aria-haspopup="dialog"
-          onClick={() => runtime.view.setInboxOpen(!inboxOpen)}
-        >
-          {t("inbox.button", { count: approvals })}
-        </Button>
-        <ApprovalInbox anchorRef={inboxRef} />
-      </div>
-      <Button
-        size="sm"
-        tone="danger"
-        icon={OctagonX}
+      <button
+        type="button"
+        className="ed-topbar__text-action"
+        data-tone="danger"
         disabled={running === 0}
         title={running === 0 ? t("topBar.nothingRunning") : t("topBar.stopAllHint")}
         onClick={() => void runtime.controller.stopAll()}
       >
         {t("topBar.stopAll")}
-      </Button>
+      </button>
       <IconButton icon={Settings} label={t("settings.open")} onClick={() => runtime.view.openSettings("providers")} />
       <DisplaySettings />
     </div>

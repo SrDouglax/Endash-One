@@ -3,6 +3,7 @@ import type { EnglishMessages } from "./en";
 
 export const ptBR = {
   app: {
+    wordmark: "One",
     name: "Endash One",
     loading: "Conectando ao seu espaço de trabalho",
     loadFailed: "Não foi possível acessar o espaço de trabalho",
@@ -187,14 +188,22 @@ export const ptBR = {
     approved: "Você aprovou {subject}",
     denied: "Você negou {subject}",
   },
-  inbox: {
-    title: "Aprovações",
-    button: { zero: "Aprovações", one: "{count} aprovação", other: "{count} aprovações" },
-    empty: "Nenhuma aprovação esperando",
-    emptyDetail: "Os agentes pedem aqui antes de escrever arquivos, rodar comandos ou acessar a rede.",
+  approvals: {
+    title: "Pedidos de aprovação",
     approve: "Aprovar",
     deny: "Negar",
+    keyApprove: "A",
+    keyDeny: "N",
     showInTree: "Mostrar {name} na árvore",
+    more: { one: "Mais {count} pedido", other: "Mais {count} pedidos" },
+    showFewer: "Mostrar menos",
+    shortcuts: "Aperte A para aprovar ou N para negar. Ctrl Shift A traz você até aqui.",
+    arrived: "{name} precisa da sua aprovação. {kind}",
+    noticeTitle: "{name} precisa da sua aprovação",
+    history: "Pedidos",
+    historyEmpty: "Nenhum pedido respondido ainda",
+    historyDetail: "Os pedidos que você aprovar ou negar para este agente ficam aqui.",
+    decision: { approved: "Aprovado", denied: "Negado", expired: "Expirado" },
   },
   topBar: {
     stopAll: "Parar tudo",
@@ -547,7 +556,7 @@ export const ptBR = {
       title: "Trabalho e alterações",
       detail: "Worktrees isolados para as tarefas e as alterações que os agentes fizeram em arquivos.",
       worktrees: "Worktrees",
-      worktreesDetail: "O trabalho concluído espera aqui. Mesclar pede sua aprovação na caixa de entrada.",
+      worktreesDetail: "O trabalho concluído espera aqui. Mesclar pede sua aprovação antes.",
       noWorktrees: "Nenhum worktree ainda.",
       state: {
         active: "Em andamento",

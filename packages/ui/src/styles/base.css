@@ -8,7 +8,8 @@
   font-family: var(--ed-type-font-sans);
   font-size: var(--ed-type-size-body);
   line-height: var(--ed-type-line-body);
-  font-feature-settings: "cv11", "ss01";
+  font-feature-settings: "kern";
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
@@ -46,6 +47,15 @@
 .ed-root :focus-visible {
   outline: 2px solid var(--ed-color-focus);
   outline-offset: 2px;
+}
+
+.ed-type-display,
+.ed-root :where(h1, h2) {
+  font-family: var(--ed-type-font-display);
+  font-stretch: var(--ed-type-stretch-display);
+  font-weight: var(--ed-type-weight-display);
+  letter-spacing: var(--ed-type-tracking-display);
+  line-height: var(--ed-type-line-tight);
 }
 
 :where(.ed-root) svg.lucide {
@@ -106,7 +116,8 @@
 
 .ed-stage__title {
   font-size: var(--ed-type-size-heading);
-  font-weight: var(--ed-type-weight-medium);
+  font-stretch: var(--ed-type-stretch-display);
+  font-weight: var(--ed-type-weight-display);
 }
 
 .ed-stage__detail {
@@ -127,7 +138,7 @@
   width: max-content;
   max-width: 240px;
   padding: 4px 8px;
-  border-radius: var(--ed-radius-sm);
+  border-radius: 0;
   background: var(--ed-color-inverse);
   color: var(--ed-color-text-on-inverse);
   font-size: var(--ed-type-size-small);
