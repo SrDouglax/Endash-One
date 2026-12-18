@@ -194,7 +194,7 @@ There is no app currency. Usage is shown in the unit the person actually pays in
 
 **Global limits.** There are no limits by default. You can set, in the protected core, a maximum percentage of each plan's window and a maximum amount of money per day or month for API keys. You get a warning at 80%, and at the limit the app pauses and asks for your confirmation.
 
-**Budget per delegation.** When an agent delegates, it can give the subagent a budget in the unit of the subagent's provider: a percentage of the plan's window for a subscription, or an amount of money for an API key, picking from presets within defaults you set. A child never gets more than its parent's remaining budget in that unit; where the parent has no budget in that unit, only the global limits apply. A budget is granted per task, and what is left returns to the parent when each task finishes.
+**Budget per delegation.** When an agent delegates, it can give the subagent a budget in the unit of the subagent's provider: a percentage of the plan's window for a subscription, or an amount of money for an API key, picking from presets within defaults you set (small, medium and large, by default 10%, 25% and 50% of the plan's window for subscriptions), or no limit of its own, which lets the child use whatever its parent has left. A child never gets more than its parent's remaining budget in that unit; where the parent has no budget in that unit, only the global limits apply. A budget is granted per task, and what is left returns to the parent when each task finishes.
 
 **In the tree.** Each node shows what it is spending, as a percentage of the plan or as money, going up as it works.
 
