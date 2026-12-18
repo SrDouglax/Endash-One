@@ -10,7 +10,7 @@ Swiss grotesque. The interface takes its character from Swiss poster design, not
 - **Black and white, high contrast.** The neutral palette is close to pure black and white. Color appears only where it means something (action types, states, warnings).
 - **Solid blocks instead of soft cards.** The main agent is a solid inverted block. Subagents are marked by a thick rule on their left, not boxed in rounded cards. Few borders, no shadows, small or no corner radius.
 - **Grid and alignment.** Everything sits on a strict grid with generous space, flush left, like a poster.
-- **The header** is the wordmark "One" next to the logo, the credit as plain figures, and approvals as a small solid black square with the count. No pills, no chips.
+- **The header** is the wordmark "One" next to the logo, the credit as plain figures, and no approval control, since approvals arrive as notifications. No pills, no chips.
 - Dark mode inverts the same system, it does not change its character.
 
 ## Principles
@@ -27,7 +27,7 @@ Swiss grotesque. The interface takes its character from Swiss poster design, not
 - Branches can be collapsed, minimized or expanded. Cross links between branches are drawn on top of the tree.
 - The main agent's composer (message box, attachments, input controls) always sits on the canvas.
 - Clicking an agent opens a side panel on the right with its full context, what it received and sent, and a composer to talk to it.
-- The approval inbox gathers approval requests from all agents and highlights the requesting node in the tree.
+- Approval requests appear right away as notifications, not in the header. Each one is a card stacked in a corner of the canvas with the agent, what it wants to do, and approve and deny buttons, and it highlights the requesting node in the tree. They stay until answered, since they need an answer, and when several pile up they collapse into a stack you can expand. When the window is not focused, the system also shows a native notification. Answered requests stay in a history you can open from the side panel.
 
 ### Tree shape
 
