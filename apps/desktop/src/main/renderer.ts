@@ -46,7 +46,7 @@ export function createWindow(hooks: WindowHooks) {
     frame: false,
     minWidth: 480,
     minHeight: 400,
-    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#e9e9e9',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),

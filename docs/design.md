@@ -7,8 +7,8 @@ The visual and interaction rules of the interface. It complements [vision.md](vi
 Swiss grotesque. The interface takes its character from Swiss poster design, not from the usual look of AI apps.
 
 - **Type does the work.** A wide grotesque (Archivo at its expanded width) for agent names, titles and the wordmark, and the same family at normal width for everything else. Big, confident, tight sizes, with a clear scale and no decoration.
-- **Black and white, high contrast.** The neutral palette is close to pure black and white. Color appears only where it means something (action types, states, warnings).
-- **Solid blocks instead of soft cards.** The main agent is a solid inverted block. Subagents are square, flat blocks with a fine border, never rounded cards. Few borders, no shadows, small or no corner radius.
+- **Black and white, high contrast.** The neutral palette is close to black and white. The light theme sits on a soft gray canvas, never a glaring white page, with white kept for the surfaces that rise above it. Color appears only where it means something (action types, states, warnings).
+- **Solid blocks instead of soft cards.** The main agent is the largest and brightest block on the canvas, one step above the subagents in both themes, never an inverted black slab. Subagents are square, flat blocks with a fine border, never rounded cards. Few borders, no shadows, small or no corner radius.
 - **Grid and alignment.** Everything sits on a strict grid with generous space, flush left, like a poster.
 - **The header** is the wordmark "One" next to the logo, usage as plain figures (each plan as a percentage with its reset time, and API spending as money), and no approval control, since approvals arrive as notifications. No pills, no chips, and no border or divider under the header.
 - Dark mode inverts the same system, it does not change its character.
