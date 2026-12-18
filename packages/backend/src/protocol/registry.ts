@@ -1,3 +1,4 @@
+import type { Logger } from '../logging.js'
 import { Rejected } from '../ai/errors.js'
 import { z } from 'zod'
 import type { Extensions } from '../extensions/registry.js'
@@ -6,7 +7,7 @@ import {
 } from '@endash/protocol'
 
 export interface Session {
-  subscribe(after: number): void
+  subscribe(after: number): Promise<void>
 }
 
 type Handler<M extends Method> = (params: Params<M>, session: Session) => Result<M> | Promise<Result<M>>
@@ -21,7 +22,7 @@ export interface MethodRegistry {
 }
 
 export class Registry implements MethodRegistry {
-  constructor(private readonly extensions: Extensions) {}
+  constructor(private readonly extensions: Extensions,private readonly log:Logger) {}
 
   register<M extends Method>(name: M, handler: Handler<M>): void {
     const schema = methods[name]
@@ -49,6 +50,7 @@ export class Registry implements MethodRegistry {
       if (id === undefined) return
       if (error instanceof Rejected) return failure(-32000, error.key, id, error.params)
       if (error instanceof z.ZodError) return failure(-32602, 'rpc.invalidParams', id)
+      this.log.error(error instanceof Error ? error.stack ?? error.name : 'rpc.internalError')
       return failure(-32603, 'rpc.internalError', id)
     }
   }

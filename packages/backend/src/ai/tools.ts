@@ -1,6 +1,6 @@
 import type { Services } from '../services.js'
 import { memoryInput, serviceMethods } from '@endash/protocol'
-import { readFileSync, statSync } from 'node:fs'
+import { readFileSync, lstatSync, openSync, closeSync, constants, fstatSync, realpathSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { z } from 'zod'
 import { defineManifest, type Json } from '@endash/plugin-sdk'
@@ -16,19 +16,32 @@ import { Shell } from './shell.js'
 
 const text = z.string().min(1)
 const schemas = {
-  remember: memoryInput.omit({ id:true }),
+  grant: z.strictObject({ childId: text, credits: z.number().positive() }),
+  skills: z.strictObject({}),
+  skill: z.strictObject({ id: text }),
+  remember: memoryInput.omit({ id: true }),
   search: serviceMethods['memory.search'].params,
   recall: serviceMethods['memory.recall'].params,
   forget: serviceMethods['memory.forget'].params,
-  compact: z.strictObject({ summary:text,switched:z.boolean().optional() }),
+  compact: z.strictObject({ summary: text, switched: z.boolean().optional() }),
   read: z.strictObject({ path: text }),
   write: z.strictObject({ path: text, content: z.string() }),
   edit: z.strictObject({ path: text, before: text, after: z.string() }),
-  shell: z.strictObject({ command: text, cwd: text.optional(), network: z.boolean().optional() }),
+  shell: z.strictObject({
+    command: text,
+    cwd: text.optional(),
+    network: z.boolean().optional(),
+    timeoutMs: z.int().positive().max(3600000).optional(),
+  }),
   delegate: z.strictObject({
-    message: text, provider: text.optional(), model: text.optional(), childId: text.optional(),
-    folder: text.optional(), depth: z.int().nonnegative().optional(), preset: z.enum(['small','medium','large']),
-    mode: z.enum(['ask','read','folder','full']).optional(),
+    message: text,
+    provider: text.optional(),
+    model: text.optional(),
+    childId: text.optional(),
+    folder: text.optional(),
+    depth: z.int().nonnegative().optional(),
+    preset: z.enum(['small', 'medium', 'large']),
+    mode: z.enum(['ask', 'read', 'folder', 'full']).optional(),
   }),
   askParent: z.strictObject({ question: text }),
   consult: z.strictObject({ to: text, question: text }),
@@ -38,71 +51,119 @@ const schemas = {
 }
 type Tool = keyof typeof schemas
 const descriptions: Record<Tool, string> = {
+  grant: 'Transfer available credits to an active direct child. You cannot exceed your own remaining balance.',
+  skills: 'List available skills and descriptions. Load only the skill relevant to this task.',
+  skill: 'Read one skill by id and apply its guidance subject to your permissions.',
   remember: 'Save a durable fact. Exclude credentials. Link entities and mark outdated facts as superseded.',
   search: 'Find related memories. Use a specific query and recall a result by id for its complete record.',
   recall: 'Retrieve one memory by id. Follow archive links to recover compacted history.',
   forget: 'Retire an obsolete memory by id. Prior versions remain recoverable.',
-  compact: 'Summarize older turns. Preserve pending tasks and decisions. Only signal switched after a real subject change.',
+  compact:
+    'Summarize older turns. Preserve pending tasks and decisions. Only signal switched after a real subject change.',
   read: 'Read a UTF-8 file. Relative paths use your folder. Sensitive locations require authorization.',
   write: 'Create or replace a UTF-8 file. Prefer edit for a targeted change. User layer changes are committed.',
   edit: 'Replace one exact, unique occurrence of before with after. Read first to check the original text.',
-  shell: 'Run a command in cwd, defaulting to your folder. Outside paths require permission. Request network explicitly for commands needing connectivity. Full access runs on the host. Protected application data stays restricted.',
-  delegate: 'Give a child a focused task, model, remaining depth and credit preset. A credit estimates USD 0.01. At USD 2 per million input tokens, 5000 tokens cost one credit. Output can cost more. Reserve small for short lookups and large for longer work. A child can only narrow your folder, mode, depth and balance. Unspent credits return after the task. Reuse a child by childId.',
+  shell:
+    'Run a command in cwd, defaulting to your folder. Outside paths require permission. Request network explicitly for commands needing connectivity. Full access uses a protected host view. Default timeout is 120000 milliseconds. Protected application data stays restricted.',
+  delegate:
+    'Give a child a focused task, model, remaining depth and credit preset. A credit estimates USD 0.01. At USD 2 per million input tokens, 5000 tokens cost one credit. Output can cost more. Reserve small for short lookups and large for longer work. A child can only narrow your folder, mode, depth and balance. Unspent credits return after the task. Reuse a child by childId.',
   askParent: 'Ask your direct parent for clarification. The response uses its existing context.',
   consult: 'Ask a connected agent for information only. Your task pays for its answer. It cannot take actions for you.',
   finish: 'Return the final answer and end this task. Available even over budget.',
-  deleteAgent: 'Delete a finished delegated child only when you will not need it again. Canvas agents belong to the user.',
+  deleteAgent:
+    'Delete a finished delegated child only when you will not need it again. Canvas agents belong to the user.',
   suggest: 'Propose a protected setting change for the user to apply. This never applies the change.',
 }
 const owner = 'endash.tools'
 
 export class BuiltinTools implements TrustedPlugin {
   readonly manifest = defineManifest({
-    id: owner, name: 'tools.title', version: '1.0.0', engine: '^1', permissions: [], backend: 'index.js',
-    contributions: (Object.keys(schemas) as Tool[]).map(name => ({
-      kind: 'tool', id: name.toLowerCase(), description: descriptions[name], feature: name.toLowerCase(),
-      input: Object.fromEntries(Object.keys(schemas[name].shape).map(key => [key,'json' as const])),
+    id: owner,
+    name: 'tools.title',
+    version: '1.0.0',
+    engine: '^1',
+    permissions: [],
+    backend: 'index.js',
+    contributions: (Object.keys(schemas) as Tool[]).map((name) => ({
+      kind: 'tool',
+      id: name.toLowerCase(),
+      description: descriptions[name],
+      feature: name.toLowerCase(),
+      input: Object.fromEntries(Object.keys(schemas[name].shape).map((key) => [key, 'json' as const])),
     })),
   })
   private readonly shell: Shell
 
-  constructor(private readonly home: Home, private readonly core: ProtectedCore,
-    private readonly services: Services, private readonly suggest: (agentId: string, content: string) => void) {
-    this.shell = new Shell(home, core.permissions, services.workspaces)
+  constructor(
+    private readonly home: Home,
+    private readonly core: ProtectedCore,
+    private readonly services: Services,
+    private readonly suggest: (agentId: string, content: string) => void,
+  ) {
+    this.shell = new Shell(services.workspaces)
   }
 
   activate(registry: Extensions) {
     for (const declaration of this.manifest.contributions) {
       if (declaration.kind !== 'tool') continue
-      const name = (Object.keys(schemas) as Tool[]).find(key => key.toLowerCase() === declaration.id)!
+      const name = (Object.keys(schemas) as Tool[]).find((key) => key.toLowerCase() === declaration.id)!
       registry.add('tool', {
-        owner, id: owner + '.' + declaration.id, declaration, parameters: schemas[name],
+        owner,
+        id: owner + '.' + declaration.id,
+        declaration,
+        parameters: schemas[name],
         invoke: async (input, _, ctx) => {
           if (!ctx || ctx.readOnly) throw new Rejected('permissions.denied')
           const data = schemas[name].parse(input)
-          const { memory,context } = this.services
+          const { memory, context } = this.services
           switch (name) {
-            case 'remember': return memory.write(schemas.remember.parse(input))
-            case 'search': return memory.search(String(input.query),schemas.search.parse(input).limit)
-            case 'recall': return memory.recall(String(input.id))
-            case 'forget': memory.forget(String(input.id)); return true
+            case 'grant':
+              return ctx.grant(String(input.childId), Number(input.credits))
+            case 'skills':
+              return registry.list('skill').map(({ skill: { content, ...summary } }) => summary)
+            case 'skill': {
+              const entry = registry.get('skill', String(input.id))
+              if (!entry) throw new Rejected('skills.unknown')
+              return entry.skill.content
+            }
+            case 'remember':
+              return memory.write(schemas.remember.parse(input))
+            case 'search':
+              return memory.search(String(input.query), schemas.search.parse(input).limit)
+            case 'recall':
+              return memory.recall(String(input.id))
+            case 'forget':
+              memory.forget(String(input.id))
+              return true
             case 'compact': {
-              const cut = context.compact({ agentId:ctx.agent.id,...schemas.compact.parse(input) })
-              const current = ctx.messages.findIndex(m => m.role === 'assistant' && Array.isArray(m.content))
-              const tail = current < 0 ? [] : ctx.messages.slice(current)
-              ctx.messages.splice(0,ctx.messages.length,...context.messages(ctx.agent.id).map(m => ({
-                role:m.role === 'user' ? 'user' as const : 'assistant' as const, content:m.content,
-              })),...tail)
+              const cut = context.compact({ agentId: ctx.agent.id, ...schemas.compact.parse(input) })
+              ctx.compacted = true
               return cut
             }
-            case 'shell': return this.shell.run(String(input.command), ctx, typeof input.cwd === 'string' ? input.cwd : undefined, input.network === true)
-            case 'delegate': return ctx.delegate(data)
-            case 'askParent': return ctx.question(String(input.question))
-            case 'consult': return ctx.question(String(input.question), String(input.to))
-            case 'finish': return String(input.answer)
-            case 'deleteAgent': ctx.remove(String(input.childId)); return true
-            case 'suggest': this.suggest(ctx.agent.id, String(input.content)); return true
-            default: return this.file(name, input, ctx)
+            case 'shell':
+              return this.shell.run(
+                String(input.command),
+                ctx,
+                typeof input.cwd === 'string' ? input.cwd : undefined,
+                input.network === true,
+                schemas.shell.parse(input).timeoutMs,
+              )
+            case 'delegate':
+              return ctx.delegate(data)
+            case 'askParent':
+              return ctx.question(String(input.question))
+            case 'consult':
+              return ctx.question(String(input.question), String(input.to))
+            case 'finish':
+              return String(input.answer)
+            case 'deleteAgent':
+              ctx.remove(String(input.childId))
+              return true
+            case 'suggest':
+              this.suggest(ctx.agent.id, String(input.content))
+              return true
+            default:
+              return this.file(name, input, ctx)
           }
         },
       })
@@ -110,28 +171,50 @@ export class BuiltinTools implements TrustedPlugin {
   }
 
   private async file(name: 'read' | 'write' | 'edit', data: Record<string, Json>, ctx: Invocation) {
-    const path = canonical(resolve(ctx.agent.folder, String(data.path)))
+    const absolute = resolve(ctx.agent.folder, String(data.path))
+    if (absolute.split('/').includes('.git')) throw new Rejected('permissions.denied')
+    const path = canonical(absolute)
     const action = name === 'read' ? 'read' : 'write'
-    if (name === 'edit' && !await ctx.authorize('read', path)) throw new Rejected('permissions.denied')
-    if (!await ctx.authorize(action, path)) throw new Rejected('permissions.denied')
+    if (name === 'edit' && !(await ctx.authorize('read', path))) throw new Rejected('permissions.denied')
+    if (!(await ctx.authorize(action, path))) throw new Rejected('permissions.denied')
     ctx.signal.throwIfAborted()
-    if (canonical(path) !== path || this.core.permissions.check({ agentId: ctx.agent.id, action, target: path }) === 'deny') {
+    if (
+      canonical(path) !== path ||
+      this.core.permissions.check({ agentId: ctx.agent.id, action, target: path }) === 'deny'
+    ) {
       throw new Rejected('permissions.pathChanged')
     }
-    const target = this.services.workspaces.map(ctx.agent,ctx.taskId,path,name !== 'read')
-    return this.services.workspaces.checkpoints.exclusive(dirname(path),async () => {
+    const target = this.services.workspaces.map(ctx.agent, ctx.taskId, path, name !== 'read')
+    return this.services.workspaces.checkpoints.exclusive(dirname(target), async () => {
       ctx.signal.throwIfAborted()
       let content = String(data.content)
       if (name !== 'write') {
-        const stat = statSync(target)
-        if (!stat.isFile() || stat.size > 1048576) throw new Rejected('tools.invalidFile')
-        const original = readFileSync(target, 'utf8')
-        if (name === 'read') return original
+        const stat = lstatSync(target)
+        if (!stat.isFile() || stat.size > 1048576 || stat.nlink !== 1) throw new Rejected('tools.invalidFile')
+        const fd = openSync(target, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+        let original: string
+        try {
+          const actual = fstatSync(fd)
+          if (
+            actual.dev !== stat.dev ||
+            actual.ino !== stat.ino ||
+            actual.nlink !== 1 ||
+            realpathSync('/proc/self/fd/' + fd) !== target
+          )
+            throw new Rejected('permissions.pathChanged')
+          original = readFileSync(fd, 'utf8')
+        } finally {
+          closeSync(fd)
+        }
+        if (name === 'read') {
+          ctx.sensitiveOutput = this.core.permissions.sensitive(path)
+          return original
+        }
         const parts = original.split(String(data.before))
         if (parts.length !== 2) throw new Rejected('tools.editNotUnique')
         content = parts.join(String(data.after))
       }
-      this.services.workspaces.checkpoints.write(ctx.agent.id,ctx.taskId,target,content)
+      this.services.workspaces.checkpoints.write(ctx.agent.id, ctx.taskId, target, content)
       if (within(this.home.app, path)) {
         const file = relative(this.home.app, path)
         this.core.history.snapshot(file)

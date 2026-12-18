@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { randomBytes } from 'node:crypto'
+import { timingSafeEqual, randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
@@ -11,39 +11,73 @@ import { Rejected } from '../ai/errors.js'
 
 export async function bridge(ctx: Invocation, registry: Extensions) {
   const token = randomBytes(32).toString('hex')
-  const server = createServer(async (req,res) => {
-    if (req.headers.authorization !== 'Bearer ' + token || req.headers.origin || req.url !== '/mcp') {
+  const server = createServer(async (req, res) => {
+    const expected = Buffer.from('Bearer ' + token)
+    const actual = Buffer.from(req.headers.authorization ?? '')
+    if (
+      actual.length !== expected.length ||
+      !timingSafeEqual(actual, expected) ||
+      req.headers.origin ||
+      req.url !== '/mcp'
+    ) {
       res.writeHead(403).end()
       return
     }
-    const mcp = new Server({ name:'endash',version:'1.0.0' },{ capabilities:{ tools:{} } })
-    const tools = () => registry.list('tool').filter(entry => !ctx.readOnly && entry.owner === 'endash.tools' &&
-      ['remember','search','recall','forget','delegate','askparent'].includes(entry.declaration.id))
-    mcp.setRequestHandler(ListToolsRequestSchema,async () => ({
-      tools:tools().map(t => ({ name:t.declaration.id,description:t.declaration.description,
-        inputSchema:{ ...z.toJSONSchema(t.parameters!),type:'object' as const } })),
+    const mcp = new Server({ name: 'endash', version: '1.0.0' }, { capabilities: { tools: {} } })
+    const tools = () =>
+      registry
+        .list('tool')
+        .filter(
+          (entry) =>
+            !ctx.readOnly &&
+            entry.owner === 'endash.tools' &&
+            [
+              'remember',
+              'search',
+              'recall',
+              'forget',
+              'delegate',
+              'askparent',
+              'compact',
+              'skills',
+              'skill',
+              'grant',
+            ].includes(entry.declaration.id),
+        )
+    mcp.setRequestHandler(ListToolsRequestSchema, async () => ({
+      tools: tools().map((t) => ({
+        name: t.declaration.id,
+        description: t.declaration.description,
+        inputSchema: { ...z.toJSONSchema(t.parameters!), type: 'object' as const },
+      })),
     }))
-    mcp.setRequestHandler(CallToolRequestSchema,async ({ params }) => {
+    mcp.setRequestHandler(CallToolRequestSchema, async ({ params }) => {
       await ctx.wait()
-      const tool = tools().find(t => t.declaration.id === params.name)
+      const tool = tools().find((t) => t.declaration.id === params.name)
       if (!tool) throw new Rejected('tools.unavailable')
-      const value = await tool.invoke(z.record(z.string(),z.json()).parse(params.arguments ?? {}),undefined,ctx)
-      return { content:[{ type:'text',text:JSON.stringify(value) }] }
+      const value = await tool.invoke(z.record(z.string(), z.json()).parse(params.arguments ?? {}), undefined, ctx)
+      return { content: [{ type: 'text', text: JSON.stringify(value) }] }
     })
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator:undefined,enableJsonResponse:true })
-    res.once('close',() => void mcp.close())
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
+    res.once('close', () => void mcp.close())
     try {
       await mcp.connect(transport)
-      await transport.handleRequest(req,res)
+      await transport.handleRequest(req, res)
     } catch {
       if (!res.headersSent) res.writeHead(500)
       res.end()
     }
   })
-  server.listen(0,'127.0.0.1')
-  await once(server,'listening')
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
   const address = server.address()
   if (!address || typeof address === 'string') throw new Rejected('mcp.startFailed')
-  return { url:'http://127.0.0.1:' + address.port + '/mcp',token,
-    close() { server.close(); server.closeAllConnections() } }
+  return {
+    url: 'http://127.0.0.1:' + address.port + '/mcp',
+    token,
+    close() {
+      server.close()
+      server.closeAllConnections()
+    },
+  }
 }

@@ -1,3 +1,5 @@
+import { base, bwrap, workerFiles, systemPath } from '../../core/sandbox.js'
+import { worker } from '../worker.js'
 import { execFile, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { Readable, Writable } from 'node:stream'
@@ -5,57 +7,85 @@ import { ClientApp, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import type { CatalogModel } from '@endash/protocol'
-import { environment, type Harness } from './harnesses.js'
+import { type Harness } from './harnesses.js'
 import { model, normalize } from './models.js'
 
-const codexPage = z.object({ data: z.array(z.object({
-  id: z.string(), displayName: z.string(), inputModalities: z.array(z.string()).optional(),
-  supportedReasoningEfforts: z.array(z.unknown()).optional(),
-})), nextCursor: z.string().nullish() })
+const codexPage = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      displayName: z.string(),
+      inputModalities: z.array(z.string()).optional(),
+      supportedReasoningEfforts: z.array(z.unknown()).optional(),
+    }),
+  ),
+  nextCursor: z.string().nullish(),
+})
 
 export class Probe {
-  constructor(private readonly cwd: string, private readonly signal: AbortSignal) {}
+  constructor(
+    private readonly cwd: string,
+    private readonly signal: AbortSignal,
+  ) {}
+
+  private sandbox(path: string, name = '') {
+    const args = base(true)
+    args.push('--dir', this.cwd, '--chdir', this.cwd)
+    workerFiles(args, path, name || path.split('/').at(-1)!)
+    return [...args, '--']
+  }
 
   private run(path: string, args: string[]) {
-    return new Promise<{ code: number; output: string }>((resolve,reject) => {
-      execFile(path,args,{ cwd: this.cwd, env: environment(), timeout: 20000, killSignal: 'SIGKILL', signal: this.signal,
-        maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' }, (error, stdout, stderr) => {
-        if (error && typeof error.code !== 'number') return reject(new Error('providers.probeFailed'))
-        resolve({ code: Number(error?.code ?? 0), output: stdout || stderr })
-      })
+    return new Promise<{ code: number; output: string }>((resolve, reject) => {
+      execFile(
+        bwrap,
+        [...this.sandbox(path), path, ...args],
+        {
+          env: { PATH: systemPath },
+          timeout: 20000,
+          killSignal: 'SIGKILL',
+          signal: this.signal,
+          maxBuffer: 16 * 1024 * 1024,
+          encoding: 'utf8',
+        },
+        (error, stdout, stderr) => {
+          if (error && typeof error.code !== 'number') return reject(new Error('providers.probeFailed'))
+          resolve({ code: Number(error?.code ?? 0), output: stdout || stderr })
+        },
+      )
     })
   }
 
   async version(path: string) {
-    const { output, code } = await this.run(path,['--version'])
+    const { output, code } = await this.run(path, ['--version'])
     const version = output.match(/\b\d+\.\d+\.\d+(?:-[\w.-]+)?/)?.[0]
     if (!version || code) throw new Error('providers.versionFailed')
     return version
   }
 
-  async status(name: Exclude<Harness,'gemini'>, path: string) {
+  async status(name: Exclude<Harness, 'gemini'>, path: string) {
     if (name === 'claude') {
-      const { output } = await this.run(path,['auth','status','--json'])
+      const { output } = await this.run(path, ['auth', 'status', '--json'])
       return z.object({ loggedIn: z.boolean() }).parse(JSON.parse(output)).loggedIn
     }
     if (name === 'codex') {
-      const { output, code } = await this.run(path,['login','status'])
+      const { output, code } = await this.run(path, ['login', 'status'])
       if (!code) return true
       if (/not logged in/i.test(output)) return false
     } else {
-      const { output, code } = await this.run(path,['auth','list','--pure'])
-      const match = output.replace(/\x1b\[[0-9;]*m/g,'').match(/(\d+) credentials?/i)
+      const { output, code } = await this.run(path, ['auth', 'list', '--pure'])
+      const match = output.replace(/\x1b\[[0-9;]*m/g, '').match(/(\d+) credentials?/i)
       if (!code && match) return Number(match[1]) > 0
     }
     throw new Error('providers.statusUnknown')
   }
 
   async opencode(id: string, path: string) {
-    const { output, code } = await this.run(path,['models','--verbose','--pure'])
+    const { output, code } = await this.run(path, ['models', '--verbose', '--pure'])
     if (code) throw new Error('models.unreachable')
     const models: CatalogModel[] = []
     for (const match of output.matchAll(/^([^\s]+\/[^\s]+)\r?\n(\{[\s\S]*?^\})/gm)) {
-      const entry = normalize(id, JSON.parse(match[2]!),match[1])
+      const entry = normalize(id, JSON.parse(match[2]!), match[1])
       if (entry) models.push(entry)
     }
     return models
@@ -63,44 +93,73 @@ export class Probe {
 
   async claude(id: string, path: string) {
     const controller = new AbortController()
-    const signal = AbortSignal.any([this.signal,AbortSignal.timeout(20000)])
+    const signal = AbortSignal.any([this.signal, AbortSignal.timeout(20000)])
     signal.addEventListener('abort', () => controller.abort(), { once: true })
     const channel = query({
-      prompt: { async *[Symbol.asyncIterator]() {
-        await new Promise<void>(resolve => controller.signal.addEventListener('abort', () => resolve(), { once: true }))
-      } },
-      options: { cwd: this.cwd, pathToClaudeCodeExecutable: path, env: environment(), abortController: controller,
-        tools: [], strictMcpConfig: true, settingSources: [], persistSession: false },
+      prompt: {
+        async *[Symbol.asyncIterator]() {
+          await new Promise<void>((resolve) =>
+            controller.signal.addEventListener('abort', () => resolve(), { once: true }),
+          )
+        },
+      },
+      options: {
+        cwd: this.cwd,
+        pathToClaudeCodeExecutable: path,
+        env: { PATH: systemPath },
+        spawnClaudeCodeProcess: (o) => {
+          const child = worker(this.sandbox(path, 'claude'), o.command, o.args, o.env)
+          const stop = () => {
+            child.kill('SIGKILL')
+          }
+          signal.addEventListener('abort', stop, { once: true })
+          child.on('close', () => signal.removeEventListener('abort', stop))
+          return child
+        },
+        abortController: controller,
+        tools: [],
+        strictMcpConfig: true,
+        settingSources: [],
+        persistSession: false,
+      },
     })
     try {
-      return (await channel.supportedModels()).map(m => model(id,m.value,m.displayName,m.supportsEffort ? ['reasoning'] : []))
+      return (await channel.supportedModels()).map((m) =>
+        model(id, m.value, m.displayName, m.supportsEffort ? ['reasoning'] : []),
+      )
     } finally {
       controller.abort()
       channel.close()
     }
   }
 
-  private child(path: string, args: string[]) {
-    const child = spawn(path,args,{ cwd: this.cwd,env:environment(),stdio:'pipe',detached:true })
+  private child(path: string, args: string[], provider?: string) {
+    const child = spawn(bwrap, [...this.sandbox(path, provider), path, ...args], {
+      env: { PATH: systemPath },
+      stdio: 'pipe',
+      detached: true,
+    })
     const stop = () => {
       if (child.pid) {
-        try { process.kill(-child.pid,'SIGKILL') } catch {}
+        try {
+          process.kill(-child.pid, 'SIGKILL')
+        } catch {}
       }
     }
-    const timeout = setTimeout(stop,20000)
-    this.signal.addEventListener('abort',stop,{ once: true })
+    const timeout = setTimeout(stop, 20000)
+    this.signal.addEventListener('abort', stop, { once: true })
     child.on('close', () => {
       clearTimeout(timeout)
-      this.signal.removeEventListener('abort',stop)
+      this.signal.removeEventListener('abort', stop)
     })
-    child.on('error',stop)
+    child.on('error', stop)
     child.stdin.on('error', () => {})
     child.stderr.resume()
-    return Object.assign(child,{ stop })
+    return Object.assign(child, { stop })
   }
 
   async codex(id: string, path: string) {
-    const child = this.child(path,['app-server','--stdio','-c','check_for_update_on_startup=false'])
+    const child = this.child(path, ['app-server', '--stdio', '-c', 'check_for_update_on_startup=false'])
     const lines = createInterface({ input: child.stdout })
     const send = (packet: object) => child.stdin.write(JSON.stringify(packet) + '\n')
     const models: CatalogModel[] = []
@@ -118,7 +177,7 @@ export class Probe {
           for (const item of page.data) {
             const caps = [...(item.inputModalities ?? [])]
             if (item.supportedReasoningEfforts?.length) caps.push('reasoning')
-            models.push(model(id,item.id,item.displayName,caps))
+            models.push(model(id, item.id, item.displayName, caps))
           }
           cursor = page.nextCursor
           if (!cursor) return models
@@ -133,25 +192,34 @@ export class Probe {
   }
 
   async acp(id: string, path: string, args: string[]) {
-    const child = this.child(path,args)
-    const stream = ndJsonStream(Writable.toWeb(child.stdin),Readable.toWeb(child.stdout))
+    const child = this.child(path, args, id)
+    const stream = ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout))
     const connection = new ClientApp().connect(stream)
     const { agent } = connection
     try {
-      const init = await agent.request('initialize',{ protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} })
-      const session = await agent.request('session/new',{ cwd: this.cwd, mcpServers: [] })
+      const init = await agent.request('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} })
+      const session = await agent.request('session/new', { cwd: this.cwd, mcpServers: [] })
       const entries: CatalogModel[] = []
       for (const config of session.configOptions ?? []) {
         if (config.category !== 'model' || config.type !== 'select') continue
         for (const item of config.options) {
-          for (const row of 'options' in item ? item.options : [item]) entries.push(model(id,row.value,row.name))
+          for (const row of 'options' in item ? item.options : [item]) entries.push(model(id, row.value, row.name))
         }
       }
-      const legacy = z.object({ models: z.object({ availableModels: z.array(z.object({
-        modelId:z.string(),name:z.string(),
-      })) }) }).safeParse(session)
+      const legacy = z
+        .object({
+          models: z.object({
+            availableModels: z.array(
+              z.object({
+                modelId: z.string(),
+                name: z.string(),
+              }),
+            ),
+          }),
+        })
+        .safeParse(session)
       if (!entries.length && legacy.success) {
-        for (const row of legacy.data.models.availableModels) entries.push(model(id,row.modelId,row.name))
+        for (const row of legacy.data.models.availableModels) entries.push(model(id, row.modelId, row.name))
       }
       return { loggedIn: true, models: entries, version: init.agentInfo?.version }
     } catch (error) {

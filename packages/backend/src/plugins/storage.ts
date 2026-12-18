@@ -1,3 +1,4 @@
+import { Rejected } from '../ai/errors.js'
 import Database from 'better-sqlite3'
 import { join } from 'node:path'
 import type { Json, Manifest } from '@endash/plugin-sdk'
@@ -29,7 +30,7 @@ export class PluginDatabase implements PluginStorage {
   set(id: string, key: string, value: Json) {
     const data = { ...this.read(id), [key]: value }
     const json = JSON.stringify(data)
-    if (Buffer.byteLength(json) > 1024 * 1024) throw new Error('Plugin storage quota exceeded')
+    if (Buffer.byteLength(json) > 1024 * 1024) throw new Rejected('plugins.storageFull')
     this.db.prepare('UPDATE storage SET data = ? WHERE id = ?').run(json, id)
   }
 
@@ -43,7 +44,7 @@ export class PluginDatabase implements PluginStorage {
     const down = previous.slice(common).reverse().map(({ from, to }) => ({ from: to, to: from }))
     for (const { from, to } of [...down, ...steps.slice(common)]) {
       if (!Object.hasOwn(data, from)) continue
-      if (Object.hasOwn(data, to)) throw new Error('Storage migration would overwrite data')
+      if (Object.hasOwn(data, to)) throw new Rejected('plugins.migrationConflict')
       data[to] = data[from]!
       delete data[from]
     }

@@ -10,52 +10,115 @@ const target = obj({ agentId: id })
 const ok = z.literal(true)
 const mode = z.enum(['ask', 'read', 'folder', 'full'])
 const preset = z.enum(['small', 'medium', 'large'])
-const status = z.enum(['idle','thinking','usingTool','waiting','delegating','finishing','done','error','overBudget'])
-const action = z.enum(['read','write','execute','network'])
-const decision = z.enum(['allow','ask','deny'])
+const status = z.enum([
+  'idle',
+  'thinking',
+  'usingTool',
+  'waiting',
+  'delegating',
+  'finishing',
+  'done',
+  'error',
+  'overBudget',
+])
+const action = z.enum(['read', 'write', 'execute', 'network'])
+const decision = z.enum(['allow', 'ask', 'deny'])
 const notice = obj({ key: text, params: z.record(z.string(), z.union([z.string(), z.number()])) })
 const selection = { provider: id, model: id }
 const options = obj({ ...selection, folder: text, mode, depth: count.max(32) })
 const agent = options.extend({
-  id, parent: id.nullable(), kind: z.enum(['main','canvas','delegated']), status,
+  id,
+  parent: id.nullable(),
+  kind: z.enum(['main', 'canvas', 'delegated']),
+  status,
 })
 const link = obj({ from: id, to: id })
 const local = obj({ agentId: id, taskId: id })
-const message = local.extend({ role: z.enum(['user','assistant','tool']), content: z.string(), notice: notice.optional() })
+const message = local.extend({
+  role: z.enum(['user', 'assistant', 'tool']),
+  content: z.string(),
+  notice: notice.optional(),
+})
 const request = target.extend({ action, target: text, cwd: text.optional(), network: z.boolean().optional() })
 const approval = request.extend({ id, notice })
 const policy = obj({
   sensitive: z.array(text),
-  rules: z.array(obj({ agentId: id.optional(), kind: z.enum(['folder','command','domain']),
-    value: text, action: action.optional(), decision })),
+  rules: z.array(
+    obj({
+      agentId: id.optional(),
+      kind: z.enum(['folder', 'command', 'domain']),
+      value: text,
+      action: action.optional(),
+      decision,
+    }),
+  ),
 })
 const config = obj({
-  id, baseURL: z.url().refine(value => {
-    const url = new URL(value)
-    return !url.username && !url.password && !url.search && !url.hash &&
-      (url.protocol === 'https:' || (url.protocol === 'http:' && ['localhost','127.0.0.1','[::1]'].includes(url.hostname)))
-  }).optional(),
+  id,
+  baseURL: z
+    .url()
+    .refine((value) => {
+      const url = new URL(value)
+      return (
+        !url.username &&
+        !url.password &&
+        !url.search &&
+        !url.hash &&
+        (url.protocol === 'https:' ||
+          (url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)))
+      )
+    })
+    .optional(),
   executable: text.optional(),
-  args: z.array(z.string().regex(/^[a-zA-Z0-9._-]+$/).max(80)).max(16).optional(),
+  args: z
+    .array(
+      z
+        .string()
+        .regex(/^[a-zA-Z0-9._-]+$/)
+        .max(80),
+    )
+    .max(16)
+    .optional(),
 })
-const pricing = obj({ input: z.number().nonnegative(), output: z.number().nonnegative(), cached: z.number().nonnegative() })
+const pricing = obj({
+  input: z.number().nonnegative(),
+  output: z.number().nonnegative(),
+  cached: z.number().nonnegative(),
+})
 const settings = obj({
-  limit: obj({ credits: amount, window: z.enum(['day','month','session']) }).nullable(),
+  limit: obj({ credits: amount, window: z.enum(['day', 'month', 'session']) }).nullable(),
   presets: obj({ small: amount, medium: amount, large: amount }),
   prices: z.record(id, pricing),
 })
-const usage = obj({ input: count.optional(), output: count.optional(), cached: count.optional(),
-  usd: z.number().nonnegative().optional(), milliseconds: z.number().nonnegative() })
-const balance = local.extend({
-  parentTask: id.nullable(), granted: amount, spent: z.number(), remaining: z.number(), closed: z.boolean(),
+const usage = obj({
+  input: count.optional(),
+  output: count.optional(),
+  cached: count.optional(),
+  usd: z.number().nonnegative().optional(),
+  milliseconds: z.number().nonnegative(),
 })
-const charge = local.extend({ ...selection, usage, credits: z.number().nonnegative(), source: z.enum(['reported','tokens','estimate']) })
+const balance = local.extend({
+  parentTask: id.nullable(),
+  granted: amount,
+  spent: z.number(),
+  remaining: z.number(),
+  closed: z.boolean(),
+})
+const charge = local.extend({
+  ...selection,
+  usage,
+  credits: z.number().nonnegative(),
+  source: z.enum(['reported', 'tokens', 'estimate']),
+})
 const task = local.extend({ parentTask: id.nullable(), granted: amount })
 const tools = obj({ taskId: id, tool: text, callId: id })
 const reply = local.extend({ answer: z.string(), notice: notice.optional() })
 const provider = config.extend({
-  kind: z.enum(['api','harness','plugin']), detected: z.boolean(), hasKey: z.boolean(),
-  models: z.array(text), limitations: z.array(notice),
+  kind: z.enum(['api', 'harness', 'plugin']),
+  detected: z.boolean(),
+  hasKey: z.boolean(),
+  models: z.array(text),
+  limitations: z.array(notice),
 })
 const suggestion = target.extend({ content: text })
 const graph = obj({ agents: z.array(agent), links: z.array(link) })
@@ -87,6 +150,8 @@ export const aiEvents = {
   'approval.resolved': obj({ id, allowed: z.boolean() }),
   'credits.settings': settings,
   'credits.charged': charge,
+  'credits.granted': local.extend({ credits: amount, parentTask: id.nullable() }),
+  'credits.embedding': obj({ ...selection, input: count, credits: z.number().nonnegative() }),
   'credits.returned': local.extend({ credits: z.number() }),
   'credits.warning': obj({ notice }),
   'credits.paused': obj({ notice }),
@@ -94,6 +159,7 @@ export const aiEvents = {
 }
 
 export const aiMethods = {
+  'sandbox.status': { params: empty, result: obj({ available: z.boolean() }) },
   'providers.list': { params: empty, result: z.array(provider) },
   'providers.configure': { params: config, result: ok },
   'providers.setKey': { params: obj({ id, key: text }), result: ok },
@@ -104,8 +170,14 @@ export const aiMethods = {
   'agents.connect': { params: link, result: ok },
   'agents.disconnect': { params: link, result: ok },
   'agents.delete': { params: target, result: ok },
-  'agents.send': { params: target.extend({ message: text, preset: preset.optional(), switched: z.boolean().optional() }), result: local },
-  'agents.delegate': { params: options.partial().extend({ agentId: id, childId: id.optional(), message: text, preset }), result: local },
+  'agents.send': {
+    params: target.extend({ message: text, preset: preset.optional(), switched: z.boolean().optional() }),
+    result: local,
+  },
+  'agents.delegate': {
+    params: options.partial().extend({ agentId: id, childId: id.optional(), message: text, preset }),
+    result: local,
+  },
   'agents.askParent': { params: target.extend({ question: text }), result: local },
   'agents.consult': { params: link.extend({ question: text }), result: local },
   'agents.stop': { params: target, result: ok },
@@ -118,8 +190,12 @@ export const aiMethods = {
   'permissions.mode': { params: target.extend({ mode }), result: agent },
   'approvals.list': { params: empty, result: z.array(approval) },
   'approvals.resolve': { params: obj({ id, allowed: z.boolean() }), result: ok },
-  'credits.status': { params: empty, result: obj({ settings, spent: z.number(), paused: z.boolean(), balances: z.array(balance) }) },
+  'credits.status': {
+    params: empty,
+    result: obj({ settings, spent: z.number(), paused: z.boolean(), balances: z.array(balance) }),
+  },
   'credits.configure': { params: settings, result: ok },
+  'credits.grant': { params: obj({ taskId: id, credits: amount }), result: balance },
   'credits.confirm': { params: empty, result: ok },
 }
 

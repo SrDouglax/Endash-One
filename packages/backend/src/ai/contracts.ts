@@ -10,8 +10,17 @@ export interface Invocation {
   messages: ModelMessage[]
   tools: ToolSet
   readOnly: boolean
+  grant(childId: string, credits: number): Json
+  sensitiveOutput?: boolean
+  reportUsage?(usage: NonNullable<Answer['usage']>): void
+  compacted?: boolean
+  refresh(): void
   delta(text: string): void
-  authorize(action: PermissionRequest['action'], target: string, scope?: Pick<PermissionRequest, 'cwd' | 'network'>): Promise<boolean>
+  authorize(
+    action: PermissionRequest['action'],
+    target: string,
+    scope?: Pick<PermissionRequest, 'cwd' | 'network'>,
+  ): Promise<boolean>
   activity(tool: string, id: string, done?: boolean): void
   wait(): Promise<void>
   delegate(input: Record<string, Json>): Promise<Json>

@@ -5,7 +5,7 @@ export const events = sqliteTable('events', {
   sequence: integer().primaryKey({ autoIncrement: true }),
   id: text().notNull().unique(),
   timestamp: text().notNull(),
-  body: text({ mode: 'json' }).$type<EventDraft>().notNull(),
+  body: text({ mode: 'json' }).$type<EventDraft & { version?:number }>().notNull(),
 })
 
 export const lifecycle = sqliteTable('lifecycle', {

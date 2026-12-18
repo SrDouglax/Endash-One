@@ -1,3 +1,4 @@
+import { Rejected } from '../ai/errors.js'
 import { createHash } from 'node:crypto'
 import { cpSync, existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
@@ -16,9 +17,9 @@ export interface Package {
 
 export function readAsset(root: string, path: string) {
   const file = resolve(root, path)
-  if (!file.startsWith(root + '/') || realpathSync(file) !== file) throw new Error('Invalid asset path')
+  if (!file.startsWith(root + '/') || realpathSync(file) !== file) throw new Rejected('plugins.invalidAssetPath')
   const stat = lstatSync(file)
-  if (!stat.isFile() || stat.size > 2 ** 20) throw new Error('Invalid asset')
+  if (!stat.isFile() || stat.size > 2 ** 20) throw new Rejected('plugins.invalidAsset')
   return readFileSync(file, 'utf8')
 }
 
@@ -34,12 +35,12 @@ export class Catalog {
     this.user = join(home.app, 'plugins')
   }
 
-  private load(root: string, builtin: boolean): Package {
+  load(root: string, builtin: boolean): Package {
     const manifest = manifestSchema.parse(JSON.parse(readAsset(root, 'manifest.json')))
-    if (!satisfies(engineVersion, manifest.engine)) throw new Error('Incompatible engine')
+    if (!satisfies(engineVersion, manifest.engine)) throw new Rejected('plugins.incompatibleEngine')
     const hash = createHash('sha256')
     for (const path of readdirSync(root, { recursive: true, encoding: 'utf8' }).sort()) {
-      if (basename(path) === '.git') throw new Error('Unexpected repository')
+      if (basename(path) === '.git') throw new Rejected('plugins.unexpectedRepository')
       const stat = lstatSync(join(root, path))
       if (stat.isDirectory()) continue
       hash.update(path).update(readAsset(root, path))
@@ -58,7 +59,7 @@ export class Catalog {
           const pkg = this.load(join(dir, item.name), dir === this.builtin)
           const id = pkg.manifest.id
           if (packages.has(id) || (!pkg.builtin && reserved(id))) {
-            throw new Error('Reserved or duplicate plugin')
+            throw new Rejected('plugins.duplicate')
           }
           packages.set(id, pkg)
         } catch {
@@ -74,10 +75,10 @@ export class Catalog {
     const { manifest } = this.load(root, false)
     const dest = join(this.user, manifest.id)
     if (existsSync(dest) || this.scan().has(manifest.id) || reserved(manifest.id)) {
-      throw new Error('Plugin already installed or reserved')
+      throw new Rejected('plugins.alreadyInstalled')
     }
     cpSync(root, dest, { recursive: true, force: false, errorOnExist: true, filter: file => {
-      if (lstatSync(file).isSymbolicLink() || basename(file) === '.git') throw new Error('Invalid package')
+      if (lstatSync(file).isSymbolicLink() || basename(file) === '.git') throw new Rejected('plugins.invalidPackage')
       return true
     } })
     return manifest.id

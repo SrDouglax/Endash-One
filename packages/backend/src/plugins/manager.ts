@@ -1,6 +1,7 @@
+import { Rejected } from '../ai/errors.js'
 import type { TrustedPlugin } from './trusted.js'
 import { basename, join } from 'node:path'
-import { renameSync, mkdtempSync } from 'node:fs'
+import { renameSync, mkdtempSync, existsSync, writeFileSync } from 'node:fs'
 import { watch, type FSWatcher } from 'chokidar'
 import { satisfies } from 'semver'
 import type { Lifecycle, PluginInfo } from '@endash/protocol'
@@ -34,6 +35,18 @@ export interface PluginManager {
 }
 
 export class Manager implements PluginManager {
+  private readonly abort = new AbortController()
+  private authorized(pkg: Package) {
+    return !pkg.manifest.permissions.includes('provider') || existsSync(join(this.home.state, 'provider-' + pkg.hash))
+  }
+  approveProvider?: (pkg: Package, signal: AbortSignal) => Promise<boolean>
+
+  private async consent(pkg: Package) {
+    if (this.authorized(pkg)) return
+    if (!(await this.approveProvider?.(pkg, this.abort.signal))) throw new Rejected('permissions.denied')
+    writeFileSync(join(this.home.state, 'provider-' + pkg.hash), '', { mode: 0o600 })
+  }
+
   private readonly trusted = new Map<string, TrustedPlugin>()
   private readonly running = new Map<string, Active>()
   private readonly records = new Map<string, PluginInfo>()
@@ -66,8 +79,10 @@ export class Manager implements PluginManager {
   }
 
   async start() {
-    this.watcher = watch([this.catalog.builtin, ...['plugins','themes','skills'].map(dir => join(this.home.app, dir))],
-      { ignoreInitial: true, followSymlinks: false })
+    this.watcher = watch(
+      [this.catalog.builtin, ...['plugins', 'themes', 'skills'].map((dir) => join(this.home.app, dir))],
+      { ignoreInitial: true, followSymlinks: false },
+    )
     this.watcher.on('all', () => {
       clearTimeout(this.debounce)
       this.debounce = setTimeout(() => {
@@ -84,14 +99,17 @@ export class Manager implements PluginManager {
 
   private info(id: string) {
     const info = this.records.get(id)
-    if (!info) throw new Error('Unknown plugin')
+    if (!info) throw new Rejected('plugins.unknown')
     return info
   }
 
   private serial<T>(task: () => Promise<T>) {
-    if (this.closing) return Promise.reject<T>(new Error('Shutting down'))
+    if (this.closing) return Promise.reject<T>(new Rejected('plugins.shuttingDown'))
     const result = this.queue.then(task)
-    this.queue = result.then(() => {}, () => {})
+    this.queue = result.then(
+      () => {},
+      () => {},
+    )
     return result
   }
 
@@ -120,10 +138,13 @@ export class Manager implements PluginManager {
     const delay = Math.min(30000, 300 * 2 ** count)
     this.failures.set(id, count + 1)
     this.announce(id, 'restarting', { delay })
-    this.retries.set(id, setTimeout(() => {
-      this.retries.delete(id)
-      void this.refresh().catch(() => this.log.error('Cannot restart plugin'))
-    }, delay))
+    this.retries.set(
+      id,
+      setTimeout(() => {
+        this.retries.delete(id)
+        void this.refresh().catch(() => this.log.error('Cannot restart plugin'))
+      }, delay),
+    )
   }
 
   private crashed(id: string, host: PluginProcess) {
@@ -151,11 +172,16 @@ export class Manager implements PluginManager {
       this.announce(id, 'started', { pid: process.pid })
       return
     }
+    if (!this.authorized(pkg)) {
+      info.status = 'blocked'
+      info.reason = 'plugins.providerApproval'
+      return
+    }
     let startup: Effect[] | undefined = []
     const host: PluginProcess = new HostProcess(
-      effect => {
+      (effect) => {
         if (!startup) return this.contributions.effect(pkg, effect)
-        if (startup.length >= 128) throw new Error('Too many startup messages')
+        if (startup.length >= 128) throw new Rejected('plugins.startupLimit')
         startup.push(effect)
       },
       () => this.crashed(id, host),
@@ -211,8 +237,14 @@ export class Manager implements PluginManager {
     for (const id of order) {
       const pkg = packages.get(id)!
       const previous = this.running.get(id)?.pkg
-      if (previous && (id === force || previous.hash !== pkg.hash || previous.root !== pkg.root
-        || Object.keys(pkg.manifest.dependencies).some(dep => reload.has(dep)))) reload.add(id)
+      if (
+        previous &&
+        (id === force ||
+          previous.hash !== pkg.hash ||
+          previous.root !== pkg.root ||
+          Object.keys(pkg.manifest.dependencies).some((dep) => reload.has(dep)))
+      )
+        reload.add(id)
     }
     for (const id of [...this.running.keys()].reverse()) {
       if (!order.has(id) || reload.has(id)) await this.stop(id)
@@ -221,7 +253,13 @@ export class Manager implements PluginManager {
       const old = this.records.get(id)
       if (!old) this.announce(id, 'discovered')
       const enabled = this.preferences.plugin(id)
-      const info: PluginInfo = { manifest, builtin, execution: this.trusted.has(id) ? 'trusted' : 'sandbox', enabled, status: enabled ? 'blocked' : 'disabled' }
+      const info: PluginInfo = {
+        manifest,
+        builtin,
+        execution: this.trusted.has(id) ? 'trusted' : 'sandbox',
+        enabled,
+        status: enabled ? 'blocked' : 'disabled',
+      }
       if (this.retries.has(id)) info.status = 'restarting'
       else if (enabled && !order.has(id)) {
         info.reason = 'plugins.dependencyBlocked'
@@ -231,7 +269,7 @@ export class Manager implements PluginManager {
     }
     for (const id of order) {
       const info = this.info(id)
-      if (Object.keys(info.manifest.dependencies).some(dep => !this.running.has(dep))) {
+      if (Object.keys(info.manifest.dependencies).some((dep) => !this.running.has(dep))) {
         info.reason = 'plugins.dependencyFailed'
         this.announce(id, 'blocked')
         continue
@@ -253,6 +291,8 @@ export class Manager implements PluginManager {
 
   reload(id: string) {
     return this.serial(async () => {
+      const pkg = this.catalog.scan().get(id)
+      if (pkg) await this.consent(pkg)
       await this.sync(id)
       return this.info(id)
     })
@@ -260,6 +300,8 @@ export class Manager implements PluginManager {
 
   enable(id: string, enabled: boolean) {
     return this.serial(async () => {
+      const pkg = this.catalog.scan().get(id)
+      if (enabled && pkg) await this.consent(pkg)
       if (this.info(id).enabled !== enabled) this.announce(id, enabled ? 'enabled' : 'disabled')
       await this.sync()
       return this.info(id)
@@ -268,6 +310,7 @@ export class Manager implements PluginManager {
 
   install(path: string) {
     return this.serial(async () => {
+      await this.consent(this.catalog.load(path, false))
       const id = this.catalog.install(path)
       this.history.commit('Install ' + id, 'plugins/' + id)
       this.announce(id, 'installed')
@@ -279,7 +322,7 @@ export class Manager implements PluginManager {
   uninstall(id: string) {
     return this.serial(async () => {
       const pkg = this.catalog.scan().get(id)
-      if (!pkg || pkg.builtin) throw new Error('Not a user plugin')
+      if (!pkg || pkg.builtin) throw new Rejected('plugins.notUserPlugin')
       const path = 'plugins/' + basename(pkg.root)
       this.history.snapshot(path)
       const archive = mkdtempSync(join(this.home.checkpoints, 'uninstall-'))
@@ -307,6 +350,7 @@ export class Manager implements PluginManager {
 
   async close() {
     this.closing = true
+    this.abort.abort()
     await this.watcher?.close()
     clearTimeout(this.debounce)
     await this.queue

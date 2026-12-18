@@ -1,5 +1,7 @@
+import { Rejected } from '../ai/errors.js'
+import { gitEnv, gitOptions } from '../workspace/git.js'
 import { execFileSync } from 'node:child_process'
-import { existsSync, lstatSync, mkdirSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Change } from '@endash/protocol'
 import type { EventBus } from '../events.js'
@@ -17,14 +19,17 @@ type Migrate = (finish: () => void) => void
 export class GitHistory implements ChangeHistory {
   private readonly env: NodeJS.ProcessEnv
 
-  constructor(private readonly home: Home, private readonly events: EventBus, private readonly migrate: Migrate) {
+  constructor(
+    private readonly home: Home,
+    private readonly events: EventBus,
+    private readonly migrate: Migrate,
+  ) {
     const dir = join(home.app, '.git')
-    if (existsSync(dir) && !lstatSync(dir).isDirectory()) throw new Error('Invalid user layer repository')
+    if (existsSync(dir) && !lstatSync(dir).isDirectory()) throw new Rejected('history.invalidRepository')
     this.env = {
-      GIT_LITERAL_PATHSPECS: '1', PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
-      GIT_AUTHOR_NAME: 'Endash One', GIT_AUTHOR_EMAIL: 'app@endash.local',
-      GIT_COMMITTER_NAME: 'Endash One', GIT_COMMITTER_EMAIL: 'app@endash.local',
-      GIT_DIR: dir, GIT_WORK_TREE: home.app,
+      ...gitEnv,
+      GIT_DIR: dir,
+      GIT_WORK_TREE: home.app,
     }
     if (!existsSync(dir)) this.git('init', '--quiet')
     if (!this.git('rev-list', '--all', '--max-count=1')) {
@@ -35,8 +40,27 @@ export class GitHistory implements ChangeHistory {
   }
 
   private git(...args: string[]) {
-    return execFileSync('git', ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false', ...args], {
-      cwd: this.home.app, env: this.env, encoding: 'utf8', stdio: 'pipe',
+    const config = join(this.home.app, '.git/config')
+    if (existsSync(config)) {
+      if (
+        !lstatSync(config).isFile() ||
+        readFileSync(config, 'utf8')
+          .split('\n')
+          .some(
+            (line) =>
+              !/^\s*(?:\[core\]|(?:repositoryformatversion|filemode|bare|logallrefupdates|ignorecase|precomposeunicode)\s*=\s*(?:true|false|0))?\s*$/i.test(
+                line,
+              ),
+          )
+      ) {
+        throw new Rejected('history.invalidRepository')
+      }
+    }
+    return execFileSync('/usr/bin/git', [...gitOptions, ...args], {
+      cwd: this.home.app,
+      env: this.env,
+      encoding: 'utf8',
+      stdio: 'pipe',
     }).trimEnd()
   }
 
@@ -70,8 +94,8 @@ export class GitHistory implements ChangeHistory {
   }
 
   rollback(revision: string) {
-    if (!this.list().some(change => change.revision === revision)) throw new Error('Unknown revision')
-    if (this.git('status', '--porcelain', '--ignored')) throw new Error('Commit pending changes first')
+    if (!this.list().some((change) => change.revision === revision)) throw new Rejected('history.unknownRevision')
+    if (this.git('status', '--porcelain', '--ignored')) throw new Rejected('history.pendingChanges')
     const previous = this.latest().revision
     try {
       this.restore(revision)

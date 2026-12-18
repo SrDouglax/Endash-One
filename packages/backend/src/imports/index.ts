@@ -81,7 +81,7 @@ export class Importers implements TrustedPlugin {
     return mcpConfigs(this.home,source,agentId,this.graph.get(agentId).folder)
   }
 
-  generate({ agentId,memories }: Params<'imports.generate'>) {
+  async generate({ agentId,memories }: Params<'imports.generate'>) {
     const agent = this.graph.get(agentId)
     const body = memories.map(id => {
       const record = this.memory.recall(id)
@@ -95,7 +95,7 @@ export class Importers implements TrustedPlugin {
       const existing = existsSync(path) ? readFileSync(path,'utf8') : ''
       const section = '# Endash One\n\n' + body + '\n\n[Endash One]: endash://memory\n'
       const preserved = existing.replace(/(?:^|\n)# Endash One\n[\s\S]*?\n\[Endash One\]: endash:\/\/memory\n/, '')
-      this.workspace.write(agent,path,preserved + (preserved ? '\n\n' : '') + section)
+      await this.workspace.write(agent,path,preserved + (preserved ? '\n\n' : '') + section)
     }
     this.events.publish({ type:'instructions.generated',agentId,payload:{ agentId,files } })
     return files

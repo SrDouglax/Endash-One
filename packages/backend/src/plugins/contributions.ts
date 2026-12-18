@@ -17,6 +17,8 @@ function record(fields: Declaration<'event'>['payload']) {
 }
 
 export class Contributions {
+  private readonly rates = new Map<string,{ until:number; count:number }>()
+
   constructor(
     private readonly registry: Extensions,
     private readonly events: EventBus,
@@ -75,6 +77,13 @@ export class Contributions {
       return this.log.info('Plugin message', { plugin: id, detail: effect.message })
     }
     if (effect.type === 'emit' && permissions.includes('events.emit')) {
+      const now = Date.now()
+      let rate = this.rates.get(id)
+      if (!rate || rate.until <= now) {
+        rate = { until:now + 1000,count:0 }
+        this.rates.set(id,rate)
+      }
+      if (++rate.count > 32) return
       const name = id + '.' + effect.event
       const entry = this.registry.get('event', name)
       if (entry?.owner === id) {

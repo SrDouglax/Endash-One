@@ -1,3 +1,4 @@
+import type { Ledger } from '../ai/ledger.js'
 import { randomUUID } from 'node:crypto'
 import { defineManifest } from '@endash/plugin-sdk'
 import type { MemoryRecord, Params, Result } from '@endash/protocol'
@@ -35,9 +36,9 @@ export class MemoryEngine implements Memory, TrustedPlugin {
   readonly archive: Archive
   private readonly index: MemoryIndex
 
-  constructor(home: Home, private readonly events: EventBus, private readonly registry: Extensions, vault: CredentialVault) {
+  constructor(home: Home, private readonly events: EventBus, private readonly registry: Extensions, vault: CredentialVault,ledger:Ledger) {
     this.archive = new Archive(home.memory,events)
-    this.index = new MemoryIndex(home,vault)
+    this.index = new MemoryIndex(home,vault,ledger)
     this.index.restore(this.archive.entries())
     let config: Params<'memory.configure'>['embedding'] = null
     let live = false

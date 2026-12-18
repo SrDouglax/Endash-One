@@ -6,19 +6,24 @@ import type { Agent, AgentMessage, AgentStatus, Params } from '@endash/protocol'
 import type { EventBus } from '../events.js'
 import { notice, Rejected } from './errors.js'
 
-export const modes = ['ask','read','folder','full'] as const
+export const modes = ['ask', 'read', 'folder', 'full'] as const
 export function within(folder: string, target: string) {
   const path = relative(folder, target)
   return path !== '..' && !path.startsWith('../')
 }
 
+const apiProviders = new Set(
+  ['openai', 'anthropic', 'google', 'openrouter', 'compatible'].map((name) => 'endash.providers.' + name),
+)
+
 export class Graph {
   readonly agents = new Map<string, Agent>()
   private readonly links = new Map<string, Params<'agents.connect'>>()
+  private readonly offsets = new Map<string, number>()
   private readonly messages = new Map<string, AgentMessage[]>()
 
   constructor(private readonly events: EventBus) {
-    events.subscribe(0, event => {
+    events.subscribe(0, (event) => {
       switch (event.type) {
         case 'agent.created':
         case 'agent.updated':
@@ -26,6 +31,8 @@ export class Graph {
           break
         case 'agent.deleted':
           this.agents.delete(event.payload.agentId)
+          this.offsets.delete(event.payload.agentId)
+          this.messages.delete(event.payload.agentId)
           for (const [key, edge] of this.links) {
             if ([edge.from, edge.to].includes(event.payload.agentId)) this.links.delete(key)
           }
@@ -39,6 +46,15 @@ export class Graph {
         case 'agent.status':
           this.get(event.payload.agentId).status = event.payload.status
           break
+        case 'context.compacted': {
+          const { agentId, through } = event.payload
+          const count = through - this.offset(agentId)
+          if (count > 0) {
+            this.messages.get(agentId)?.splice(0, count)
+            this.offsets.set(agentId, through)
+          }
+          break
+        }
         case 'agent.message': {
           const list = this.messages.get(event.payload.agentId) ?? []
           list.push(event.payload)
@@ -46,17 +62,33 @@ export class Graph {
         }
       }
     })
-    if (!this.agents.has('main')) this.events.publish({ type: 'agent.created', agentId: 'main', payload: {
-      id: 'main', parent: null, kind: 'main', mode: 'read', folder: realpathSync(homedir()),
-      status: 'idle', depth: 4, provider: 'endash.providers.openai', model: 'gpt-4.1-mini',
-    } })
+    if (!this.agents.has('main'))
+      this.events.publish({
+        type: 'agent.created',
+        agentId: 'main',
+        payload: {
+          id: 'main',
+          parent: null,
+          kind: 'main',
+          mode: 'read',
+          folder: realpathSync(homedir()),
+          status: 'idle',
+          depth: 4,
+          provider: 'endash.providers.openai',
+          model: 'gpt-4.1-mini',
+        },
+      })
     for (const agent of this.agents.values()) {
-      if (!['idle','done','error'].includes(agent.status)) this.status(agent.id, 'idle')
+      if (!['idle', 'done', 'error'].includes(agent.status)) this.status(agent.id, 'idle')
     }
   }
 
   list() {
     return { agents: [...this.agents.values()], links: [...this.links.values()] }
+  }
+
+  offset(id: string) {
+    return this.offsets.get(id) ?? 0
   }
 
   context(id: string) {
@@ -98,9 +130,14 @@ export class Graph {
     }
   }
 
-  private validate(agent: Agent, parent?: Agent) {
+  providerAllowed(agent: Agent) {
+    if (agent.parent && !apiProviders.has(agent.provider)) throw new Rejected('permissions.parentCap')
+  }
+
+  private validate(agent: Agent, parent?: Agent, checkProvider = true) {
     if (!statSync(agent.folder, { throwIfNoEntry: false })?.isDirectory()) throw new Rejected('agent.invalidFolder')
     if (!parent) return
+    if (checkProvider) this.providerAllowed(agent)
     if (agent.depth >= parent.depth || agent.depth < 0) throw new Rejected('agent.depthExceeded')
     if (modes.indexOf(agent.mode) > modes.indexOf(parent.mode)) throw new Rejected('permissions.parentCap')
     if (!within(parent.folder, agent.folder)) throw new Rejected('agent.folderOutsideParent')
@@ -109,10 +146,15 @@ export class Graph {
   create(input: Params<'agents.create'>, delegated = false) {
     const parent = this.get(input.parent)
     const agent: Agent = {
-      id: randomUUID(), parent: parent.id, kind: delegated ? 'delegated' : 'canvas',
-      mode: input.mode ?? parent.mode, depth: input.depth ?? parent.depth - 1,
-      folder: this.folder(parent.folder, input.folder), status: 'idle',
-      model: input.model ?? parent.model, provider: input.provider ?? parent.provider,
+      id: randomUUID(),
+      parent: parent.id,
+      kind: delegated ? 'delegated' : 'canvas',
+      mode: input.mode ?? parent.mode,
+      depth: input.depth ?? parent.depth - 1,
+      folder: this.folder(parent.folder, input.folder),
+      status: 'idle',
+      model: input.model ?? parent.model,
+      provider: input.provider ?? parent.provider,
     }
     this.validate(agent, parent)
     this.events.publish({ type: 'agent.created', agentId: agent.id, payload: agent })
@@ -123,16 +165,35 @@ export class Graph {
     const current = this.get(agentId)
     const next = { ...current, ...patch, folder: this.folder(current.folder, patch.folder) }
     this.validate(next, next.parent ? this.get(next.parent) : undefined)
-    for (const child of this.agents.values()) if (child.parent === agentId) this.validate(child, next)
-    this.events.publish({ type: 'agent.updated', agentId, payload: next })
+    const changes: Agent[] = [next]
+    for (const parent of changes) {
+      for (const child of this.agents.values()) {
+        if (child.parent !== parent.id) continue
+        const limited = {
+          ...child,
+          depth: Math.min(child.depth, parent.depth - 1),
+          folder: within(child.folder, parent.folder) ? parent.folder : child.folder,
+          mode: modes.indexOf(child.mode) > modes.indexOf(parent.mode) ? parent.mode : child.mode,
+        }
+        this.validate(limited, parent, false)
+        if (limited.depth !== child.depth || limited.mode !== child.mode || limited.folder !== child.folder)
+          changes.push(limited)
+      }
+    }
+    for (const payload of changes.reverse())
+      this.events.publish({ type: 'agent.updated', agentId: payload.id, payload })
     if (next.mode === 'full' && current.mode !== next.mode) {
-      this.events.publish({ type: 'agent.notice', agentId, payload: { agentId, notice: notice('permissions.fullWarning') } })
+      this.events.publish({
+        type: 'agent.notice',
+        agentId,
+        payload: { agentId, notice: notice('permissions.fullWarning') },
+      })
     }
     return next
   }
 
   delete(agentId: string) {
-    if (!this.get(agentId).parent || [...this.agents.values()].some(a => a.parent === agentId)) {
+    if (!this.get(agentId).parent || [...this.agents.values()].some((a) => a.parent === agentId)) {
       throw new Rejected('agent.hasDependents')
     }
     this.events.publish({ type: 'agent.deleted', agentId, payload: { agentId } })

@@ -17,18 +17,22 @@ export interface Store {
 }
 
 function decode({ body, ...fields }: typeof events.$inferSelect): BackendEvent {
-  return eventSchema.parse({ ...body, ...fields })
+  const { version = 0, ...draft } = body
+  if (version > 1) throw new Error('events.unsupportedVersion')
+  return eventSchema.parse({ ...draft, ...fields })
 }
 
 function project(db: BetterSQLite3Database, event: BackendEvent) {
   const { sequence, timestamp } = event
   switch (event.type) {
     case 'server.started':
-      db.insert(lifecycle).values({ id: 1, starts: 1, startedAt: timestamp, running: true, sequence })
+      db.insert(lifecycle)
+        .values({ id: 1, starts: 1, startedAt: timestamp, running: true, sequence })
         .onConflictDoUpdate({
           target: lifecycle.id,
           set: { starts: sql`${lifecycle.starts} + 1`, startedAt: timestamp, running: true, sequence },
-        }).run()
+        })
+        .run()
       break
     case 'server.stopped':
       db.update(lifecycle).set({ running: false, sequence }).run()
@@ -39,6 +43,8 @@ function project(db: BetterSQLite3Database, event: BackendEvent) {
 }
 
 export class SQLiteStore implements Store {
+  private cursor = 0
+  private reserved = 0
   private readonly sqlite: Database.Database
   private readonly db: BetterSQLite3Database
   readonly credentials: CredentialStore
@@ -50,10 +56,14 @@ export class SQLiteStore implements Store {
     try {
       this.sqlite.pragma('journal_mode = WAL')
       this.sqlite.exec(initialize)
-      this.db.transaction(tx => {
-        tx.delete(lifecycle).run()
-        for (const event of this.readAfter(0)) project(tx, event)
-      })
+      this.sqlite.exec('CREATE TABLE IF NOT EXISTS watermark (id INTEGER PRIMARY KEY, value INTEGER NOT NULL)')
+      this.cursor = this.reserved =
+        (this.sqlite
+          .prepare(
+            'SELECT max(value) FROM (SELECT max(sequence) AS value FROM events UNION ALL SELECT value FROM watermark)',
+          )
+          .pluck()
+          .get() as number) || 0
     } catch (error) {
       this.close()
       throw error
@@ -63,21 +73,53 @@ export class SQLiteStore implements Store {
   *readAfter(sequence: number): Iterable<BackendEvent> {
     const pageSize = 256
     while (true) {
-      const page = this.db.select().from(events).where(gt(events.sequence, sequence))
-        .orderBy(asc(events.sequence)).limit(pageSize).all()
+      const page = this.db
+        .select({
+          sequence: events.sequence,
+          id: events.id,
+          timestamp: events.timestamp,
+          raw: sql<string>`cast(${events.body} as text)`,
+        })
+        .from(events)
+        .where(gt(events.sequence, sequence))
+        .orderBy(asc(events.sequence))
+        .limit(pageSize)
+        .all()
       for (const row of page) {
         sequence = row.sequence
-        yield decode(row)
+        const { raw, ...fields } = row
+        try {
+          yield decode({ ...fields, body: JSON.parse(raw) })
+        } catch {
+          console.error('events.invalidRow', row.sequence)
+        }
       }
       if (page.length < pageSize) return
     }
   }
 
   append(body: EventDraft) {
-    return this.db.transaction(tx => {
-      const row = tx.insert(events).values({
-        id: randomUUID(), timestamp: new Date().toISOString(), body,
-      }).returning().get()
+    const sequence = ++this.cursor
+    const id = randomUUID()
+    const timestamp = new Date().toISOString()
+    if (body.type === 'agent.delta') {
+      if (sequence > this.reserved) {
+        this.reserved = sequence + 1024
+        this.sqlite.prepare('INSERT OR REPLACE INTO watermark VALUES(1,?)').run(this.reserved)
+      }
+      return eventSchema.parse({ ...body, id, timestamp, sequence })
+    }
+    return this.db.transaction((tx) => {
+      const row = tx
+        .insert(events)
+        .values({
+          id,
+          timestamp,
+          sequence,
+          body: { ...body, version: 1 },
+        })
+        .returning()
+        .get()
       const event = decode(row)
       project(tx, event)
       return event

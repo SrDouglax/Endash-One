@@ -4,7 +4,8 @@ import type { EventBus } from '../events.js'
 
 export class CreditPolicy {
   settings: CreditSettings = {
-    limit: null, presets: { small: 10, medium: 50, large: 200 },
+    limit: { window: 'day', credits: 1000 },
+    presets: { small: 10, medium: 50, large: 200 },
     prices: {
       'gpt-4.1-mini': { input: 0.4, cached: 0.1, output: 1.6 },
       'gpt-4.1': { input: 2, cached: 0.5, output: 8 },
@@ -25,15 +26,20 @@ export class CreditPolicy {
   paused = false
 
   constructor(private readonly events: EventBus) {
-    events.subscribe(0, e => {
+    events.subscribe(0, (e) => {
       if (e.type === 'credits.settings') {
+        if (
+          this.settings.limit?.window !== e.payload.limit?.window ||
+          this.settings.limit?.credits !== e.payload.limit?.credits
+        ) {
+          this.through = 0
+          this.warned = false
+        }
         this.settings = e.payload
-        this.through = 0
-        this.warned = false
       }
-      if (e.type === 'credits.charged') {
-        for (const length of [7,10]) {
-          const key = e.timestamp.slice(0,length)
+      if (e.type === 'credits.charged' || e.type === 'credits.embedding') {
+        for (const length of [7, 10]) {
+          const key = this.local(e.timestamp).slice(0, length)
           this.totals.set(key, (this.totals.get(key) ?? 0) + e.payload.credits)
         }
         this.session += e.payload.credits
@@ -49,14 +55,19 @@ export class CreditPolicy {
     this.evaluate()
   }
 
+  private local(timestamp: string) {
+    const time = new Date(timestamp)
+    return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString()
+  }
+
   private key(timestamp = new Date().toISOString()) {
     const window = this.settings.limit?.window
-    return window === 'session' || !window ? 'session' : timestamp.slice(0, window === 'day' ? 10 : 7)
+    return window === 'session' || !window ? 'session' : this.local(timestamp).slice(0, window === 'day' ? 10 : 7)
   }
 
   get spent() {
     const key = this.key()
-    return key === 'session' ? this.session : this.totals.get(key) ?? 0
+    return key === 'session' ? this.session : (this.totals.get(key) ?? 0)
   }
 
   configure(settings: CreditSettings) {
@@ -80,10 +91,17 @@ export class CreditPolicy {
     const spent = this.spent - (key === this.confirmedAt ? this.through : 0)
     if (limit && spent >= limit * 0.8 && !this.warned) {
       this.warned = true
-      this.events.publish({ type: 'credits.warning', payload: { notice: notice('credits.globalWarning', { spent, limit }) } })
+      this.events.publish({
+        type: 'credits.warning',
+        payload: { notice: notice('credits.globalWarning', { spent, limit }) },
+      })
     }
     if (limit && spent >= limit) {
-      if (!this.paused) this.events.publish({ type: 'credits.paused', payload: { notice: notice('credits.globalLimit', { spent, limit }) } })
+      if (!this.paused)
+        this.events.publish({
+          type: 'credits.paused',
+          payload: { notice: notice('credits.globalLimit', { spent, limit }) },
+        })
       this.paused = true
     } else {
       this.paused = false
@@ -95,7 +113,7 @@ export class CreditPolicy {
     signal.throwIfAborted()
     this.evaluate()
     while (this.paused) {
-      await new Promise<void>(resolve => {
+      await new Promise<void>((resolve) => {
         const wake = () => {
           this.waiting.delete(wake)
           signal.removeEventListener('abort', wake)

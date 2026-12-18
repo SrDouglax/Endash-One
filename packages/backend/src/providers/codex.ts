@@ -5,15 +5,31 @@ import type { Answer, Invocation } from '../ai/contracts.js'
 import { worker } from './worker.js'
 
 const packet = z.object({
-  id: z.union([z.number(),z.string()]).optional(), method: z.string().optional(),
-  error: z.unknown().optional(), result: z.unknown().optional(), params: z.record(z.string(), z.unknown()).optional(),
+  id: z.union([z.number(), z.string()]).optional(),
+  method: z.string().optional(),
+  error: z.unknown().optional(),
+  result: z.unknown().optional(),
+  params: z.record(z.string(), z.unknown()).optional(),
 })
 const threadResult = z.object({ thread: z.object({ id: z.string() }) })
-const itemSchema = z.object({ type: z.string(), id: z.string(), text: z.string().optional(), status: z.string().optional() })
-const tokens = z.object({ total: z.object({ inputTokens: z.number(), outputTokens: z.number(), cachedInputTokens: z.number() }) })
+const itemSchema = z.object({
+  type: z.string(),
+  id: z.string(),
+  text: z.string().optional(),
+  status: z.string().optional(),
+})
+const tokens = z.object({
+  total: z.object({ inputTokens: z.number(), outputTokens: z.number(), cachedInputTokens: z.number() }),
+})
 
-export async function codex(ctx: Invocation, prompt: string, path: string, mcp: { url:string; token:string }): Promise<Answer> {
-  const child = worker(path, ['app-server','--stdio'], ctx.agent.folder, { ENDASH_MCP_TOKEN:mcp.token })
+export async function codex(
+  ctx: Invocation,
+  prompt: string,
+  path: string,
+  sandbox: string[],
+  mcp: { url: string; token: string },
+): Promise<Answer> {
+  const child = worker(sandbox, path, ['app-server', '--stdio'], { ENDASH_MCP_TOKEN: mcp.token })
   const send = (message: object) => child.stdin.write(JSON.stringify(message) + '\n')
   const lines = createInterface({ input: child.stdout })
   const answer: Answer = { content: '' }
@@ -33,23 +49,45 @@ export async function codex(ctx: Invocation, prompt: string, path: string, mcp: 
       if (method && id !== undefined) {
         if (method === 'item/commandExecution/requestApproval') {
           const command = params.command
-          const allowed = !ctx.readOnly && typeof command === 'string' && /^(pwd|ls|git status)$/.test(command)
-            && await ctx.authorize('execute', command)
+          const allowed =
+            !ctx.readOnly &&
+            typeof command === 'string' &&
+            /^(pwd|ls|git status)$/.test(command) &&
+            (await ctx.authorize('execute', command))
           send({ id, result: { decision: allowed ? 'accept' : 'decline' } })
         } else if (method === 'item/fileChange/requestApproval') {
           send({ id, result: { decision: 'decline' } })
         } else send({ id, error: { code: -32601, message: 'permissions.denied' } })
       } else if (id === 1) {
         send({ method: 'initialized' })
-        send({ id: 2, method: 'thread/start', params: {
-          model: ctx.agent.model, cwd: ctx.agent.folder, ephemeral: true, sandbox: 'read-only',
-          approvalPolicy: 'untrusted', config: { web_search:'disabled',mcp_servers:{ endash:{
-            url:mcp.url,bearer_token_env_var:'ENDASH_MCP_TOKEN',enabled:true,
-          } } },
-        } })
+        send({
+          id: 2,
+          method: 'thread/start',
+          params: {
+            model: ctx.agent.model,
+            cwd: ctx.agent.folder,
+            ephemeral: true,
+            sandbox: 'read-only',
+            approvalPolicy: 'on-request',
+            config: {
+              web_search: 'disabled',
+              mcp_servers: {
+                endash: {
+                  url: mcp.url,
+                  bearer_token_env_var: 'ENDASH_MCP_TOKEN',
+                  enabled: true,
+                },
+              },
+            },
+          },
+        })
       } else if (id === 2) {
         threadId = threadResult.parse(result).thread.id
-        send({ id: 3, method: 'turn/start', params: { threadId, input: [{ type: 'text', text: prompt, text_elements: [] }] } })
+        send({
+          id: 3,
+          method: 'turn/start',
+          params: { threadId, input: [{ type: 'text', text: prompt, text_elements: [] }] },
+        })
       } else if (id === 3) {
         turnId = z.object({ turn: z.object({ id: z.string() }) }).parse(result).turn.id
       } else if (method === 'item/agentMessage/delta' && typeof params.delta === 'string') {
@@ -57,14 +95,17 @@ export async function codex(ctx: Invocation, prompt: string, path: string, mcp: 
       } else if (method === 'item/started' || method === 'item/completed') {
         const item = itemSchema.parse(params.item)
         if (item.type === 'agentMessage' && item.text) answer.content = item.text
-        if (['commandExecution','fileChange','mcpToolCall','webSearch'].includes(item.type)) {
+        if (['commandExecution', 'fileChange', 'mcpToolCall', 'webSearch'].includes(item.type)) {
           ctx.activity(item.type, item.id, method === 'item/started' ? undefined : item.status !== 'failed')
         }
       } else if (method === 'thread/tokenUsage/updated') {
         const u = tokens.parse(params.tokenUsage).total
-        answer.usage = { input: u.inputTokens, output: u.outputTokens, cached: u.cachedInputTokens }
+        ctx.reportUsage?.(
+          (answer.usage = { input: u.inputTokens, output: u.outputTokens, cached: u.cachedInputTokens }),
+        )
       } else if (method === 'turn/completed') {
-        if (z.object({ status: z.string() }).parse(params.turn).status !== 'completed') throw new Rejected('providers.codexFailed')
+        if (z.object({ status: z.string() }).parse(params.turn).status !== 'completed')
+          throw new Rejected('providers.codexFailed')
         return answer
       }
     }

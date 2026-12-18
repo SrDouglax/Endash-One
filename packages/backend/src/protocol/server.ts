@@ -1,3 +1,4 @@
+import { setImmediate, setTimeout } from 'node:timers/promises'
 import { timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
 import type { IncomingMessage } from 'node:http'
@@ -35,14 +36,14 @@ export class LocalServer implements ProtocolServer {
       port,
       maxPayload: 9 * 1024 * 1024,
       verifyClient({ req }: { req: IncomingMessage }) {
-        const protocols = req.headers['sec-websocket-protocol']?.split(',').map(p => p.trim())
+        const protocols = req.headers['sec-websocket-protocol']?.split(',').map((p) => p.trim())
         if (req.headers.origin !== origin || !protocols?.includes(subprotocol)) return false
-        const presented = Buffer.from(protocols.find(p => p.startsWith('token.')) ?? '')
+        const presented = Buffer.from(protocols.find((p) => p.startsWith('token.')) ?? '')
         return presented.length === expected.length && timingSafeEqual(presented, expected)
       },
       handleProtocols: () => subprotocol,
     })
-    server.on('connection', socket => this.connect(socket))
+    server.on('connection', (socket) => this.connect(socket))
     await once(server, 'listening')
     this.server = server
     server.on('error', () => this.log.error('WebSocket server failed'))
@@ -58,17 +59,28 @@ export class LocalServer implements ProtocolServer {
       socket.send(JSON.stringify(value))
     }
     const session: Session = {
-      subscribe: after => {
+      subscribe: async (after) => {
         if (socket.readyState !== WebSocket.OPEN) return
         unsubscribe?.()
-        unsubscribe = this.events.subscribe(after, params => send({ jsonrpc: '2.0', method: 'event', params }))
+        const stream = this.events.stream(after, (params) => send({ jsonrpc: '2.0', method: 'event', params }))
+        unsubscribe = stream.close
+        let count = 0
+        for (const event of stream.backlog()) {
+          if (socket.readyState !== WebSocket.OPEN || unsubscribe !== stream.close) return
+          send({ jsonrpc: '2.0', method: 'event', params: event })
+          if (++count % 128 === 0) await setImmediate()
+          while (socket.readyState === WebSocket.OPEN && socket.bufferedAmount > 1048576) await setTimeout(10)
+        }
       },
     }
     socket.on('message', (data, binary) => {
       if (binary) return socket.close(1003, 'Expected JSON text')
-      void this.registry.handle(data.toString(), session).then(reply => {
-        if (reply) send(reply)
-      }).catch(() => socket.close(1011))
+      void this.registry
+        .handle(data.toString(), session)
+        .then((reply) => {
+          if (reply) send(reply)
+        })
+        .catch(() => socket.close(1011))
     })
     socket.on('error', () => this.log.error('WebSocket connection failed'))
     socket.on('close', () => unsubscribe?.())
@@ -80,7 +92,7 @@ export class LocalServer implements ProtocolServer {
     const closed = once(server, 'close')
     server.close()
     for (const socket of server.clients) socket.close(1001, 'Shutting down')
-    const timeout = setTimeout(() => {
+    const timeout = globalThis.setTimeout(() => {
       for (const socket of server.clients) socket.terminate()
     }, 1500)
     await closed

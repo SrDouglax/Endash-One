@@ -23,7 +23,7 @@ export const contributionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('skill'), ...base, folder: path }),
 ])
 
-export const permissionSchema = z.enum(['events.emit', 'storage', 'log'])
+export const permissionSchema = z.enum(['events.emit', 'storage', 'log', 'provider'])
 const range = z.string().min(1).max(128).refine(value => !!validRange(value))
 export const manifestSchema = z.strictObject({
   id: identifier,
@@ -42,6 +42,7 @@ export const manifestSchema = z.strictObject({
   for (const c of m.contributions) {
     if (seen.has(c.id)) issue('Duplicate contribution id')
     seen.add(c.id)
+    if (c.kind === 'provider' && !m.permissions.includes('provider')) issue('plugins.providerPermission')
     if (c.kind === 'interface' && !m.interface) issue('Missing interface entry')
     if (['provider','tool','method','retriever','importer','mcp','command'].includes(c.kind) && !m.backend) {
       issue('Missing backend entry')

@@ -1,5 +1,7 @@
+import { BinaryPins } from './setup/pins.js'
 import type { Workspaces } from '../workspace/index.js'
 import { isAbsolute, relative, resolve } from 'node:path'
+import { canonical } from '../core/permissions.js'
 import { within } from '../ai/graph.js'
 import { bridge } from '../mcp/bridge.js'
 import { locate, isHarness } from './setup/harnesses.js'
@@ -18,23 +20,44 @@ import { acp } from './acp.js'
 
 const adapters = { claude, codex, acp }
 const models = {
-  openai: ['gpt-4.1-mini','gpt-5'], anthropic: ['claude-sonnet-4-5'], google: ['gemini-2.5-flash'],
-  openrouter: [], compatible: [], opencode: [], gemini: [], claude: ['sonnet'], codex: ['gpt-5.2-codex'], acp: [],
+  openai: ['gpt-4.1-mini', 'gpt-5'],
+  anthropic: ['claude-sonnet-4-5'],
+  google: ['gemini-2.5-flash'],
+  openrouter: [],
+  compatible: [],
+  opencode: [],
+  gemini: [],
+  claude: ['sonnet'],
+  codex: ['gpt-5.2-codex'],
+  acp: [],
 }
 const owner = 'endash.providers'
 
 export class Providers implements TrustedPlugin {
   private readonly configs = new Map<string, ProviderConfig>()
   readonly manifest = defineManifest({
-    id: owner, name: 'providers.title', version: '1.0.0', engine: '^1', permissions: [],
-    backend: 'index.js', contributions: Object.entries(models).map(([id, models]) => ({
-      kind: 'provider', id, models, feature: id, description: 'providers.' + id,
+    id: owner,
+    name: 'providers.title',
+    version: '1.0.0',
+    engine: '^1',
+    permissions: ['provider'],
+    backend: 'index.js',
+    contributions: Object.entries(models).map(([id, models]) => ({
+      kind: 'provider',
+      id,
+      models,
+      feature: id,
+      description: 'providers.' + id,
     })),
   })
 
-  constructor(private readonly events: EventBus, private readonly vault: CredentialVault,
-    private readonly workspaces: Workspaces) {
-    events.subscribe(0, e => {
+  constructor(
+    private readonly events: EventBus,
+    private readonly vault: CredentialVault,
+    private readonly workspaces: Workspaces,
+    readonly pins: BinaryPins,
+  ) {
+    events.subscribe(0, (e) => {
       if (e.type === 'provider.configured') this.configs.set(e.payload.id, e.payload)
     })
   }
@@ -43,9 +66,10 @@ export class Providers implements TrustedPlugin {
     return this.configs.get(id)
   }
 
-  binary(name: string) {
+  binary(name: string, renew = false) {
     const custom = this.configs.get(owner + '.' + name)?.executable
-    return name === 'acp' ? custom && executable(custom) : locate(name)
+    const path = name === 'acp' ? custom && executable(custom) : locate(name)
+    return path && this.pins.verify(name, path, renew) ? path : undefined
   }
 
   activate(registry: Extensions) {
@@ -53,54 +77,76 @@ export class Providers implements TrustedPlugin {
       if (declaration.kind !== 'provider') continue
       const name = declaration.id
       const id = owner + '.' + name
-      registry.add('provider', { id, owner, declaration, invoke: async (input, _, ctx) => {
-        if (!ctx) throw new Rejected('agent.contextRequired')
-        if (name === 'acp' || isHarness(name)) {
-          const path = this.binary(name)
-          if (!path) throw new Rejected('providers.notInstalled', { provider: name })
-          const prompt = input.messages.map(m => JSON.stringify(m)).join('\n')
-          const run = async (folder:string) => {
-            const scoped = { ...ctx,agent:{ ...ctx.agent,folder },authorize: ((action,target,scope) => {
-              if (action === 'read' || action === 'write') {
-                const path = resolve(folder,target)
-                if (within(folder,path)) target = resolve(ctx.agent.folder,relative(folder,path))
+      registry.add('provider', {
+        id,
+        owner,
+        declaration,
+        invoke: async (input, _, ctx) => {
+          if (!ctx) throw new Rejected('agent.contextRequired')
+          if (name === 'acp' || isHarness(name)) {
+            const path = this.binary(name)
+            if (!path) throw new Rejected('providers.notInstalled', { provider: name })
+            const prompt = input.messages.map((m) => JSON.stringify(m)).join('\n')
+            const run = async (folder: string) => {
+              const sandbox = await this.workspaces.sandbox.command(ctx.agent, folder, {
+                worker: path,
+                credentials: true,
+                network: true,
+                readOnly:
+                  ctx.readOnly || name === 'codex' || (name !== 'claude' && ['read', 'ask'].includes(ctx.agent.mode)),
+              })
+              ctx.signal.throwIfAborted()
+              const scoped = {
+                ...ctx,
+                agent: { ...ctx.agent, folder },
+                authorize: ((action, target, scope) => {
+                  if (action === 'read' || action === 'write') {
+                    const path = canonical(resolve(folder, target))
+                    if (!within(folder, path)) return Promise.resolve(false)
+                    target = resolve(ctx.agent.folder, relative(folder, path))
+                  }
+                  return ctx.authorize(action, target, scope)
+                }) as typeof ctx.authorize,
               }
-              return ctx.authorize(action,target,scope)
-            }) as typeof ctx.authorize }
-            if (name === 'opencode') return acp(scoped,prompt,path,['acp'])
-            if (name === 'gemini') return acp(scoped,prompt,path,['--acp'])
-            if (name === 'acp') return acp(scoped,prompt,path,this.configs.get(id)?.args)
-            const connection = await bridge(scoped,registry)
-            try {
-              return await adapters[name](scoped,prompt,path,connection)
-            } finally {
-              connection.close()
+              if (name === 'opencode') return acp(scoped, prompt, path, sandbox, ['acp'])
+              if (name === 'gemini') return acp(scoped, prompt, path, sandbox, ['--acp'])
+              if (name === 'acp') return acp(scoped, prompt, path, sandbox, this.configs.get(id)?.args)
+              const connection = await bridge(scoped, registry)
+              try {
+                return await adapters[name](scoped, prompt, path, sandbox, connection)
+              } finally {
+                connection.close()
+              }
             }
+            if (ctx.readOnly || name === 'codex') return run(ctx.agent.folder)
+            return this.workspaces.external(ctx.agent, ctx.taskId, ctx.agent.folder, run)
           }
-          if (ctx.readOnly || name === 'codex') return run(ctx.agent.folder)
-          return this.workspaces.external(ctx.agent,ctx.taskId,ctx.agent.folder,run)
-        }
-        const key = await this.vault.get(id)
-        if (!key) throw new Rejected('providers.missingKey', { provider: name })
-        return new ApiProvider(name).run(ctx, key, this.configs.get(id)?.baseURL)
-      } })
+          const key = await this.vault.get(id)
+          if (!key) throw new Rejected('providers.missingKey', { provider: name })
+          return new ApiProvider(name).run(ctx, key, this.configs.get(id)?.baseURL)
+        },
+      })
     }
   }
 
   list(registry: Extensions): Result<'providers.list'> {
-    return registry.list('provider').map(entry => {
+    return registry.list('provider').map((entry) => {
       const { id, declaration } = entry
       const name = declaration.id
       const harness = entry.owner === owner && (name === 'acp' || isHarness(name))
-      const limitations = harness ? ['externalTools','externalContext','reportedUsage'] : []
+      const limitations = harness ? ['externalTools', 'externalContext', 'reportedUsage'] : []
       if (harness && name === 'codex') limitations.push('readOnlySandbox', 'noConsultation')
       if (harness && name === 'claude') limitations.push('restrictedTools')
-      if (harness && ['opencode','gemini','acp'].includes(name)) limitations.push('externalPermissions', 'noConsultation','noDelegation')
+      if (harness && ['opencode', 'gemini', 'acp'].includes(name))
+        limitations.push('externalPermissions', 'noConsultation', 'noDelegation')
       return {
-        id, ...this.configs.get(id), models: declaration.models,
+        id,
+        ...this.configs.get(id),
+        models: declaration.models,
         kind: harness ? 'harness' : entry.owner === owner ? 'api' : 'plugin',
-        detected: !harness || !!this.binary(name), hasKey: this.vault.has(id),
-        limitations: limitations.map(key => notice('providers.' + key)),
+        detected: !harness || !!this.binary(name),
+        hasKey: this.vault.has(id),
+        limitations: limitations.map((key) => notice('providers.' + key)),
       }
     })
   }
@@ -108,17 +154,20 @@ export class Providers implements TrustedPlugin {
   configure(config: ProviderConfig) {
     const { id, executable: program, baseURL } = config
     if (id === owner + '.acp') {
-      if (!program || !isAbsolute(program) || !executable(program) || baseURL) throw new Rejected('providers.invalidExecutable')
-    } else if (id !== owner + '.compatible' || !baseURL || program || config.args) throw new Rejected('providers.invalidConfig')
+      if (!program || !isAbsolute(program) || !executable(program) || baseURL)
+        throw new Rejected('providers.invalidExecutable')
+    } else if (id !== owner + '.compatible' || !baseURL || program || config.args)
+      throw new Rejected('providers.invalidConfig')
     if (baseURL !== this.configs.get(id)?.baseURL && this.vault.has(id)) {
       throw new Rejected('providers.removeKeyFirst')
     }
+    if (program) this.pins.verify('acp', program, true)
     this.events.publish({ type: 'provider.configured', payload: config })
   }
 
   async key(id: string, key?: string) {
     const name = id.slice(owner.length + 1)
-    if (!id.startsWith(owner + '.') || !Object.hasOwn(models, name) || (name === 'acp' || isHarness(name))) {
+    if (!id.startsWith(owner + '.') || !Object.hasOwn(models, name) || name === 'acp' || isHarness(name)) {
       throw new Rejected('providers.invalidKeyTarget')
     }
     if (key) await this.vault.set(id, key)

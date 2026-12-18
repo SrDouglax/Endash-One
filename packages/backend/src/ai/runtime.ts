@@ -1,5 +1,4 @@
 import type { Services } from '../services.js'
-import type { ModelMessage } from 'ai'
 import { aiMethods, type Agent, type AgentMessage, type Params, type Preset } from '@endash/protocol'
 import type { ProtectedCore } from '../core/index.js'
 import type { EventBus } from '../events.js'
@@ -37,7 +36,11 @@ export class Runtime {
     private readonly events: EventBus,
     private readonly loop: ModelLoop,
     private readonly services: Services,
-  ) {}
+  ) {
+    events.subscribe(0, (event) => {
+      if (event.type === 'agent.updated' && this.turns.has(event.payload.id)) this.stop(event.payload.id)
+    })
+  }
 
   idle(id: string) {
     if (this.turns.has(id)) throw new Rejected('agent.busy')
@@ -50,7 +53,7 @@ export class Runtime {
   async stopAll() {
     const active = [...this.turns.values()]
     for (const turn of active) turn.controller.abort()
-    await Promise.allSettled(active.map(turn => turn.result))
+    await Promise.allSettled(active.map((turn) => turn.result))
   }
 
   private record(payload: AgentMessage) {
@@ -60,6 +63,8 @@ export class Runtime {
   private start(options: Start) {
     const { actor, preset, parent } = options
     const agentId = actor.id
+    parent?.controller.signal.throwIfAborted()
+    this.graph.providerAllowed(actor)
     this.idle(agentId)
     const taskId = this.ledger.start(agentId, preset, parent?.taskId)
     const controller = new AbortController()
@@ -72,7 +77,12 @@ export class Runtime {
 
   send(input: Params<'agents.send'>) {
     const actor = this.graph.get(input.agentId)
-    const { taskId, agentId } = this.start({ actor, switched: input.switched, delegated: actor.kind === 'delegated', message: input.message, preset: input.preset ?? 'medium' })
+    const { taskId, agentId } = this.start({
+      actor,
+      switched: input.switched,
+      message: input.message,
+      preset: input.preset ?? 'medium',
+    })
     return { taskId, agentId }
   }
 
@@ -87,7 +97,11 @@ export class Runtime {
       this.graph.update({ agentId: childId, ...options })
     }
     const turn = this.start({ actor: this.graph.get(actor.id), message, preset, parent, delegated: true })
-    this.events.publish({ type: 'agent.delegated', agentId, payload: { from: agentId, to: actor.id, taskId: turn.taskId } })
+    this.events.publish({
+      type: 'agent.delegated',
+      agentId,
+      payload: { from: agentId, to: actor.id, taskId: turn.taskId },
+    })
     return turn
   }
 
@@ -97,7 +111,15 @@ export class Runtime {
     const target = to ?? actor.parent
     if (!target) throw new Rejected('agent.noParent')
     const agent = this.graph.get(target)
-    if (['endash.providers.acp','endash.providers.codex','endash.providers.opencode','endash.providers.gemini'].includes(agent.provider)) {
+    this.graph.providerAllowed(agent)
+    if (
+      [
+        'endash.providers.acp',
+        'endash.providers.codex',
+        'endash.providers.opencode',
+        'endash.providers.gemini',
+      ].includes(agent.provider)
+    ) {
       throw new Rejected('providers.readOnlyUnavailable')
     }
     return agent
@@ -106,14 +128,25 @@ export class Runtime {
   ask(from: string, question: string, to?: string) {
     const actor = this.graph.get(from)
     const target = this.target(from, to)
-    const { taskId, agentId } = this.start({ actor, question: target, consult: !!to, message: question, preset: 'medium' })
+    const { taskId, agentId } = this.start({
+      actor,
+      question: target,
+      consult: !!to,
+      message: question,
+      preset: 'medium',
+    })
     return { taskId, agentId }
   }
 
   private async query(turn: Turn, target: Agent, question: string, consult = false) {
     const { agentId: from, taskId } = turn
     const to = target.id
-    this.events.publish({ type: consult ? 'agent.consulted' : 'agent.asked', agentId: from, payload: { from, to, question } })
+    this.events.publish({
+      type: consult ? 'agent.consulted' : 'agent.asked',
+      agentId: from,
+      payload: { from, to, question },
+    })
+    this.services.context.prepare(to, false)
     const ctx = this.context(turn, target, true)
     ctx.messages.push({ role: 'user', content: question })
     const answer = await this.loop.run(ctx, () => {})
@@ -131,11 +164,12 @@ export class Runtime {
     try {
       this.record({ ...local, role: 'user', content: message })
       this.graph.status(agentId, 'thinking')
-      if (!question && !['endash.providers.claude','endash.providers.codex','endash.providers.gemini','endash.providers.opencode','endash.providers.acp'].includes(actor.provider)) {
-        this.services.context.prepare(agentId,!!options.switched || !!delegated)
+      if (!question) {
+        this.services.context.prepare(agentId, !!options.switched || !!delegated)
       }
       const record = (role: 'assistant' | 'tool', content: string) => this.record({ ...local, role, content })
-      const answer = question ? await this.query(turn, question, message, options.consult)
+      const answer = question
+        ? await this.query(turn, question, message, options.consult)
         : await this.loop.run(this.context(turn, actor, false), record)
       controller.signal.throwIfAborted()
       if (question) record('assistant', answer)
@@ -157,8 +191,15 @@ export class Runtime {
       }
       throw error
     } finally {
-      try { this.services.workspaces.finish(taskId) }
-      catch { this.events.publish({ type:'agent.notice',agentId,payload:{ agentId,notice:notice('workspace.releaseFailed') } }) }
+      try {
+        this.services.workspaces.finish(taskId)
+      } catch {
+        this.events.publish({
+          type: 'agent.notice',
+          agentId,
+          payload: { agentId, notice: notice('workspace.releaseFailed') },
+        })
+      }
       this.ledger.close(taskId)
       parent?.controller.signal.removeEventListener('abort', interrupt)
       this.turns.delete(agentId)
@@ -166,14 +207,19 @@ export class Runtime {
   }
 
   private context(turn: Turn, agent: Agent, readOnly: boolean): Invocation {
-    const { agentId, taskId, controller: { signal } } = turn
-    const messages: ModelMessage[] = this.services.context.messages(agent.id).map(m => ({
-      role: m.role === 'tool' ? 'assistant' : m.role,
-      content: m.notice ? JSON.stringify({ content: m.content, notice: m.notice }) : m.content,
-    }))
+    const {
+      agentId,
+      taskId,
+      controller: { signal },
+    } = turn
+    const context = this.services.context
+    const messages = context.prompt(agent.id)
     const budget = this.services.context.status(agent.id)
     if (budget.tokens >= budget.window * 0.6) {
-      messages.splice(Math.max(0,messages.length-1),0,{ role:'user',content:'Context near its limit. Use compact when eligible.' })
+      messages.splice(Math.max(0, messages.length - 1), 0, {
+        role: 'user',
+        content: 'Context near its limit. Use compact when eligible.',
+      })
     }
     const wait = async () => {
       const paused = this.core.limit.paused
@@ -183,8 +229,25 @@ export class Runtime {
       else if (paused || this.graph.get(agentId).status === 'waiting') this.graph.status(agentId, 'thinking')
     }
     return {
-      agent, signal, taskId, messages, readOnly, tools: {}, wait,
-      delta: text => {
+      agent,
+      signal,
+      taskId,
+      messages,
+      readOnly,
+      tools: {},
+      wait,
+      grant: (childId, credits) => {
+        const child = this.turns.get(childId)
+        if (!child || this.graph.get(childId).parent !== agentId) throw new Rejected('agent.notChild')
+        return this.ledger.grant(child.taskId, credits, taskId)
+      },
+      refresh() {
+        if (this.compacted || (context.status(agent.id).due && context.prepare(agent.id, false))) {
+          messages.splice(0, messages.length, ...context.prompt(agent.id))
+          this.compacted = false
+        }
+      },
+      delta: (text) => {
         if (!signal.aborted) this.events.publish({ type: 'agent.delta', agentId, payload: { taskId, agentId, text } })
       },
       authorize: async (action, target, scope) => {
@@ -209,7 +272,7 @@ export class Runtime {
           this.graph.status(agentId, 'thinking')
         }
       },
-      delegate: async input => {
+      delegate: async (input) => {
         const params = aiMethods['agents.delegate'].params.parse({ ...input, agentId })
         this.graph.status(agentId, 'delegating')
         const child = this.delegate(params, turn)
@@ -217,7 +280,7 @@ export class Runtime {
         return { childId: child.agentId, answer, notice: notice('agent.childRetained', { childId: child.agentId }) }
       },
       question: (question, to) => this.query(turn, this.target(agentId, to), question, !!to),
-      remove: id => {
+      remove: (id) => {
         this.idle(id)
         const child = this.graph.get(id)
         if (child.kind !== 'delegated' || child.parent !== agentId) throw new Rejected('agent.notChild')

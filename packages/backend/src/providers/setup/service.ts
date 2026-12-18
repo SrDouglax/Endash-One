@@ -38,14 +38,18 @@ export class ProviderSetup {
     this.cwd = cwd
     this.catalog = new Catalog(home)
     this.probe = new Probe(cwd,this.controller.signal)
-    this.actions = new SetupActions(inbox,events,cwd,async id => {
+    this.actions = new SetupActions(inbox,events,cwd,providers.pins,async id => {
+      this.providers.binary(id.slice(prefix.length),true)
       await this.active.get(id)
       return this.refresh(id)
     })
     events.subscribe(0,e => {
       if (e.type === 'provider.health') this.health.set(e.payload.id,e.payload)
     })
-    methods.register('providers.detect', ({ id }) => this.refreshAll(id))
+    methods.register('providers.detect', ({ id }) => {
+      for (const key of this.ids(id)) this.providers.binary(key.slice(prefix.length),true)
+      return this.refreshAll(id)
+    })
     methods.register('providers.health', ({ id }) => this.ids(id).map(key => this.health.get(key) ?? this.pending(key)))
     methods.register('models.refresh', ({ id }) => this.refreshAll(id))
     methods.register('models.search', input => this.catalog.search(input))

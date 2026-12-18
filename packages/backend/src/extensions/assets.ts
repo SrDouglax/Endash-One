@@ -1,3 +1,4 @@
+import { Rejected } from '../ai/errors.js'
 import { existsSync, readdirSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -19,7 +20,7 @@ const frontmatter = z.object({
 export function loadSkill(root: string, file: string, source: SkillInfo['source'], id?: string): Skill {
   const raw = readAsset(root, file).replaceAll('\r\n', '\n')
   const match = /^---\n([\s\S]*?)\n---[ \t]*(?:\n|$)/.exec(raw)
-  if (!match) throw new Error('Missing frontmatter')
+  if (!match) throw new Rejected('plugins.invalidSkill')
   const info = frontmatter.parse(parse(match[1]!, { maxAliasCount: 0 }))
   return { ...info, id: qualifiedId.parse(id ?? source + '.' + info.name), source, content: raw.slice(match[0].length) }
 }
@@ -103,7 +104,7 @@ export class Assets implements SkillRegistry {
 
   get(id: string) {
     const entry = this.extensions.get('skill', id)
-    if (!entry) throw new Error('Unknown skill')
+    if (!entry) throw new Rejected('plugins.unknownSkill')
     return entry.skill
   }
 }

@@ -1,3 +1,4 @@
+import { Rejected } from '../ai/errors.js'
 import { eventTypes } from '@endash/protocol'
 import { GitHistory } from '../core/history.js'
 import type { EventBus } from '../events.js'
@@ -23,7 +24,7 @@ export class ExtensionService {
   constructor(home: Home, private readonly events: EventBus, log: Logger) {
     this.preferences = new Preferences(events)
     this.registry = new ExtensionRegistry(id => this.preferences.feature(id))
-    this.methods = new Registry(this.registry)
+    this.methods = new Registry(this.registry,log)
     this.assets = new Assets(home, this.registry, events, log)
     this.storage = new PluginDatabase(home)
     const catalog = new Catalog(home, log)
@@ -55,12 +56,12 @@ export class ExtensionService {
     })
     methods.register('extensions.call', ({ id, input }) => {
       const entry = registry.get('method', id)
-      if (!entry || entry.owner === 'core') throw new Error('Unknown plugin method')
+      if (!entry || entry.owner === 'core') throw new Rejected('plugins.unknownMethod')
       return entry.invoke(input)
     })
     methods.register('features.list', () => registry.features())
     methods.register('features.set', feature => {
-      if (!registry.features().some(f => f.id === feature.id)) throw new Error('Unknown feature')
+      if (!registry.features().some(f => f.id === feature.id)) throw new Rejected('plugins.unknownFeature')
       this.events.publish({ type: 'feature.changed', payload: feature })
       assets.changed()
       return feature
@@ -70,7 +71,7 @@ export class ExtensionService {
       return { selected: selected && registry.get('theme', selected) ? selected : null, themes: assets.themes() }
     })
     methods.register('themes.select', selection => {
-      if (selection.id && !registry.get('theme', selection.id)) throw new Error('Unknown theme')
+      if (selection.id && !registry.get('theme', selection.id)) throw new Rejected('plugins.unknownTheme')
       this.events.publish({ type: 'theme.selected', payload: selection })
       return selection
     })

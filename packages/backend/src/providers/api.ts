@@ -42,7 +42,7 @@ export class ApiProvider {
       }
       if (part.type === 'finish') {
         const u = part.totalUsage
-        answer.usage = { input: u.inputTokens ?? 0, output: u.outputTokens ?? 0, cached: u.inputTokenDetails.cacheReadTokens ?? 0 }
+        ctx.reportUsage?.(answer.usage = { input: u.inputTokens ?? 0, output: u.outputTokens ?? 0, cached: u.inputTokenDetails.cacheReadTokens ?? 0 })
       }
     }
     ctx.signal.throwIfAborted()

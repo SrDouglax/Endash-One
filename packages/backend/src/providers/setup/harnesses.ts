@@ -16,6 +16,7 @@ export function isHarness(name: string): name is Harness {
 }
 
 export function locate(name: string) {
+  if (name.startsWith('/')) return executable(name)
   const env = executable(name)
   if (env) return env
   const home = homedir()

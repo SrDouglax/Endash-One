@@ -1,3 +1,4 @@
+import { Rejected } from '../ai/errors.js'
 import type { CredentialStore } from '../store/credentials.js'
 
 export interface Encryption {
@@ -16,7 +17,7 @@ export class EncryptedVault implements CredentialVault {
   constructor(private readonly store: CredentialStore, private readonly encryption?: Encryption) {}
 
   private requireEncryption() {
-    if (!this.encryption) throw new Error('Credentials require the desktop keyring')
+    if (!this.encryption) throw new Rejected('providers.keyringUnavailable')
     return this.encryption
   }
 
@@ -26,11 +27,11 @@ export class EncryptedVault implements CredentialVault {
 
   async get(name: string) {
     const ciphertext = this.store.read(name)
-    return ciphertext === undefined ? undefined : this.requireEncryption().decrypt(ciphertext)
+    return ciphertext === undefined ? undefined : this.requireEncryption().decrypt(ciphertext).catch(() => { throw new Rejected('providers.keyringUnavailable') })
   }
 
   async set(name: string, value: string) {
-    this.store.write(name, await this.requireEncryption().encrypt(value))
+    this.store.write(name, await this.requireEncryption().encrypt(value).catch(() => { throw new Rejected('providers.keyringUnavailable') }))
   }
 
   delete(name: string) {

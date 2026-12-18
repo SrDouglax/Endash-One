@@ -35,7 +35,7 @@ export class LocalBackend implements Backend {
     const home = new LocalHome()
     const log = new FileLogger(home)
     const store = new SQLiteStore(home)
-    const events = new PersistentEventBus(store)
+    const events = new PersistentEventBus(store,log)
     const extensions = new ExtensionService(home, events, log)
 
     const registry = extensions.methods
@@ -47,14 +47,15 @@ export class LocalBackend implements Backend {
       const { starts, startedAt, sequence } = store.state()
       return { version, starts, startedAt, sequence }
     })
-    registry.register('events.subscribe', ({ after }, session) => {
-      session.subscribe(after)
+    registry.register('events.subscribe', async ({ after }, session) => {
+      await session.subscribe(after)
       return { sequence: store.state().sequence }
     })
 
     try {
       events.publish({ type: 'server.started', payload: { version } })
       const ai = new AIService(home, store, events, extensions, encryption)
+      events.ready()
       await extensions.plugins.start()
       const url = await server.listen(options)
       log.info('Backend started', { url })

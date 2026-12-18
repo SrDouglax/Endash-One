@@ -1,3 +1,4 @@
+import { bwrap, systemPath } from '../core/sandbox.js'
 import { spawn } from 'node:child_process'
 import { accessSync, constants, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
@@ -15,9 +16,10 @@ export function executable(name: string) {
   }
 }
 
-export function worker(path: string, args: string[], cwd: string, extra: Record<string,string> = {}) {
-  const child = spawn(path, args, {
-    cwd, stdio: 'pipe', env: { ...extra, HOME: process.env.HOME, PATH: process.env.PATH, LANG: process.env.LANG },
+export function worker(sandbox: string[], path: string, args: string[], extra: NodeJS.ProcessEnv = {}) {
+  const child = spawn(bwrap, [...sandbox, path, ...args], {
+    stdio: 'pipe',
+    env: { ...extra, PATH: systemPath, LANG: process.env.LANG },
   })
   child.stderr.resume()
   child.stdin.on('error', () => {})
