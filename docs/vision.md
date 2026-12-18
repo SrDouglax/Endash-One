@@ -163,6 +163,16 @@ A settings area lets you connect model providers in two ways.
 - **Subscriptions.** Connect the main subscription-based services, Claude (through Claude Code) and ChatGPT (through Codex). Endash One never reuses subscription credentials directly. It runs each provider's own official, unmodified harness under the hood, the same approach T3 Code uses, because the providers' terms forbid using subscription logins from third-party apps. Gemini comes in through an API key in the first version, and Gemini by subscription is revisited later.
 - **API keys.** Use OpenRouter, OpenCode, or each provider's own API.
 
+### Setting up providers
+
+Connecting a provider should feel automatic, in the spirit of T3 Code.
+
+- **Detection.** The app finds installed harnesses (Claude Code, Codex and ACP agents such as OpenCode or Gemini CLI) on its own, with their version and whether you are logged in, using each tool's official status commands and never reading their credential files.
+- **Install and update.** When a harness is missing or outdated, the app offers to install or update it through its official installer, after your approval.
+- **Login.** Signing in runs each harness's own official login flow.
+- **Model catalog.** Models are discovered from each provider (the provider APIs, OpenRouter's catalog, and the models each harness reports), with names, context size, capabilities and prices, cached, refreshed periodically and on demand, and searchable when you pick a model.
+- **Health.** Each provider shows whether it is ready, needs login, needs an update or is unreachable.
+
 ### Guarantees on subscription harnesses
 
 Claude Code and Codex run as workers with their own loop, tools, compaction and memory. Endash One enforces from the outside what it can.
