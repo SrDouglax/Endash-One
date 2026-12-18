@@ -29,6 +29,25 @@ Sketch in [sketches/agent-tree.png](sketches/agent-tree.png).
 - Nodes size to their content, so a busy agent is larger than an idle one.
 - The main agent is anchored. It never moves when subagents appear, move, grow, collapse or disappear. The layout grows out from it, and only the subagents shift. When its own content grows, for example a longer message or attachments in its composer, the card grows upward, keeping its bottom edge and the edges to its subagents in place.
 
+### Window and header
+
+- The window has no system title bar. Endash One draws its own header, which is the app's top bar.
+- The header is a drag region for moving the window, and a double click maximizes or restores it.
+- The window controls (minimize, maximize, close) are drawn by the app in its own style, follow the theme, and work with the keyboard and screen readers.
+
+### Onboarding
+
+The first launch walks you through a short setup, one step per screen, with the en dash animating between steps. Every step can be skipped, the progress is saved if you close the app, and the whole flow can be opened again from settings.
+
+1. **Welcome.** What Endash One is, in one sentence, and the language.
+2. **Providers.** The detected harnesses (Claude Code, Codex, ACP agents) with their health, a button to log in, install or update each one, and fields for API keys. Continuing needs at least one ready provider, or an explicit skip.
+3. **Main agent.** The model for the main agent, picked from the catalog of the ready providers.
+4. **Permissions.** The four modes explained in plain words, with the default (read freely, ask to write) preselected and the risk warning on full access.
+5. **Import.** What can be brought in from Claude Code, Codex and T3 Code, with a preview and a choice of what to import.
+6. **Privacy.** Anonymous metrics, on by default, with the switch to turn them off.
+
+The flow ends on the canvas, with the main agent ready and the composer focused.
+
 ## Agent nodes
 
 Each node shows, at a glance,
