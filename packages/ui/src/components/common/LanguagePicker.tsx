@@ -19,6 +19,19 @@ export interface LanguagePickerProps {
   readonly locales?: readonly LocaleInfo[];
 }
 
+function scrollBounds(element: HTMLElement | null): { top: number; bottom: number } {
+  let node = element?.parentElement ?? null;
+  while (node) {
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow === "auto" || overflow === "scroll") {
+      const rect = node.getBoundingClientRect();
+      return { top: rect.top, bottom: rect.bottom };
+    }
+    node = node.parentElement;
+  }
+  return { top: 0, bottom: window.innerHeight };
+}
+
 function fold(value: string): string {
   return value.normalize("NFD").replace(/\p{Mn}/gu, "").toLocaleLowerCase();
 }
@@ -84,12 +97,13 @@ export function LanguagePicker({ value, onChange, label, locales = SUPPORTED_LOC
   const place = () => {
     const rect = triggerRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const margin = 12;
-    const below = window.innerHeight - rect.bottom - margin;
-    const above = rect.top - margin;
-    const upward = below < 240 && above > below;
+    const bounds = scrollBounds(triggerRef.current);
+    const margin = 8;
+    const below = bounds.bottom - rect.bottom - margin;
+    const above = rect.top - bounds.top - margin;
+    const upward = below < 200 && above > below;
     setPlacement(upward ? "top" : "bottom");
-    setRoom(Math.max(160, Math.min(320, upward ? above : below)));
+    setRoom(Math.max(140, Math.min(320, upward ? above : below)));
   };
 
   const show = (initial = "") => {
