@@ -17,6 +17,7 @@ import { Composer } from "../composer/Composer";
 import { StatusLine } from "../status/StatusLine";
 import { useCanvasApi } from "./CanvasContext";
 import { NodeModelSwitch } from "./NodeModelSwitch";
+import { NodeReply, useLatestReply } from "./NodeReply";
 import { ProviderCompanies } from "../../data/providerCompanies";
 
 export interface AgentNodeData extends Record<string, unknown> {
@@ -90,6 +91,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
   const { tokens } = useThemeSnapshot();
   const flags = useNodeFlags(data.agentId);
   const onKeyDown = useNodeKeys(data.agentId, data.isMain);
+  const reply = useLatestReply(data.agentId);
   if (!agent) return null;
 
   const provider = PROVIDER_MARKS[agent.model.provider];
@@ -106,6 +108,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
     agent.model.name,
     agent.harness ? text(ProviderCompanies.harnessConnection(agent.harness)) : null,
     activity ? `${stateLabel}, ${activity}` : stateLabel,
+    reply || null,
     overBudget ? t("state.overBudget") : describeSpend(agent, t, format).label,
     agent.folder ? t("node.folder", { folder: agent.folder }) : null,
     flags.pendingApprovals > 0 ? t("node.approvalsWaiting", { count: flags.pendingApprovals }) : null,
@@ -174,6 +177,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
           </span>
         ) : null}
       </div>
+      <NodeReply text={reply} />
       <div className="ed-node__footer">
         <span className="ed-node__folder" title={agent.folder ?? t("node.noFolder")}>
           <Folder aria-hidden="true" />
@@ -272,6 +276,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
   const flags = useNodeFlags(data.agentId);
   const onKeyDown = useNodeKeys(data.agentId, true);
   const arriving = useArrival();
+  const reply = useLatestReply(data.agentId);
   if (!agent) return null;
   const landing = arriving ? arrival(true, 0) : 0;
   const stateLabel = t(`state.${agent.state}`);
@@ -288,7 +293,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
       data-approval={flags.pendingApprovals > 0 || undefined}
       data-connecting={flags.connecting ? (flags.connecting === agent.id ? "source" : "target") : undefined}
       role="treeitem"
-      aria-label={[agent.name, agent.model.name, activity ? `${stateLabel}, ${activity}` : stateLabel].join(", ")}
+      aria-label={[agent.name, agent.model.name, activity ? `${stateLabel}, ${activity}` : stateLabel, reply].filter(Boolean).join(", ")}
       aria-level={1}
       aria-setsize={data.setSize}
       aria-posinset={data.posInSet}
@@ -327,6 +332,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
           </span>
         ) : null}
       </div>
+      <NodeReply text={reply} follow />
       <div className="ed-node__composer nodrag nopan nowheel">
         <Composer agentId={agent.id} variant="node" />
       </div>

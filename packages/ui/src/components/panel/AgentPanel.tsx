@@ -9,10 +9,10 @@ import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "..
 import { AgentGraph } from "../../state/AgentGraph";
 import { SpendView } from "../../support/SpendView";
 import { describeSpend } from "../common/SpendFigure";
-import type { PanelFilter } from "../../state/ViewStore";
 import { APPROVAL_KIND_ICONS } from "../approvals/ApprovalStack";
 import { Button, IconButton } from "../common/Button";
 import { Segmented } from "../common/Segmented";
+import { Markdown } from "../common/Markdown";
 import { Composer } from "../composer/Composer";
 import { StatusLine } from "../status/StatusLine";
 import { ProviderCompanies } from "../../data/providerCompanies";
@@ -195,32 +195,40 @@ const PAGE = 200;
 function ConversationView({ agent }: { readonly agent: Agent }) {
   const runtime = useRuntime();
   const { t, format } = useI18n();
-  const filter = useView((state) => state.panelFilter);
   const items = useWorkspace((state) => state.conversation[agent.id]);
+  const streaming = useWorkspace((state) => state.streaming[agent.id]);
   const partyName = usePartyName();
   const listRef = useRef<HTMLOListElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
   const all = items ?? [];
-  const filtered = filter === "all" ? all : all.filter((item) => item.direction === filter);
   const [limit, setLimit] = useState(PAGE);
-  const visible = filtered.length > limit ? filtered.slice(filtered.length - limit) : filtered;
-  const earlier = filtered.length - visible.length;
+  const visible = all.length > limit ? all.slice(all.length - limit) : all;
+  const earlier = all.length - visible.length;
   const [now, setNow] = useState(() => Date.now());
   const pinned = useRef(true);
-  const seen = useRef({ agent: agent.id, count: 0 });
+  const anchor = useRef<number | null>(null);
+  const seen = useRef<{ agent: string; last: string | undefined }>({ agent: agent.id, last: undefined });
   const [unread, setUnread] = useState(false);
   const paged = runtime.controller.pagesConversation;
   const [older, setOlder] = useState(paged);
-  const [fetching, setFetching] = useState(false);
+  const fetching = useRef(false);
+  const more = earlier > 0 || older;
   useEffect(() => setOlder(paged), [agent.id, paged]);
+
+  const scroller = () => listRef.current?.closest<HTMLElement>(".ed-panel__body") ?? topRef.current?.closest<HTMLElement>(".ed-panel__body") ?? null;
+
   const showEarlier = async () => {
+    if (fetching.current) return;
+    const box = scroller();
+    if (box) anchor.current = box.scrollHeight - box.scrollTop;
     if (earlier > 0) {
       setLimit((current) => current + PAGE);
       return;
     }
-    setFetching(true);
-    const more = await runtime.controller.loadConversationHistory(agent.id);
-    setFetching(false);
-    setOlder(more);
+    fetching.current = true;
+    const hasMore = await runtime.controller.loadConversationHistory(agent.id);
+    fetching.current = false;
+    setOlder(hasMore);
     setLimit((current) => current + PAGE);
   };
 
@@ -230,37 +238,56 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
   }, []);
 
   useEffect(() => {
-    const scroller = listRef.current?.closest<HTMLElement>(".ed-panel__body");
-    if (!scroller) return;
+    const target = topRef.current;
+    const root = scroller();
+    if (!more || !target || !root) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) void showEarlier();
+    }, { root, rootMargin: "240px 0px 0px 0px" });
+    observer.observe(target);
+    return () => observer.disconnect();
+  });
+
+  useEffect(() => {
+    const box = scroller();
+    if (!box) return;
     const onScroll = () => {
-      pinned.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48;
+      pinned.current = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
       if (pinned.current) setUnread(false);
     };
-    scroller.addEventListener("scroll", onScroll, { passive: true });
-    return () => scroller.removeEventListener("scroll", onScroll);
+    box.addEventListener("scroll", onScroll, { passive: true });
+    return () => box.removeEventListener("scroll", onScroll);
   }, [visible.length > 0]);
 
+  const tail = all[all.length - 1];
+  const last = tail || streaming ? `${tail?.id ?? ""}:${streaming?.length ?? 0}` : undefined;
   useLayoutEffect(() => {
-    const scroller = listRef.current?.closest<HTMLElement>(".ed-panel__body");
+    const box = scroller();
     const changedAgent = seen.current.agent !== agent.id;
-    const grew = all.length > seen.current.count;
-    seen.current = { agent: agent.id, count: all.length };
-    if (!scroller) return;
+    const grew = last !== seen.current.last;
+    seen.current = { agent: agent.id, last };
+    if (!box) return;
     if (changedAgent) {
       pinned.current = true;
+      anchor.current = null;
       setLimit(PAGE);
     }
+    if (!changedAgent && anchor.current !== null && !grew) {
+      box.scrollTop = box.scrollHeight - anchor.current;
+      anchor.current = null;
+      return;
+    }
     if (changedAgent || pinned.current) {
-      scroller.scrollTop = scroller.scrollHeight;
+      box.scrollTop = box.scrollHeight;
       setUnread(false);
     } else if (grew) {
       setUnread(true);
     }
-  }, [all.length, agent.id]);
+  }, [last, visible.length, agent.id]);
 
   const jump = () => {
-    const scroller = listRef.current?.closest<HTMLElement>(".ed-panel__body");
-    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    const box = scroller();
+    if (box) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
     pinned.current = true;
     setUnread(false);
   };
@@ -292,77 +319,81 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
   };
 
   const hasBody = (item: ConversationItem) =>
-    item.kind === "message" || item.kind === "sendTask" || item.kind === "returnResult" || item.kind === "askParent" || item.kind === "consult";
+    item.kind === "sendTask" || item.kind === "returnResult" || item.kind === "askParent" || item.kind === "consult" || item.kind === "message";
+
+  const attachments = (item: ConversationItem) =>
+    item.attachments.length > 0 ? (
+      <ul className="ed-item__attachments">
+        {item.attachments.map((attachment) => (
+          <li key={attachment.id} className="ed-attachment ed-attachment--static">
+            <File aria-hidden="true" />
+            <span className="ed-attachment__name">{attachment.name}</span>
+            {attachment.size !== null ? <span className="ed-attachment__size">{format.bytes(attachment.size)}</span> : null}
+          </li>
+        ))}
+      </ul>
+    ) : null;
+
+  const time = (item: ConversationItem, className: string) => (
+    <time className={className} dateTime={new Date(item.at).toISOString()} title={format.absoluteTime(item.at)}>
+      {format.relativeTime(item.at, now)}
+    </time>
+  );
+
+  if (all.length === 0 && !older && !streaming) {
+    return (
+      <div className="ed-conversation">
+        <p className="ed-empty">{t("panel.empty")}</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="ed-conversation">
-      <Segmented<PanelFilter>
-        label={t("panel.conversation")}
-        hideLabel
-        value={filter}
-        onChange={(value) => runtime.view.setPanelFilter(value)}
-        options={[
-          { value: "all", label: t("panel.filter.all") },
-          { value: "received", label: t("panel.filter.received") },
-          { value: "sent", label: t("panel.filter.sent") },
-        ]}
-      />
-      {visible.length === 0 ? (
-        <>
-          <p className="ed-empty">{all.length === 0 ? t("panel.empty") : t("panel.emptyFiltered")}</p>
-          {older && all.length === 0 ? (
-            <Button size="sm" tone="ghost" className="ed-conversation__earlier" busy={fetching} onClick={() => void showEarlier()}>
-              {t("panel.loadEarlier")}
-            </Button>
-          ) : null}
-        </>
-      ) : (
-        <>
-        {earlier > 0 || older ? (
-          <Button size="sm" tone="ghost" className="ed-conversation__earlier" busy={fetching} onClick={() => void showEarlier()}>
-            {earlier > 0 ? t("panel.showEarlier", { count: Math.min(PAGE, earlier) }) : t("panel.loadEarlier")}
-          </Button>
-        ) : null}
-        <ol ref={listRef} className="ed-conversation__list">
-          {visible.map((item) => {
-            const visual = itemVisual(item);
-            const Icon = visual.icon;
+    <div className="ed-conversation" aria-busy={fetching.current || undefined}>
+      {more ? <div ref={topRef} className="ed-conversation__more" aria-hidden="true" /> : null}
+      <ol ref={listRef} className="ed-conversation__list">
+        {visible.map((item) => {
+          if (item.kind === "message" && item.counterpart?.kind === "user") {
+            const mine = item.direction === "received";
             return (
-              <li key={item.id} className="ed-item" data-direction={item.direction} data-kind={item.kind}>
-                <span className="ed-item__icon" style={visual.color ? { color: visual.color } : undefined}>
-                  <Icon aria-hidden="true" />
-                </span>
-                <div className="ed-item__content">
-                  <div className="ed-item__head">
-                    <span className="ed-item__title">{title(item)}</span>
-                    <time className="ed-item__time" dateTime={new Date(item.at).toISOString()} title={format.absoluteTime(item.at)}>
-                      {format.relativeTime(item.at, now)}
-                    </time>
-                  </div>
-                  {hasBody(item) && item.text ? <p className="ed-item__text">{item.text}</p> : null}
-                  {item.attachments.length > 0 ? (
-                    <ul className="ed-item__attachments">
-                      {item.attachments.map((attachment) => (
-                        <li key={attachment.id} className="ed-attachment ed-attachment--static">
-                          <File aria-hidden="true" />
-                          <span className="ed-attachment__name">{attachment.name}</span>
-                          {attachment.size !== null ? <span className="ed-attachment__size">{format.bytes(attachment.size)}</span> : null}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
+              <li key={item.id} className="ed-chat" data-from={mine ? "you" : "agent"}>
+                <span className="ed-visually-hidden">{mine ? t("app.you") : agent.name}</span>
+                {item.text ? mine ? <p className="ed-chat__text">{item.text}</p> : <Markdown text={item.text} className="ed-chat__text" /> : null}
+                {attachments(item)}
+                {time(item, "ed-chat__time")}
               </li>
             );
-          })}
-        </ol>
-        {unread ? (
-          <Button size="sm" tone="primary" className="ed-conversation__unread" onClick={jump}>
-            {t("panel.newMessages")}
-          </Button>
+          }
+          const visual = itemVisual(item);
+          const Icon = visual.icon;
+          return (
+            <li key={item.id} className="ed-item" data-direction={item.direction} data-kind={item.kind}>
+              <span className="ed-item__icon" style={visual.color ? { color: visual.color } : undefined}>
+                <Icon aria-hidden="true" />
+              </span>
+              <div className="ed-item__content">
+                <div className="ed-item__head">
+                  <span className="ed-item__title">{title(item)}</span>
+                  {time(item, "ed-item__time")}
+                </div>
+                {hasBody(item) && item.text ? <Markdown text={item.text} className="ed-item__text" /> : null}
+                {attachments(item)}
+              </div>
+            </li>
+          );
+        })}
+        {streaming ? (
+          <li className="ed-chat" data-from="agent" data-streaming="true" aria-live="off">
+            <span className="ed-visually-hidden">{agent.name}</span>
+            <Markdown text={streaming} className="ed-chat__text" />
+          </li>
         ) : null}
-        </>
-      )}
+      </ol>
+      {unread ? (
+        <Button size="sm" tone="primary" className="ed-conversation__unread" onClick={jump}>
+          {t("panel.newMessages")}
+        </Button>
+      ) : null}
     </div>
   );
 }

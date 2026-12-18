@@ -48,7 +48,6 @@ export interface Toast {
   readonly tone: "neutral" | "danger";
 }
 
-export type PanelFilter = "all" | "received" | "sent";
 
 export interface ComposerAttachment {
   readonly key: string;
@@ -85,7 +84,6 @@ export interface ViewState {
   readonly pendingDelete: AgentId | null;
   readonly toasts: readonly Toast[];
   readonly departing: Readonly<Record<AgentId, Agent>>;
-  readonly panelFilter: PanelFilter;
   readonly announcement: { readonly id: number; readonly text: string } | null;
   readonly composerFocus: number;
   readonly drafts: Readonly<Record<AgentId, ComposerDraft>>;
@@ -109,7 +107,6 @@ const INITIAL_VIEW: ViewState = {
   pendingDelete: null,
   toasts: [],
   departing: {},
-  panelFilter: "all",
   announcement: null,
   composerFocus: 0,
   drafts: {},
@@ -130,16 +127,12 @@ export class ViewStore {
   }
 
   select(agentId: AgentId | null): void {
-    this.api.setState({ selectedAgentId: agentId, panelFilter: "all", ...(agentId ? { focusedAgentId: agentId } : {}) });
+    this.api.setState({ selectedAgentId: agentId, ...(agentId ? { focusedAgentId: agentId } : {}) });
   }
 
   focus(agentId: AgentId | null): void {
     if (this.state.focusedAgentId === agentId) return;
     this.api.setState({ focusedAgentId: agentId });
-  }
-
-  setPanelFilter(filter: PanelFilter): void {
-    this.api.setState({ panelFilter: filter });
   }
 
   setApprovalsExpanded(expanded: boolean): void {

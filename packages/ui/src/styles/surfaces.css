@@ -612,7 +612,6 @@ button.ed-approval__name:hover span {
 
 .ed-item__text {
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
   text-wrap: pretty;
 }
 
@@ -1062,8 +1061,122 @@ button.ed-approval__name:hover span {
   outline-offset: 2px;
 }
 
-.ed-conversation__earlier {
-  justify-self: start;
+.ed-conversation__more {
+  height: 1px;
+  margin-bottom: -1px;
+}
+
+.ed-chat {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  justify-items: start;
+}
+
+.ed-chat[data-from="you"] {
+  justify-items: end;
+}
+
+.ed-chat__text {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  line-height: 1.55;
+}
+
+.ed-chat[data-from="you"] .ed-chat__text {
+  max-width: 86%;
+  padding: var(--ed-space-2) var(--ed-space-3);
+  background: var(--ed-color-sidebar-field);
+  white-space: pre-wrap;
+}
+
+.ed-chat__time {
+  color: var(--ed-color-text-subtle);
+  font-size: var(--ed-type-size-caption);
+}
+
+.ed-chat + .ed-chat[data-from="agent"],
+.ed-chat[data-from="agent"] + .ed-chat[data-from="you"] {
+  margin-top: var(--ed-space-2);
+}
+
+.ed-md {
+  display: grid;
+  gap: var(--ed-space-2);
+}
+
+.ed-md > * {
+  margin: 0;
+}
+
+.ed-md h4,
+.ed-md h5,
+.ed-md h6 {
+  font-size: var(--ed-type-size-body);
+  font-weight: var(--ed-type-weight-strong);
+  line-height: 1.35;
+}
+
+.ed-md h4 {
+  margin-top: var(--ed-space-2);
+}
+
+.ed-md ul,
+.ed-md ol {
+  display: grid;
+  gap: 4px;
+  padding-left: 1.4em;
+}
+
+.ed-md li::marker {
+  color: var(--ed-color-text-subtle);
+}
+
+.ed-md blockquote {
+  padding-left: var(--ed-space-3);
+  border-left: 2px solid var(--ed-color-border-strong);
+  color: var(--ed-color-text-muted);
+}
+
+.ed-md code {
+  padding: 1px 4px;
+  background: var(--ed-color-sidebar-field);
+  font-family: var(--ed-type-font-mono);
+  font-size: 0.9em;
+}
+
+.ed-md pre {
+  overflow-x: auto;
+  padding: var(--ed-space-3);
+  background: var(--ed-color-sidebar-field);
+  line-height: 1.45;
+}
+
+.ed-md pre code {
+  padding: 0;
+  background: none;
+  white-space: pre;
+}
+
+.ed-md a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--ed-color-border-strong);
+}
+
+.ed-md a:hover {
+  text-decoration-color: currentColor;
+}
+
+.ed-md hr {
+  width: 100%;
+  height: 1px;
+  border: 0;
+  background: var(--ed-color-border);
 }
 
 .ed-conversation__unread {

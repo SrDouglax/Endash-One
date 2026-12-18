@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { app, BrowserWindow, ipcMain, nativeTheme, net, Notification, protocol, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, net, Notification, protocol, shell, type IpcMainInvokeEvent } from 'electron'
 import type { Connection } from '@endash/protocol'
 
 const development = import.meta.env.DEV && process.env.ELECTRON_RENDERER_URL
@@ -55,7 +55,10 @@ export function createWindow(hooks: WindowHooks) {
       sandbox: true,
     },
   })
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https?:\/\//i.test(url)) void shell.openExternal(url)
+    return { action: 'deny' }
+  })
   window.webContents.on('will-navigate', event => event.preventDefault())
   const trusted = (event: IpcMainInvokeEvent) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame

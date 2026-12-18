@@ -139,6 +139,39 @@
   -webkit-line-clamp: 2;
 }
 
+.ed-node__reply {
+  display: -webkit-box;
+  overflow: hidden;
+  min-width: 0;
+  margin: 0;
+  color: var(--ed-color-text-muted);
+  font-size: var(--ed-type-size-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.ed-node--main .ed-node__reply {
+  color: var(--ed-color-text-on-block);
+  font-size: var(--ed-type-size-body);
+  line-height: 1.5;
+}
+
+.ed-node__reply--follow {
+  display: block;
+  max-height: calc(1.5em * 4);
+  overflow-y: auto;
+  scrollbar-width: none;
+  white-space: pre-wrap;
+  -webkit-line-clamp: unset;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 0.75em);
+}
+
+.ed-node__reply--follow::-webkit-scrollbar {
+  display: none;
+}
+
 .ed-node[data-state="error"] .ed-node__state {
   color: var(--ed-color-danger-text);
 }

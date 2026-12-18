@@ -93,6 +93,7 @@ export const MOCK_RESULTS: readonly string[] = [
   "Done. I updated three files and left notes on the edge cases I found.",
   "Finished the review. Two small fixes are ready for you to approve.",
   "Done. Everything passes locally and the diff is ready to merge.",
+  "Finished the checkout fix.\n\n**What changed**\n\n- Taxes now come from `TaxTable`, not the cart total\n- Shipping is rounded once, at the end\n- Added a note in [the docs](https://example.com/checkout)\n\n```ts\nconst total = subtotal + tax + shipping;\n```\n\nReady for review.",
 ];
 
 export const MOCK_QUESTIONS: readonly string[] = [

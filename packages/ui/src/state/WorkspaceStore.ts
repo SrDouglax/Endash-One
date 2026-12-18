@@ -28,6 +28,7 @@ export interface WorkspaceState {
   readonly agentOrder: readonly AgentId[];
   readonly links: readonly Link[];
   readonly conversation: Readonly<Record<AgentId, readonly ConversationItem[]>>;
+  readonly streaming: Readonly<Record<AgentId, string>>;
   readonly approvals: readonly ApprovalRequest[];
   readonly approvalHistory: readonly ResolvedApproval[];
   readonly permissionMode: PermissionMode;
@@ -53,6 +54,7 @@ const EMPTY_STATE: WorkspaceState = {
   agentOrder: [],
   links: [],
   conversation: {},
+  streaming: {},
   approvals: [],
   approvalHistory: [],
   permissionMode: "readFreely",
@@ -98,6 +100,7 @@ export class WorkspaceStore {
       agentOrder: snapshot.agents.map((agent) => agent.id),
       links: [...snapshot.links],
       conversation,
+      streaming: {},
       approvals: [...snapshot.approvals],
       approvalHistory: snapshot.approvalHistory ? WorkspaceStore.mergeHistory([], snapshot.approvalHistory) : WorkspaceStore.historyFrom(conversation),
       permissionMode: snapshot.permissionMode,
@@ -190,6 +193,11 @@ export class WorkspaceStore {
         return this.withExchange(withLink, event, "consult", event.from, event.to, event.text);
       }
       case "messageSent": {
+        if (event.from.kind === "agent" && state.streaming[event.from.id] !== undefined) {
+          const streaming = { ...state.streaming };
+          delete streaming[event.from.id];
+          state = { ...state, streaming };
+        }
         const items: ItemDraft[] = [];
         if (event.from.kind === "agent") {
           items.push({
@@ -279,6 +287,13 @@ export class WorkspaceStore {
       }
       case "noticeRaised":
         return state;
+      case "replyStreamed": {
+        if (!state.agents[event.agentId]) return state;
+        const streaming = { ...state.streaming };
+        if (event.text) streaming[event.agentId] = event.text;
+        else delete streaming[event.agentId];
+        return { ...state, streaming };
+      }
       case "linkCreated":
         if (state.links.some((link) => link.id === event.link.id)) return state;
         return { ...state, links: [...state.links, event.link] };

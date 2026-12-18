@@ -63,6 +63,7 @@ interface TaskInfo {
   parentAgent: AgentId | null;
   query: { readonly to: AgentId; readonly consult: boolean; readonly exchangeId: string | null } | null;
   pendingUser: string | null;
+  streamed: string;
   readonly userSend: boolean;
   replied: boolean;
 }
@@ -355,11 +356,19 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
   async loadConversationHistory(agentId: AgentId): Promise<boolean> {
     const before = this.historyCursor.has(agentId) ? this.historyCursor.get(agentId) : this.globalCursor;
     if (before === null || before === undefined) return false;
-    const page = await this.connection.call("events.history", { agentId, beforeSequence: before, limit: PAGE_LIMIT });
-    this.historyCursor.set(agentId, page.beforeSequence);
-    const items = page.events.flatMap((event) => this.historicItems(event, agentId));
-    if (items.length > 0) this.emit({ type: "conversationPrepended", agentId, items });
-    return page.beforeSequence !== null;
+    let cursor: number | null = before;
+    for (let attempt = 0; attempt < 10 && cursor !== null; attempt += 1) {
+      const from: number = cursor;
+      const page = await this.connection.call("events.history", { agentId, beforeSequence: from, limit: PAGE_LIMIT });
+      cursor = page.beforeSequence;
+      this.historyCursor.set(agentId, cursor);
+      const items = page.events.flatMap((event) => this.historicItems(event, agentId));
+      if (items.length > 0) {
+        this.emit({ type: "conversationPrepended", agentId, items });
+        break;
+      }
+    }
+    return cursor !== null;
   }
 
   private historicItems(event: BackendEvent, agentId: AgentId): ConversationItem[] {
@@ -523,6 +532,11 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
   }
 
   private closeTurn(agentId: AgentId, taskId: string, at: number): void {
+    const task = this.tasks.get(taskId);
+    if (task?.streamed) {
+      task.streamed = "";
+      this.emit({ type: "replyStreamed", agentId, text: null }, at);
+    }
     this.open.get(agentId)?.delete(taskId);
     this.pushTurn(agentId, at);
   }
@@ -667,7 +681,11 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
         return;
       case "agent.delta": {
         const task = this.tasks.get(event.payload.taskId);
-        if (task) this.flush(task, at);
+        if (!task) return;
+        this.flush(task, at);
+        if (!live || event.payload.agentId !== task.agentId || task.parentAgent) return;
+        task.streamed += event.payload.text;
+        emit({ type: "replyStreamed", agentId: task.agentId, text: task.streamed });
         return;
       }
       case "agent.notice":
@@ -714,6 +732,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
           parentAgent: parentTask ? (this.tasks.get(parentTask)?.agentId ?? this.accounts.get(parentTask)?.agentId ?? null) : null,
           query: null,
           pendingUser: null,
+          streamed: "",
           userSend: live && waiting > 0,
           replied: false,
         });

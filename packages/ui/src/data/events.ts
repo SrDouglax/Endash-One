@@ -130,6 +130,12 @@ export interface NoticeRaisedEvent extends EventBase {
   readonly message: LocalizedText;
 }
 
+export interface ReplyStreamedEvent extends EventBase {
+  readonly type: "replyStreamed";
+  readonly agentId: AgentId;
+  readonly text: string | null;
+}
+
 export interface AgentDeletedEvent extends EventBase {
   readonly type: "agentDeleted";
   readonly agentIds: readonly AgentId[];
@@ -153,6 +159,7 @@ export type WorkspaceEvent =
   | ConversationPrependedEvent
   | LinkCreatedEvent
   | NoticeRaisedEvent
+  | ReplyStreamedEvent
   | AgentDeletedEvent;
 
 export type WorkspaceEventType = WorkspaceEvent["type"];
