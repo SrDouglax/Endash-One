@@ -77,7 +77,8 @@ export class Translator<Key extends string = string> extends Observable {
     return template.replace(PLACEHOLDER, (match, name: string) => {
       const param = params[name];
       if (param === undefined) return match;
-      return typeof param === "number" ? this.numbers(locale).format(param) : param;
+      if (typeof param === "number") return this.numbers(locale).format(param);
+      return typeof param === "string" ? param : this.text(param);
     });
   }
 

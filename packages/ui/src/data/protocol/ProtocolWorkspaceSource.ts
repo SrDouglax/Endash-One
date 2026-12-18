@@ -47,6 +47,7 @@ import { EMPTY_USAGE, NO_SPEND } from "../types";
 import type { BackendConnection, BackendEventEnvelope } from "./BackendConnection";
 import { noteNewer } from "./revisions";
 import { ModelDirectory } from "./ModelDirectory";
+import { planWindowLabel } from "../planWindows";
 import { NameBook } from "./NameBook";
 import { UsageMapper } from "./UsageMapper";
 
@@ -930,7 +931,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     const limit = Math.round(meter.limit * digits) / digits;
     if (meter.unit === "usd") return { key: `notice.usage.${kind}Money`, params: { used, limit } };
     const name = meter.provider ? ModelDirectory.displayName(meter.provider) : "";
-    return { key: `notice.usage.${kind}Plan`, params: { name, used, limit } };
+    return { key: `notice.usage.${kind}Plan`, params: { name, window: planWindowLabel({ id: meter.window, minutes: null }), used, limit } };
   }
 
   private pushSpend(agentId: AgentId, at = Date.now()): void {
@@ -946,7 +947,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     const account = taskId ? this.accounts.get(taskId) : undefined;
     const rows = this.spending.get(agentId) ?? account?.spending ?? [];
     const money = rows.filter((row) => row.usd !== null);
-    const points = rows.map((row) => Object.values(row.percent)[0]).filter((value): value is number => value !== undefined);
+    const points = rows.flatMap((row) => Object.values(row.percent));
     return {
       ...NO_SPEND,
       unit: account?.unit ?? null,
@@ -956,7 +957,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       closed: account?.closed ?? false,
       level: account?.level ?? "normal",
       usd: money.length > 0 ? money.reduce((sum, row) => sum + (row.usd ?? 0), 0) : null,
-      percent: points.length > 0 ? points.reduce((sum, value) => sum + value, 0) : null,
+      percent: points.length > 0 ? Math.max(...points) : null,
       estimated: rows.some((row) => row.estimated),
       turns: rows.reduce((sum, row) => sum + row.turns, 0),
       milliseconds: rows.reduce((sum, row) => sum + row.milliseconds, 0),

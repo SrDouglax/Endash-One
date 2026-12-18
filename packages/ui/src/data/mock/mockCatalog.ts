@@ -38,6 +38,7 @@ export const MOCK_USAGE: UsageOverview = {
       windows: [
         { id: "five_hour", percent: 34, minutes: 300, resetAt: Date.now() + 2.2 * HOUR, limit: null },
         { id: "seven_day", percent: 12, minutes: 10_080, resetAt: Date.now() + 98 * HOUR, limit: null },
+        { id: "seven_day_sonnet", percent: 21, minutes: 10_080, resetAt: Date.now() + 98 * HOUR, limit: null },
       ],
       day: null,
       month: null,
@@ -48,13 +49,18 @@ export const MOCK_USAGE: UsageOverview = {
     {
       provider: "codex",
       kind: "plan",
-      windows: [{ id: "primary", percent: 18, minutes: 300, resetAt: Date.now() + 3.4 * HOUR, limit: null }],
+      windows: [
+        { id: "primary", percent: 18, minutes: 300, resetAt: Date.now() + 3.4 * HOUR, limit: null },
+        { id: "secondary", percent: 41, minutes: 10_080, resetAt: Date.now() + 61 * HOUR, limit: null },
+      ],
       day: null,
       month: null,
       estimated: false,
       turns: 21,
       milliseconds: 17 * 60_000,
     },
+    { provider: "opencode", kind: "plan", windows: [], day: null, month: null, estimated: false, turns: 0, milliseconds: 0 },
+    { provider: "gemini-cli", kind: "plan", windows: [], day: null, month: null, estimated: false, turns: 3, milliseconds: 4 * 60_000 },
     { provider: "anthropic", kind: "api", windows: [], day: 1.84, month: 23.1, estimated: false, turns: 64, milliseconds: 52 * 60_000 },
     { provider: "openai", kind: "api", windows: [], day: 0.42, month: 6.75, estimated: true, turns: 12, milliseconds: 9 * 60_000 },
   ],

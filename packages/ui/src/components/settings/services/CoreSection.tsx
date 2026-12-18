@@ -2,6 +2,9 @@ import { Plus, ShieldCheck, Trash } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { PlanLimit, Policy, PolicyAction, PolicyDecision, PolicyRule, PolicyRuleKind, UsageSettings } from "../../../data/ServicesSource";
 import { providerName } from "../../../data/ProviderSource";
+import { planWindowLabel } from "../../../data/planWindows";
+import { BrandIcon } from "../../../icons/BrandIcon";
+import { markFor } from "../ProvidersSection";
 import type { AgentId, BudgetPresetId, BudgetPresets, BudgetUnit, PermissionMode } from "../../../data/types";
 import { useI18n, useProviders, useRuntime, useWorkspace } from "../../../runtime/context";
 import { Button, IconButton } from "../../common/Button";
@@ -143,6 +146,8 @@ function UsageGroup() {
     return entry ? providerName(entry, text) : provider;
   };
   const plans = status.data.providers.filter((entry) => entry.kind === "plan");
+  const measured = plans.filter((plan) => plan.windows.length > 0);
+  const silent = plans.filter((plan) => plan.windows.length === 0);
   const api = status.data.providers.filter((entry) => entry.kind === "api");
   const today = api.reduce((sum, entry) => sum + (entry.day ?? 0), 0);
   const month = api.reduce((sum, entry) => sum + (entry.month ?? 0), 0);
@@ -184,42 +189,61 @@ function UsageGroup() {
         {plans.length > 0 ? (
           <fieldset className="ed-form__set">
             <legend className="ed-form__legend">{t("services.core.plans")}</legend>
-            {plans.map((plan) =>
-              plan.windows.length === 0 ? (
-                <p key={plan.provider} className="ed-usage-row__text">
-                  {t("services.core.planUnmeasured", { name: nameOf(plan.provider), turns: plan.turns, time: format.duration(plan.milliseconds) })}
-                </p>
-              ) : (
-                plan.windows.map((window) => {
-                  const key = planKey(plan.provider, window.id);
-                  const limit = amountOf(draft.plans[key] ?? "");
-                  const ratio = Math.min(1, window.percent / (limit ?? 100));
-                  return (
-                    <div key={key} className="ed-usage-row">
-                      <div className="ed-usage-row__main">
-                        <p className="ed-usage-row__text">
-                          {t("usage.window", { name: nameOf(plan.provider), percent: format.points(window.percent), span: window.minutes ? format.span(window.minutes) : t("usage.windowOpen") })}
-                        </p>
-                        {window.resetAt ? <p className="ed-field__hint">{t("usage.resets", { time: format.relativeTime(window.resetAt) })}</p> : null}
-                        <span className="ed-meter" aria-hidden="true">
-                          <span className="ed-meter__fill" style={{ transform: `scaleX(${ratio})` }} data-high={ratio >= 0.8 || undefined} />
-                        </span>
-                      </div>
-                      <label className="ed-field ed-usage-row__limit">
-                        <span className="ed-field__label">{t("services.core.planLimit")}</span>
+            {measured.map((plan) => {
+              const entry = entries.find((candidate) => candidate.id === plan.provider);
+              const mark = entry ? markFor(entry) : null;
+              return (
+                <div key={plan.provider} className="ed-usage-plan">
+                  <div className="ed-usage-plan__head">
+                    <h4 className="ed-usage-plan__name">
+                      {mark ? <BrandIcon mark={mark} size={16} /> : null}
+                      {nameOf(plan.provider)}
+                    </h4>
+                    <span className="ed-field__label ed-usage-plan__column" aria-hidden="true">
+                      {t("services.core.planLimit")}
+                    </span>
+                  </div>
+                  {plan.windows.map((window) => {
+                    const key = planKey(plan.provider, window.id);
+                    const limit = amountOf(draft.plans[key] ?? "");
+                    const ratio = Math.min(1, window.percent / (limit ?? 100));
+                    const label = text(planWindowLabel(window));
+                    return (
+                      <div key={key} className="ed-usage-row">
+                        <div className="ed-usage-row__main">
+                          <p className="ed-usage-row__text">
+                            <span>{label}</span>
+                            <span className="ed-usage-row__percent">{format.points(window.percent)}</span>
+                          </p>
+                          <span className="ed-meter" aria-hidden="true">
+                            <span className="ed-meter__fill" style={{ transform: `scaleX(${ratio})` }} data-high={ratio >= 0.8 || undefined} />
+                          </span>
+                          {window.resetAt ? <p className="ed-field__hint">{t("usage.resets", { time: format.relativeTime(window.resetAt) })}</p> : null}
+                        </div>
                         <input
-                          className="ed-input"
+                          className="ed-input ed-usage-row__limit"
                           inputMode="decimal"
+                          aria-label={t("services.core.planLimitFor", { window: label })}
                           placeholder={t("services.core.noLimit")}
                           value={draft.plans[key] ?? ""}
                           onChange={(event) => setDraft({ ...draft, plans: { ...draft.plans, [key]: event.target.value } })}
                         />
-                      </label>
-                    </div>
-                  );
-                })
-              ),
-            )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+            {silent.length > 0 ? (
+              <div className="ed-usage-plan__silent">
+                <p>{t("services.core.planSilent", { names: format.list(silent.map((plan) => nameOf(plan.provider))), count: silent.length })}</p>
+                {silent
+                  .filter((plan) => plan.turns > 0)
+                  .map((plan) => (
+                    <p key={plan.provider}>{t("services.core.planActivity", { name: nameOf(plan.provider), count: plan.turns, time: format.duration(plan.milliseconds) })}</p>
+                  ))}
+              </div>
+            ) : null}
           </fieldset>
         ) : null}
         <fieldset className="ed-form__set">

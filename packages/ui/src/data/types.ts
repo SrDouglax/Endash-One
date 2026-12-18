@@ -1,6 +1,6 @@
 export type AgentId = string;
 
-export type MessageParam = string | number;
+export type MessageParam = string | number | LocalizedText;
 
 export interface LocalizedText {
   readonly key: string;

@@ -842,11 +842,54 @@
   font-weight: var(--ed-type-weight-medium);
 }
 
-.ed-usage-row {
+.ed-usage-plan {
+  display: grid;
+  gap: var(--ed-space-3);
+}
+
+.ed-usage-plan + .ed-usage-plan {
+  padding-top: var(--ed-space-4);
+  border-top: 1px solid var(--ed-color-border);
+}
+
+.ed-usage-plan__head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 140px;
   align-items: end;
   gap: var(--ed-space-4);
+}
+
+.ed-usage-plan__name {
+  display: flex;
+  align-items: center;
+  gap: var(--ed-space-2);
+  font-size: var(--ed-type-size-body);
+  font-weight: var(--ed-type-weight-medium);
+}
+
+.ed-usage-plan__silent {
+  display: grid;
+  gap: var(--ed-space-1);
+  padding-top: var(--ed-space-4);
+  border-top: 1px solid var(--ed-color-border);
+  color: var(--ed-color-text-muted);
+}
+
+.ed-usage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  align-items: center;
+  gap: var(--ed-space-4);
+}
+
+.ed-usage-row__text {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ed-space-3);
+}
+
+.ed-usage-row__percent {
+  color: var(--ed-color-text-muted);
 }
 
 .ed-usage-row__main {

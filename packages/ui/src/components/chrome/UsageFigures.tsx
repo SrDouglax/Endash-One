@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import type { ProviderEntry } from "../../data/ProviderSource";
 import { providerName } from "../../data/ProviderSource";
+import { planWindowLabel } from "../../data/planWindows";
 import type { ProviderUsage, UsageWindow } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { EASE_OUT } from "../../motion/presets";
@@ -24,9 +25,9 @@ export function UsageFigures() {
     const entry = entries.find((candidate) => candidate.id === provider);
     return { name: entry ? providerName(entry, text) : provider, entry };
   };
-  const windowLine = (name: string, window: UsageWindow) =>
+  const windowLine = (window: UsageWindow) =>
     [
-      t("usage.window", { name, percent: format.points(window.percent), span: window.minutes ? format.span(window.minutes) : t("usage.windowOpen") }),
+      t("usage.window", { window: planWindowLabel(window), percent: format.points(window.percent) }),
       window.resetAt ? t("usage.resets", { time: format.relativeTime(window.resetAt) }) : null,
       window.limit !== null ? t("usage.limitAt", { percent: format.points(window.limit) }) : null,
     ]
@@ -44,13 +45,14 @@ export function UsageFigures() {
       {plans.map((plan) => {
         const window = busiest(plan.windows);
         if (!window) return null;
+        const ordered = [window, ...plan.windows.filter((item) => item !== window)];
         const { name, entry } = named(plan.provider);
         const mark = entry ? markFor(entry) : null;
         const high = window.percent >= (window.limit ?? 100) * 0.8;
         return (
-          <li key={plan.provider} className="ed-usage__item" data-high={high || undefined} title={plan.windows.map((item) => windowLine(name, item)).join("\n")}>
+          <li key={plan.provider} className="ed-usage__item" data-high={high || undefined} title={[name, ...ordered.map(windowLine)].join("\n")}>
             {mark ? <BrandIcon mark={mark} size={14} /> : <span className="ed-usage__name">{name}</span>}
-            <span className="ed-visually-hidden">{plan.windows.map((item) => windowLine(name, item)).join(". ")}</span>
+            <span className="ed-visually-hidden">{[name, ...ordered.map(windowLine)].join(". ")}</span>
             <span className="ed-usage__value" aria-hidden="true">
               <Rolling value={format.points(window.percent)} />
             </span>

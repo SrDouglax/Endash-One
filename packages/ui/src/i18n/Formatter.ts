@@ -80,6 +80,10 @@ export class Formatter {
     return this.unit("hour", Math.round(minutes / 60));
   }
 
+  list(items: readonly string[]): string {
+    return new Intl.ListFormat(this.locale, { style: "long", type: "conjunction" }).format(items);
+  }
+
   span(minutes: number): string {
     if (minutes < 60) return this.unit("minute", minutes);
     if (minutes < 1440) return this.unit("hour", Math.round((minutes / 60) * 10) / 10);
