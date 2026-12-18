@@ -39,7 +39,13 @@ export function TopBar() {
           <span aria-hidden="true">{t("app.wordmark")}</span>
         </span>
       </div>
-      {onboarding ? <span className="ed-topbar__spacer" /> : <TopBarTools />}
+      {onboarding ? (
+        <div className="ed-topbar__side">
+          <UpdateAction />
+        </div>
+      ) : (
+        <TopBarTools />
+      )}
       {frame ? <WindowControls frame={frame} /> : null}
     </header>
   );

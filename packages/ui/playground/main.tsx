@@ -53,6 +53,7 @@ function createRuntime(): WorkspaceRuntime {
   }
   const providers = new MockProviderSource({ speed });
   const source = new MockWorkspaceSource({ speed, resolveModel: (modelId) => providers.modelOption(modelId) });
+  if (params.has("idle")) setInterval(() => void source.stopAll(), 500);
   const services = new MockServicesSource({
     onAgentMode: (agentId, permissionMode) => source.updateAgent(agentId, { permissionMode }),
     onAgentModel: (agentId, modelId) => source.updateAgent(agentId, { modelId }),
