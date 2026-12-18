@@ -132,6 +132,7 @@ export function Onboarding() {
     <motion.div className="ed-onboarding" variants={FINISH} exit="finish">
       <motion.div className="ed-onboarding__frame" variants={FRAME} exit="finish">
         <div className="ed-onboarding__top">
+          <span className="ed-onboarding__fade" aria-hidden="true" />
           <p className="ed-visually-hidden" aria-live="polite">
             {t("onboarding.progress", { step: index + 1, total: steps.length })}, {t(`onboarding.${step}.title`)}
           </p>
@@ -158,7 +159,7 @@ export function Onboarding() {
             </motion.section>
           </AnimatePresence>
         </div>
-        <footer className="ed-onboarding__footer" data-intro={intro || undefined}>
+        <footer className="ed-onboarding__footer" data-floor="" data-intro={intro || undefined}>
           <span className="ed-onboarding__cut" aria-hidden="true" />
           <Button tone="ghost" icon={ArrowLeft} className="ed-onboarding__back" hidden={index === 0} onClick={() => runtime.onboarding.back()}>
             {t("onboarding.back")}

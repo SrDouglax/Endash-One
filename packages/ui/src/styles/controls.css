@@ -52,6 +52,10 @@
 
 .ed-button--secondary {
   background: var(--ed-color-surface);
+  border-color: var(--ed-color-border);
+}
+
+.ed-button--secondary:hover:not(:disabled) {
   border-color: var(--ed-color-border-strong);
 }
 
@@ -280,7 +284,6 @@
   top: calc(100% + 4px);
   right: 0;
   left: 0;
-  min-width: max-content;
   max-height: min(var(--ed-select-room, 320px), 320px);
   margin: 0;
   padding: 4px 0;
@@ -302,7 +305,7 @@
   align-items: center;
   gap: var(--ed-space-3);
   min-height: 40px;
-  padding: 0 12px;
+  padding: 8px 12px;
   cursor: pointer;
 }
 
@@ -1003,4 +1006,18 @@
 
 [data-motion="reduced"] .ed-checkbox__input:active:not(:disabled) {
   transform: none;
+}
+
+.ed-collapse {
+  overflow: clip;
+  overflow-clip-margin: 0;
+}
+
+.ed-collapse[style*="height: auto"],
+.ed-collapse:not([style*="height"]) {
+  overflow: visible;
+}
+
+.ed-collapse__inner {
+  padding-top: var(--ed-collapse-gap, 0px);
 }

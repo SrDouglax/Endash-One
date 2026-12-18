@@ -390,7 +390,7 @@ function PolicyGroup() {
             setRule({ ...rule, value: "" });
           }}
         >
-          <div className="ed-form__row">
+          <div className="ed-form__grid">
             <label className="ed-field">
               <span className="ed-field__label">{t("services.core.ruleKind")}</span>
               <Select
@@ -399,12 +399,10 @@ function PolicyGroup() {
                 onChange={(kind) => setRule({ ...rule, kind, action: rule.action && ACTIONS[kind].includes(rule.action) ? rule.action : null })}
               />
             </label>
-            <label className="ed-field ed-field--grow">
+            <label className="ed-field ed-field--wide">
               <span className="ed-field__label">{t("services.core.ruleValue")}</span>
               <input className="ed-input ed-input--mono" value={rule.value} onChange={(event) => setRule({ ...rule, value: event.target.value })} />
             </label>
-          </div>
-          <div className="ed-form__row">
             <label className="ed-field">
               <span className="ed-field__label">{t("services.core.ruleAction")}</span>
               <Select

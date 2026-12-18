@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotionConfig } from "motion/react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { EASE_IN_OUT } from "./presets";
 
 export const COLLAPSE = {
@@ -22,16 +22,23 @@ export interface CollapseProps {
   readonly open: boolean;
   readonly id?: string;
   readonly className?: string;
+  readonly gap?: number;
   readonly children: ReactNode;
 }
 
-export function Collapse({ open, id, className, children }: CollapseProps) {
+export function Collapse({ open, id, className, gap = 0, children }: CollapseProps) {
   const motionProps = useCollapse();
   return (
     <AnimatePresence initial={false}>
       {open ? (
-        <motion.div key="collapse" id={id} className={["ed-collapse", className].filter(Boolean).join(" ")} {...motionProps}>
-          {children}
+        <motion.div
+          key="collapse"
+          id={id}
+          className={["ed-collapse", className].filter(Boolean).join(" ")}
+          style={{ "--ed-collapse-gap": `${gap}px` } as CSSProperties}
+          {...motionProps}
+        >
+          <div className="ed-collapse__inner">{children}</div>
         </motion.div>
       ) : null}
     </AnimatePresence>

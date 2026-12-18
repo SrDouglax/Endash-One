@@ -19,10 +19,32 @@
 }
 
 .ed-onboarding__top {
+  position: sticky;
+  z-index: 2;
+  top: 0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--ed-space-3);
+  container-type: scroll-state;
+}
+
+.ed-onboarding__fade {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 28px;
+  background: linear-gradient(var(--ed-color-canvas), transparent);
+  opacity: 0;
+  transition: opacity var(--ed-duration-micro) var(--ed-ease-out);
+  pointer-events: none;
+}
+
+@container scroll-state(stuck: top) {
+  .ed-onboarding__fade {
+    opacity: 1;
+  }
 }
 
 .ed-onboarding__body {
@@ -277,6 +299,10 @@
 
 .ed-onboarding .ed-onboarding__limit {
   margin-top: var(--ed-space-2);
+}
+
+.ed-onboarding__limit {
+  gap: 0;
 }
 
 .ed-onboarding__limit .ed-toggle {

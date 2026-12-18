@@ -465,6 +465,26 @@
   flex: 1 1 160px;
 }
 
+.ed-form__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ed-space-3);
+}
+
+.ed-form__grid > .ed-field--wide {
+  grid-column: span 2;
+}
+
+@media (max-width: 720px) {
+  .ed-form__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ed-form__grid > .ed-field--wide {
+    grid-column: auto;
+  }
+}
+
 .ed-form__row > .ed-field--grow {
   flex: 3 1 220px;
 }
