@@ -19,7 +19,7 @@ import type { CanvasMenu as CanvasMenuState } from "../../state/ViewStore";
 import { Button } from "../common/Button";
 import { ModelPicker } from "../models/ModelPicker";
 import { SpendView } from "../../support/SpendView";
-import { childModels, usePickerModels } from "../models/pickerModels";
+import { childModels, matchPickerModel, usePickerModels } from "../models/pickerModels";
 import { Segmented } from "../common/Segmented";
 import { useDismiss } from "../common/useDismiss";
 
@@ -204,7 +204,7 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
   const parent: Agent | undefined = useWorkspace((state) => state.agents[menu.parentId]);
   const [name, setName] = useState("");
   const [modelId, setModelId] = useState(
-    () => models.find((model) => model.id === parent?.model.id)?.id ?? models[0]?.id ?? "",
+    () => (parent ? matchPickerModel(models, parent)?.id : undefined) ?? models[0]?.id ?? "",
   );
   const [folder, setFolder] = useState(parent?.folder ?? "");
   const unit = models.find((model) => model.id === modelId)?.harness ? "percent" : "usd";

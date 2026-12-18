@@ -12,7 +12,7 @@ import type { PermissionMode } from "../../data/types";
 import { useI18n, useProviders, useRuntime, useWorkspace } from "../../runtime/context";
 import { LanguagePicker } from "../common/LanguagePicker";
 import { ModelPicker } from "../models/ModelPicker";
-import { catalogToPicker } from "../models/pickerModels";
+import { catalogToPicker, matchPickerModel } from "../models/pickerModels";
 import { ProviderGroups, ProvidersCheck } from "../settings/ProvidersSection";
 import { ImportItems } from "../settings/services/ImportItems";
 import { ImportProgressLine } from "../settings/services/ImportProgressLine";
@@ -80,9 +80,9 @@ export function ModelStep() {
     const ready = new Map(providers.filter((entry) => isUsable(entry.health)).map((entry) => [entry.id, providerName(entry, text)]));
     return catalog.filter((model) => ready.has(model.entryId)).map((model) => catalogToPicker(model, ready.get(model.entryId) ?? model.entryId));
   }, [providers, catalog, text]);
-  const current = main?.model.id ?? "";
+  const current = (main ? matchPickerModel(models, main)?.id : undefined) ?? "";
   const [choice, setChoice] = useState<string | null>(null);
-  const value = choice ?? (models.some((model) => model.id === current) ? current : (models[0]?.id ?? ""));
+  const value = choice ?? (current || (models[0]?.id ?? ""));
 
   useStepCommit(async () => {
     if (!main || !value || value === current) return true;

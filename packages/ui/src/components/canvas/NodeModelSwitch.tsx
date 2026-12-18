@@ -8,7 +8,7 @@ import type { Agent } from "../../data/types";
 import { useI18n, useMotionSnapshot, useProviders, useRuntime, useThemeSnapshot, useWorkspace } from "../../runtime/context";
 import { useDismiss } from "../common/useDismiss";
 import { ModelPicker } from "../models/ModelPicker";
-import { childModels, usePickerModels } from "../models/pickerModels";
+import { childModels, matchPickerModel, usePickerModels } from "../models/pickerModels";
 
 const GAP = 6;
 const EDGE = 12;
@@ -31,6 +31,7 @@ export function NodeModelSwitch({ agent, suffix }: NodeModelSwitchProps) {
     const ready = providers.length > 0 ? all.filter((model) => !model.entryId || usable.has(model.entryId)) : all;
     return parentMode ? childModels(ready, providers, parentMode) : ready;
   }, [all, providers, parentMode]);
+  const selected = useMemo(() => matchPickerModel(models, agent)?.id ?? agent.model.id, [models, agent]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -63,7 +64,7 @@ export function NodeModelSwitch({ agent, suffix }: NodeModelSwitchProps) {
   const editable = runtime.services.available && models.length > 0;
 
   const choose = async (modelId: string) => {
-    if (modelId === agent.model.id) {
+    if (modelId === selected) {
       close();
       return;
     }
@@ -130,7 +131,7 @@ export function NodeModelSwitch({ agent, suffix }: NodeModelSwitchProps) {
             exit={{ opacity: 0, y: reduced ? 0 : side === "below" ? -2 : 2, transition: { duration: 0.08, ease: tokens.motion.easeIn } }}
             transition={{ opacity: { duration: 0.06, ease: tokens.motion.easeOut }, y: { duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut } }}
           >
-            <ModelPicker label={t("node.changeModel")} hideLabel tall models={models} value={agent.model.id} onChange={(id) => void choose(id)} />
+            <ModelPicker label={t("node.changeModel")} hideLabel tall models={models} value={selected} onChange={(id) => void choose(id)} />
           </motion.div>
         ) : null}
       </AnimatePresence>,

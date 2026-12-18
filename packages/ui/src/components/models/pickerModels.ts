@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { providerName, type CatalogModel, type ModelCapability, type ProviderEntry } from "../../data/ProviderSource";
-import type { HarnessId, PermissionMode, ProviderId } from "../../data/types";
+import type { HarnessId, ModelRef, PermissionMode, ProviderId } from "../../data/types";
 import { useI18n, useProviders, useWorkspace } from "../../runtime/context";
 
 export interface PickerModel {
@@ -29,6 +29,38 @@ export function catalogToPicker(model: CatalogModel, sourceName: string): Picker
     inputPerMillion: model.inputPerMillion,
     outputPerMillion: model.outputPerMillion,
   };
+}
+
+export interface CurrentModel {
+  readonly model: ModelRef;
+  readonly harness: { readonly id: HarnessId } | null;
+}
+
+function modelPart(id: string): string {
+  const index = id.indexOf("::");
+  return index > 0 ? id.slice(index + 2) : id;
+}
+
+function entryPart(id: string): string | null {
+  const index = id.indexOf("::");
+  return index > 0 ? id.slice(0, index) : null;
+}
+
+export function matchPickerModel(models: readonly PickerModel[], current: CurrentModel): PickerModel | null {
+  const exact = models.find((model) => model.id === current.model.id);
+  if (exact) return exact;
+  const entry = entryPart(current.model.id);
+  const part = modelPart(current.model.id);
+  const sameSource = (model: PickerModel) =>
+    entry
+      ? model.entryId === entry
+      : current.harness
+        ? model.harness?.id === current.harness.id
+        : model.harness === null && model.provider === current.model.provider;
+  const byPart = models.find((model) => sameSource(model) && modelPart(model.id) === part);
+  if (byPart) return byPart;
+  const named = models.filter((model) => model.name === current.model.name);
+  return named.find(sameSource) ?? named.find((model) => model.provider === current.model.provider) ?? null;
 }
 
 export function matchesQuery(model: PickerModel, query: string): boolean {
