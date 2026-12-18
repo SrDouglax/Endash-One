@@ -192,8 +192,8 @@ export const ru = {
     stoppedNeutral: "Остановлен",
     stoppedBySystem: "Остановлен автоматически",
     stoppedByParent: "Остановлен родительским агентом",
-    from: "От {name}",
-    to: "Для {name}",
+    from: "от {name}",
+    to: "для {name}",
     createdSent: "Создал агента {name}",
     createdReceived: "Создан агентом {name}",
     kind: {

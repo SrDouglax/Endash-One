@@ -180,8 +180,8 @@ export const ptBR = {
     stoppedNeutral: "Parado",
     stoppedBySystem: "Parado automaticamente",
     stoppedByParent: "Parado pelo agente pai",
-    from: "De {name}",
-    to: "Para {name}",
+    from: "de {name}",
+    to: "para {name}",
     createdSent: "Criou {name}",
     createdReceived: "Criado por {name}",
     kind: {

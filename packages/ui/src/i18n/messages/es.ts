@@ -180,8 +180,8 @@ export const es = {
     stoppedNeutral: "Detenido",
     stoppedBySystem: "Detenido automáticamente",
     stoppedByParent: "Detenido por el agente padre",
-    from: "De {name}",
-    to: "Para {name}",
+    from: "de {name}",
+    to: "para {name}",
     createdSent: "Creó a {name}",
     createdReceived: "Creado por {name}",
     kind: {

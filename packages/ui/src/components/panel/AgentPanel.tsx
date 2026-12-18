@@ -278,7 +278,7 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
         return t("conversation.denied", { subject: item.text });
       default: {
         const direction = item.direction === "sent" ? t("conversation.to", { name: counterpart }) : t("conversation.from", { name: counterpart });
-        return `${t(`conversation.kind.${item.kind}`)}, ${direction}`;
+        return `${t(`conversation.kind.${item.kind}`)} ${direction}`;
       }
     }
   };

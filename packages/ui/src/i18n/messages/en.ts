@@ -177,8 +177,8 @@ export const en = {
     stoppedNeutral: "Stopped",
     stoppedBySystem: "Stopped automatically",
     stoppedByParent: "Stopped by the parent agent",
-    from: "From {name}",
-    to: "To {name}",
+    from: "from {name}",
+    to: "to {name}",
     createdSent: "Created {name}",
     createdReceived: "Created by {name}",
     kind: {
