@@ -164,12 +164,13 @@ export interface ToggleProps {
   readonly detail?: ReactNode;
   readonly state?: string;
   readonly disabled?: boolean;
+  readonly hideLabel?: boolean;
   readonly onChange: (checked: boolean) => void;
 }
 
-export function Toggle({ checked, label, detail, state, disabled, onChange }: ToggleProps) {
+export function Toggle({ checked, label, detail, state, disabled, hideLabel, onChange }: ToggleProps) {
   return (
-    <label className="ed-toggle">
+    <label className="ed-toggle" data-bare={hideLabel || undefined}>
       <input
         type="checkbox"
         role="switch"
@@ -181,7 +182,7 @@ export function Toggle({ checked, label, detail, state, disabled, onChange }: To
       <span className="ed-toggle__track" aria-hidden="true">
         <span className="ed-toggle__thumb" />
       </span>
-      <span className="ed-toggle__text">
+      <span className={hideLabel ? "ed-visually-hidden" : "ed-toggle__text"}>
         <span className="ed-toggle__label">
           {label}
           {state ? (

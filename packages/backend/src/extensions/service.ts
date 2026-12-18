@@ -78,6 +78,8 @@ export class ExtensionService {
     methods.register('skills.list', () => assets.list())
     methods.register('skills.get', ({ id }) => assets.get(id))
     methods.register('skills.refresh', () => { assets.refresh(); return true })
+    methods.register('skills.set', ({ id, enabled }) => { assets.enable(id, enabled); return true })
+    methods.register('skills.remove', ({ id }) => { assets.remove(id); return true })
     methods.register('themes.refresh', () => { assets.refresh(); return true })
     methods.register('history.list', () => history.list())
     methods.register('history.commit', ({ description }) => history.commit(description))

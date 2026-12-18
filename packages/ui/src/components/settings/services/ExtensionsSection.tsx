@@ -63,14 +63,10 @@ function PluginGroup() {
             }
             actions={
               <>
-                <Toggle
-                  checked={plugin.enabled}
-                  label={t("services.extensions.enabled")}
-                  onChange={(enabled) => void runtime.services.attempt((source) => source.setPluginEnabled(plugin.id, enabled))}
-                />
                 <IconButton
                   icon={RotateCw}
                   size="sm"
+                  tooltipSide="left"
                   label={t("services.extensions.reload", { name: plugin.name })}
                   disabled={!plugin.enabled}
                   onClick={() => void runtime.services.attempt((source) => source.reloadPlugin(plugin.id))}
@@ -79,10 +75,17 @@ function PluginGroup() {
                   <IconButton
                     icon={Trash}
                     size="sm"
+                    tooltipSide="left"
                     label={t("services.extensions.uninstall", { name: plugin.name })}
                     onClick={() => void runtime.services.attempt((source) => source.uninstallPlugin(plugin.id), t("services.extensions.uninstalled", { name: plugin.name }))}
                   />
                 )}
+                <Toggle
+                  checked={plugin.enabled}
+                  hideLabel
+                  label={t("services.extensions.use", { name: plugin.name })}
+                  onChange={(enabled) => void runtime.services.attempt((source) => source.setPluginEnabled(plugin.id, enabled))}
+                />
               </>
             }
           />
@@ -143,7 +146,7 @@ function SkillGroup() {
   const { t } = useI18n();
   const skills = useServiceData(["skills"], (source) => source.listSkills());
   return (
-    <Group title={t("services.extensions.skills")}>
+    <Group title={t("services.extensions.skills")} detail={t("services.extensions.skillsDetail")}>
       <div className="ed-form__actions ed-form__actions--start">
         <Button size="sm" tone="ghost" icon={RefreshCw} onClick={() => void runtime.services.attempt((source) => source.refreshSkills(), t("services.extensions.skillsRefreshed"))}>
           {t("services.extensions.refreshSkills")}
@@ -158,6 +161,27 @@ function SkillGroup() {
             title={skill.name}
             meta={t(`services.extensions.source.${skill.source}`)}
             body={<p className="ed-row__text ed-row__text--clamp">{skill.description}</p>}
+            actions={
+              <>
+                {skill.removable ? (
+                  <IconButton
+                    icon={Trash}
+                    size="sm"
+                    tooltipSide="left"
+                    label={t("services.extensions.removeSkill", { name: skill.name })}
+                    onClick={() => void runtime.services.attempt((source) => source.removeSkill(skill.id), t("services.extensions.skillRemoved", { name: skill.name }))}
+                  />
+                ) : null}
+                {skill.source === "plugin" ? null : (
+                  <Toggle
+                    checked={skill.enabled}
+                    hideLabel
+                    label={t("services.extensions.use", { name: skill.name })}
+                    onChange={(enabled) => void runtime.services.attempt((source) => source.setSkillEnabled(skill.id, enabled))}
+                  />
+                )}
+              </>
+            }
           />
         ))}
       </Rows>
@@ -165,25 +189,68 @@ function SkillGroup() {
   );
 }
 
+const BRANDS: Readonly<Record<string, string>> = {
+  openai: "OpenAI",
+  anthropic: "Anthropic",
+  google: "Google",
+  openrouter: "OpenRouter",
+  opencode: "OpenCode",
+  antigravity: "Antigravity",
+  claude: "Claude Code",
+  codex: "Codex",
+};
+
+const FEATURE_GROUPS = ["providers", "tools", "misc"] as const;
+
+function featureGroup(id: string): (typeof FEATURE_GROUPS)[number] {
+  if (id.startsWith("endash.providers.")) return "providers";
+  if (id.startsWith("endash.tools.")) return "tools";
+  return "misc";
+}
+
 function FeatureGroup() {
   const runtime = useRuntime();
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const features = useServiceData(["features"], (source) => source.listFeatures());
+  const name = (id: string) => {
+    const short = shortId(id);
+    const brand = featureGroup(id) === "providers" ? BRANDS[short] : undefined;
+    if (brand) return brand;
+    const humanized = short.charAt(0).toLocaleUpperCase() + short.slice(1).replace(/[-_]+/g, " ");
+    return text({ key: `services.extensions.feature.${short}`, fallback: humanized });
+  };
   return (
-    <Group title={t("services.extensions.features")}>
+    <>
       <ServiceStatus service={features} />
-      {features.data && features.data.length === 0 ? <Empty>{t("services.extensions.noFeatures")}</Empty> : null}
-      <div className="ed-toggles">
-        {(features.data ?? []).map((feature) => (
-          <Toggle
-            key={feature.id}
-            checked={feature.enabled}
-            label={shortId(feature.id)}
-            detail={feature.id}
-            onChange={(enabled) => void runtime.services.attempt((source) => source.setFeature(feature.id, enabled))}
-          />
-        ))}
-      </div>
-    </Group>
+      {features.data && features.data.length === 0 ? (
+        <Group title={t("services.extensions.features")}>
+          <Empty>{t("services.extensions.noFeatures")}</Empty>
+        </Group>
+      ) : null}
+      {FEATURE_GROUPS.map((group) => {
+        const items = (features.data ?? []).filter((feature) => featureGroup(feature.id) === group);
+        if (items.length === 0) return null;
+        return (
+          <Group key={group} title={t(`services.extensions.featureGroup.${group}`)}>
+            <Rows>
+              {items.map((feature) => (
+                <Row
+                  key={feature.id}
+                  title={name(feature.id)}
+                  actions={
+                    <Toggle
+                      checked={feature.enabled}
+                      hideLabel
+                      label={t("services.extensions.use", { name: name(feature.id) })}
+                      onChange={(enabled) => void runtime.services.attempt((source) => source.setFeature(feature.id, enabled))}
+                    />
+                  }
+                />
+              ))}
+            </Rows>
+          </Group>
+        );
+      })}
+    </>
   );
 }

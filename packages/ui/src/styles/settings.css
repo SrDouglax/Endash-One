@@ -593,6 +593,10 @@
   justify-content: flex-start;
 }
 
+.ed-form__actions--start > .ed-button--ghost:first-child {
+  margin-inline-start: -10px;
+}
+
 .ed-form__inline {
   display: flex;
   flex-wrap: wrap;

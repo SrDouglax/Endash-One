@@ -132,6 +132,8 @@ export interface SkillItem {
   readonly name: string;
   readonly description: string;
   readonly source: "endash" | "claude" | "codex" | "plugin";
+  readonly enabled: boolean;
+  readonly removable: boolean;
 }
 
 export interface FeatureItem {
@@ -248,6 +250,8 @@ export interface ServicesSource {
   selectTheme(id: string | null): Promise<void>;
   listSkills(): Promise<readonly SkillItem[]>;
   refreshSkills(): Promise<void>;
+  setSkillEnabled(id: string, enabled: boolean): Promise<void>;
+  removeSkill(id: string): Promise<void>;
   listFeatures(): Promise<readonly FeatureItem[]>;
   setFeature(id: string, enabled: boolean): Promise<void>;
   listChanges(): Promise<readonly ChangeItem[]>;

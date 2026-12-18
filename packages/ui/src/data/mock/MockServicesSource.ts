@@ -100,13 +100,15 @@ export class MockServicesSource implements ServicesSource {
   ];
   private themes: ThemeList;
   private skills: SkillItem[] = [
-    { id: "endash.skills.review", name: "Code review", description: "Reviews a change for bugs and missing tests.", source: "endash" },
-    { id: "claude.skills.release", name: "Release notes", description: "Drafts release notes from merged work.", source: "claude" },
+    { id: "endash.skills.review", name: "Code review", description: "Reviews a change for bugs and missing tests.", source: "endash", enabled: true, removable: true },
+    { id: "claude.skills.release", name: "Release notes", description: "Drafts release notes from merged work.", source: "claude", enabled: false, removable: true },
   ];
   private features: FeatureItem[] = [
-    { id: "endash.features.memory", enabled: true },
-    { id: "endash.features.worktrees", enabled: true },
-    { id: "endash.features.suggestions", enabled: false },
+    { id: "endash.providers.openai", enabled: true },
+    { id: "endash.providers.codex", enabled: true },
+    { id: "endash.tools.remember", enabled: true },
+    { id: "endash.tools.shell", enabled: true },
+    { id: "endash.tools.suggest", enabled: false },
   ];
   private changes: ChangeItem[];
   private policy: Policy = {
@@ -380,6 +382,20 @@ export class MockServicesSource implements ServicesSource {
 
   refreshSkills(): Promise<void> {
     return this.later(() => this.changed("skills"), 400);
+  }
+
+  setSkillEnabled(id: string, enabled: boolean): Promise<void> {
+    return this.later(() => {
+      this.skills = this.skills.map((skill) => (skill.id === id ? { ...skill, enabled } : skill));
+      this.changed("skills");
+    });
+  }
+
+  removeSkill(id: string): Promise<void> {
+    return this.later(() => {
+      this.skills = this.skills.filter((skill) => skill.id !== id);
+      this.changed("skills");
+    });
   }
 
   listFeatures(): Promise<readonly FeatureItem[]> {

@@ -141,10 +141,10 @@ export class BuiltinTools implements TrustedPlugin {
             case 'grant':
               return ctx.grant(String(input.childId), Number(input.amount), input.unit as 'usd' | 'percent')
             case 'skills':
-              return registry.list('skill').map(({ skill: { content, ...summary } }) => summary)
+              return registry.list('skill').filter(({ skill }) => skill.enabled).map(({ skill: { content, enabled, removable, ...summary } }) => summary)
             case 'skill': {
               const entry = registry.get('skill', String(input.id))
-              if (!entry) throw new Rejected('skills.unknown')
+              if (!entry || !entry.skill.enabled) throw new Rejected('skills.unknown')
               return entry.skill.content
             }
             case 'remember':

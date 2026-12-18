@@ -265,6 +265,14 @@ export class ProtocolServicesSource implements ServicesSource {
     await this.connection.call("skills.refresh", {});
   }
 
+  async setSkillEnabled(id: string, enabled: boolean): Promise<void> {
+    await this.connection.call("skills.set", { id, enabled });
+  }
+
+  async removeSkill(id: string): Promise<void> {
+    await this.connection.call("skills.remove", { id });
+  }
+
   async listFeatures(): Promise<readonly FeatureItem[]> {
     return this.connection.call("features.list", {});
   }

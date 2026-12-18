@@ -19,6 +19,8 @@ const plugin = z.strictObject({
 const skill = z.strictObject({
   id, name: text, description: text,
   source: z.enum(['endash', 'claude', 'codex', 'plugin']),
+  enabled: z.boolean(),
+  removable: z.boolean(),
 })
 const feature = z.strictObject({ id, enabled })
 const selection = z.strictObject({ id: id.nullable() })
@@ -45,6 +47,8 @@ export const extensionMethods = {
   'skills.list': { params: empty, result: z.array(skill) },
   'skills.get': { params: target, result: skill.extend({ content: text }) },
   'skills.refresh': refresh,
+  'skills.set': { params: z.strictObject({ id, enabled }), result: z.literal(true) },
+  'skills.remove': { params: target, result: z.literal(true) },
   'history.list': { params: empty, result: z.array(change) },
   'history.commit': { params: z.strictObject({ description: text.trim().min(1).max(200) }), result: change },
   'history.rollback': { params: z.strictObject({ revision }), result: change },
