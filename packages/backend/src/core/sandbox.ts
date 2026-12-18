@@ -268,6 +268,13 @@ function mountBinary(args: string[], file: string) {
   const modules = real.indexOf('/node_modules/')
   const path = modules >= 0 ? real.slice(0, modules + '/node_modules'.length) : real
   args.push('--ro-bind', path, path)
+  if (modules < 0) {
+    const folder = dirname(real)
+    const name = basename(real) + '-'
+    for (const sibling of readdirSync(folder, { withFileTypes: true })) {
+      if (sibling.isFile() && sibling.name.startsWith(name)) args.push('--ro-bind', join(folder, sibling.name), join(folder, sibling.name))
+    }
+  }
   if (real !== file) args.push('--symlink', real, file)
 }
 
