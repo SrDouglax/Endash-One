@@ -25,8 +25,28 @@ const action = z.enum(['read', 'write', 'execute', 'network'])
 const decision = z.enum(['allow', 'ask', 'deny'])
 const notice = obj({ key: text, params: z.record(z.string(), z.union([z.string(), z.number()])) })
 const selection = { provider: id, model: id }
+const revision = count.optional()
+const profile = obj({ name: z.string().trim().min(1).max(120), preset })
+const fileName = z
+  .string()
+  .trim()
+  .min(1)
+  .max(240)
+  .regex(/^[^/\\\x00-\x1f\x7f]+$/)
+  .refine((name) => name !== '.' && name !== '..')
+const attachment = obj({ id: z.uuid(), name: fileName, mediaType: text, kind: z.enum(['file', 'image']), size: count })
+const attachmentIds = z
+  .array(z.uuid())
+  .max(8)
+  .refine((ids) => new Set(ids).size === ids.length)
+const attachmentKey = target.extend({ id: z.uuid() })
+const draft = target.extend({ text: z.string().max(262144), attachmentIds, revision: count })
+const actor = z.enum(['user', 'parent', 'system'])
+const exchange = { exchangeId: z.uuid().optional() }
 const options = obj({ ...selection, folder: text, mode, depth: count.max(32) })
 const agent = options.extend({
+  revision,
+  profile: profile.optional(),
   id,
   parent: id.nullable(),
   kind: z.enum(['main', 'canvas', 'delegated']),
@@ -35,6 +55,8 @@ const agent = options.extend({
 const link = obj({ from: id, to: id })
 const local = obj({ agentId: id, taskId: id })
 const message = local.extend({
+  ...exchange,
+  attachments: z.array(attachment).optional(),
   role: z.enum(['user', 'assistant', 'tool']),
   content: z.string(),
   notice: notice.optional(),
@@ -51,11 +73,13 @@ const resolvedApproval = obj({
   folder: text.nullable(),
   network: z.boolean().optional(),
   decision: resolution,
+  actor: actor.optional(),
   requestedAt: z.iso.datetime(),
   resolvedAt: z.iso.datetime(),
   sequence: count,
 })
 const preferences = obj({
+  revision,
   locale: z.enum(['system', 'en', 'es', 'ru', 'pt-BR']),
   theme: z.enum(['system', 'light', 'dark']),
   motion: z.enum(['system', 'reduced', 'full']),
@@ -65,6 +89,7 @@ const preferences = obj({
   }).nullable(),
 })
 const policy = obj({
+  revision,
   sensitive: z.array(text),
   rules: z.array(
     obj({
@@ -77,6 +102,7 @@ const policy = obj({
   ),
 })
 const config = obj({
+  revision,
   id,
   baseURL: z
     .url()
@@ -110,6 +136,7 @@ const pricing = obj({
 })
 const creditLimit = obj({ credits: amount, window: z.enum(['day', 'month', 'session']) }).nullable()
 const settings = obj({
+  revision,
   limit: creditLimit,
   presets: obj({ small: amount, medium: amount, large: amount }),
   prices: z.record(id, pricing),
@@ -136,7 +163,7 @@ const charge = local.extend({
 })
 const task = local.extend({ parentTask: id.nullable(), granted: amount })
 const tools = obj({ taskId: id, tool: text, callId: id })
-const reply = local.extend({ answer: z.string(), notice: notice.optional() })
+const reply = local.extend({ ...exchange, answer: z.string(), notice: notice.optional() })
 const provider = config.extend({
   kind: z.enum(['api', 'harness', 'plugin']),
   detected: z.boolean(),
@@ -144,11 +171,21 @@ const provider = config.extend({
   models: z.array(text),
   limitations: z.array(notice),
   enforceableModes: z.array(mode),
+  attachmentTypes: z.array(text).optional(),
 })
 const suggestion = target.extend({ content: text })
 const graph = obj({ agents: z.array(agent), links: z.array(link) })
 
+const creditWindow = obj({
+  period: text,
+  limit: creditLimit,
+  spent: z.number(),
+  through: z.number(),
+  used: z.number(),
+  paused: z.boolean(),
+})
 const creditStatus = obj({
+  window: creditWindow,
   settings,
   spent: z.number(),
   paused: z.boolean(),
@@ -159,6 +196,8 @@ const creditStatus = obj({
 
 export const aiEvents = {
   'preferences.changed': preferences,
+  'draft.changed': target.extend({ revision: count, present: z.boolean() }),
+  'credits.window': creditWindow,
   'agent.created': agent,
   'agent.updated': agent,
   'agent.deleted': target,
@@ -166,23 +205,27 @@ export const aiEvents = {
   'agent.disconnected': link,
   'agent.status': target.extend({ status }),
   'agent.message': message,
-  'agent.delta': local.extend({ text: z.string() }),
+  'agent.delta': local.extend({ ...exchange, text: z.string() }),
   'agent.notice': target.extend({ notice }),
   'agent.suggestion': suggestion,
   'agent.delegated': link.extend({ taskId: id }),
-  'agent.asked': link.extend({ question: text }),
-  'agent.consulted': link.extend({ question: text }),
+  'agent.asked': link.extend({ ...exchange, taskId: id.optional(), question: text }),
+  'agent.consulted': link.extend({ ...exchange, taskId: id.optional(), question: text }),
   'task.started': task,
   'task.completed': reply,
-  'task.stopped': local,
-  'task.failed': local.extend({ notice }),
+  'task.stopped': local.extend({
+    ...exchange,
+    actor: actor.optional(),
+    cause: z.enum(['stop', 'stopAll', 'parent', 'shutdown', 'recovery', 'permissions']).optional(),
+  }),
+  'task.failed': local.extend({ ...exchange, notice }),
   'tool.started': tools,
   'tool.completed': tools.extend({ success: z.boolean() }),
   'provider.configured': config,
   'provider.keyChanged': obj({ id, hasKey: z.boolean() }),
   'permissions.changed': policy,
   'approval.requested': approval,
-  'approval.resolved': obj({ id, allowed: z.boolean(), decision: resolution.optional() }),
+  'approval.resolved': obj({ id, actor: actor.optional(), allowed: z.boolean(), decision: resolution.optional() }),
   'credits.settings': settings,
   'credits.charged': charge,
   'credits.granted': local.extend({ credits: amount, parentTask: id.nullable() }),
@@ -193,19 +236,26 @@ export const aiEvents = {
   'credits.confirmed': obj({ through: z.number() }),
 }
 
+export const workspaceSnapshot = graph.extend({
+  sequence: count,
+  preferences,
+  approvals: z.array(approval),
+  approvalHistory: z.array(resolvedApproval),
+  credits: creditStatus,
+})
+
 export const aiMethods = {
+  'attachments.upload': {
+    params: target.extend({ name: fileName, mediaType: text.max(120), data: z.base64().min(1).max(5592408) }),
+    result: attachment,
+  },
+  'attachments.get': { params: attachmentKey, result: attachment.extend({ data: z.base64() }) },
+  'attachments.discard': { params: attachmentKey, result: ok },
+  'drafts.get': { params: target, result: draft },
+  'drafts.save': { params: draft, result: draft },
+  'drafts.clear': { params: target.extend({ revision: count }), result: draft },
   'preferences.get': { params: empty, result: preferences },
   'preferences.update': { params: preferences.partial(), result: preferences },
-  'workspace.snapshot': {
-    params: empty,
-    result: graph.extend({
-      sequence: count,
-      preferences,
-      approvals: z.array(approval),
-      approvalHistory: z.array(resolvedApproval),
-      credits: creditStatus,
-    }),
-  },
   'approvals.history': {
     params: obj({
       agentId: id.optional(),
@@ -214,28 +264,42 @@ export const aiMethods = {
     }),
     result: z.array(resolvedApproval),
   },
-  'credits.setLimit': { params: obj({ limit: creditLimit }), result: creditStatus },
+  'credits.setLimit': { params: obj({ limit: creditLimit, revision }), result: creditStatus },
   'sandbox.status': { params: empty, result: obj({ available: z.boolean() }) },
   'providers.list': { params: empty, result: z.array(provider) },
   'providers.configure': { params: config, result: ok },
   'providers.setKey': { params: obj({ id, key: text }), result: ok },
   'providers.deleteKey': { params: obj({ id }), result: ok },
   'agents.list': { params: empty, result: graph },
-  'agents.create': { params: options.partial().extend({ parent: id }), result: agent },
-  'agents.update': { params: options.partial().extend({ agentId: id }), result: agent },
+  'agents.create': { params: options.partial().extend({ parent: id, profile: profile.optional() }), result: agent },
+  'agents.update': {
+    params: options.partial().extend({ agentId: id, profile: profile.optional(), revision }),
+    result: agent,
+  },
   'agents.connect': { params: link, result: ok },
   'agents.disconnect': { params: link, result: ok },
+  'agents.deleteBranch': { params: target.extend({ revision }), result: obj({ agentIds: z.array(id) }) },
   'agents.delete': { params: target, result: ok },
   'agents.send': {
-    params: target.extend({ message: text, preset: preset.optional(), switched: z.boolean().optional() }),
+    params: target
+      .extend({
+        message: z.string(),
+        attachmentIds: attachmentIds.optional(),
+        draftRevision: count.optional(),
+        preset: preset.optional(),
+        switched: z.boolean().optional(),
+      })
+      .refine((v) => v.message.trim() || v.attachmentIds?.length),
     result: local,
   },
   'agents.delegate': {
-    params: options.partial().extend({ agentId: id, childId: id.optional(), message: text, preset }),
+    params: options
+      .partial()
+      .extend({ agentId: id, childId: id.optional(), message: text, preset, revision, profile: profile.optional() }),
     result: local,
   },
-  'agents.askParent': { params: target.extend({ question: text }), result: local },
-  'agents.consult': { params: link.extend({ question: text }), result: local },
+  'agents.askParent': { params: target.extend({ question: text }), result: local.extend({ exchangeId: z.uuid() }) },
+  'agents.consult': { params: link.extend({ question: text }), result: local.extend({ exchangeId: z.uuid() }) },
   'agents.stop': { params: target, result: ok },
   'agents.stopAll': { params: empty, result: ok },
   'agents.context': { params: target, result: z.array(message) },
@@ -243,7 +307,7 @@ export const aiMethods = {
   'permissions.get': { params: empty, result: policy },
   'permissions.set': { params: policy, result: ok },
   'permissions.check': { params: request, result: decision },
-  'permissions.mode': { params: target.extend({ mode }), result: agent },
+  'permissions.mode': { params: target.extend({ mode, revision }), result: agent },
   'approvals.list': { params: empty, result: z.array(approval) },
   'approvals.resolve': { params: obj({ id, allowed: z.boolean() }), result: ok },
   'credits.status': {
@@ -255,6 +319,10 @@ export const aiMethods = {
   'credits.confirm': { params: empty, result: ok },
 }
 
+export type AgentProfile = z.infer<typeof profile>
+export type Attachment = z.infer<typeof attachment>
+export type AgentDraft = z.infer<typeof draft>
+export type CreditWindow = z.infer<typeof creditWindow>
 export type Agent = z.infer<typeof agent>
 export type AgentStatus = z.infer<typeof status>
 export type Notice = z.infer<typeof notice>

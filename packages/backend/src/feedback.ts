@@ -1,3 +1,4 @@
+import { nextRevision } from './revision.js'
 import { randomUUID } from 'node:crypto'
 import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -11,7 +12,7 @@ const allowed = new Set(['task.started','task.stopped','task.completed','task.fa
   'agent.created','memory.changed','context.compacted','workspace.changed','mcp.connected'])
 
 export class Feedback {
-  private settings: Params<'telemetry.configure'> = { enabled:true,endpoint:null }
+  private settings: Params<'telemetry.configure'> = { revision: 0, enabled: true, endpoint: null }
   private counts: Record<string,number> = {}
   private readonly timer: NodeJS.Timeout
   private readonly abort = new AbortController()
@@ -20,7 +21,7 @@ export class Feedback {
     let live = false
     events.subscribe(0,e => {
       if (e.type === 'telemetry.settings') {
-        this.settings = e.payload
+        this.settings = { revision: 0, ...e.payload }
         this.counts = {}
       }
       if (live && this.settings.enabled && allowed.has(e.type)) this.counts[e.type] = (this.counts[e.type] ?? 0)+1
@@ -30,7 +31,8 @@ export class Feedback {
   }
 
   configure(settings: Params<'telemetry.configure'>) {
-    this.events.publish({ type:'telemetry.settings',payload:settings })
+    const revision = nextRevision(this.settings.revision, settings.revision)
+    this.events.publish({ type: 'telemetry.settings', payload: { ...settings, revision } })
   }
 
   status() { return { ...this.settings,counts:this.counts } }

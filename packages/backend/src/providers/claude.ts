@@ -1,5 +1,5 @@
 import { worker } from './worker.js'
-import { query, type HookCallback } from '@anthropic-ai/claude-agent-sdk'
+import { query, type SDKUserMessage, type HookCallback } from '@anthropic-ai/claude-agent-sdk'
 import type { Answer, Invocation } from '../ai/contracts.js'
 import { Rejected } from '../ai/errors.js'
 
@@ -62,6 +62,26 @@ class ClaudePermissions {
   }
 }
 
+async function* multimodal(ctx: Invocation, prompt: string): AsyncGenerator<SDKUserMessage> {
+  const content: Array<Exclude<SDKUserMessage['message']['content'], string>[number]> = [{ type: 'text', text: prompt }]
+  for (const file of ctx.files ?? []) {
+    if (file.mediaType === 'text/plain') continue
+    const data = file.data.toString('base64')
+    const media_type = file.mediaType
+    if (media_type === 'application/pdf')
+      content.push({ type: 'document', source: { type: 'base64', media_type, data } })
+    else if (
+      media_type === 'image/png' ||
+      media_type === 'image/jpeg' ||
+      media_type === 'image/webp' ||
+      media_type === 'image/gif'
+    )
+      content.push({ type: 'image', source: { type: 'base64', media_type, data } })
+    else throw new Rejected('attachments.unsupported')
+  }
+  yield { type: 'user', parent_tool_use_id: null, message: { role: 'user', content } }
+}
+
 export async function claude(
   ctx: Invocation,
   prompt: string,
@@ -77,7 +97,7 @@ export async function claude(
   const answer: Answer = { content: '' }
   try {
     const stream = query({
-      prompt,
+      prompt: ctx.files?.some((f) => f.mediaType !== 'text/plain') ? multimodal(ctx, prompt) : prompt,
       options: {
         spawnClaudeCodeProcess: (options) => {
           const child = worker(sandbox, options.command, options.args, options.env)

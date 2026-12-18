@@ -17,7 +17,7 @@ import { BuiltinTools } from './tools.js'
 import { Graph, modes } from './graph.js'
 import { Ledger } from './ledger.js'
 import { ModelLoop } from './loop.js'
-import { notice } from './errors.js'
+import { notice, Rejected } from './errors.js'
 import { Runtime } from './runtime.js'
 
 export class AIService {
@@ -28,8 +28,8 @@ export class AIService {
 
   constructor(home: Home, store: Store, events: EventBus, extensions: ExtensionService, encryption?: Encryption) {
     const { methods, registry, plugins, history } = extensions
-    const preferences = new UserPreferences(events, methods)
     const graph = new Graph(events)
+    const preferences = new UserPreferences(events, methods, store.composer, graph)
     const limit = new CreditPolicy(events)
     const permissions = new PermissionEngine(graph, home, events)
     const inbox = new Inbox(events)
@@ -46,7 +46,15 @@ export class AIService {
     this.setup = new ProviderSetup(home, providers, vault, events, methods, inbox)
     const ledger = new Ledger(events, limit, this.setup.catalog)
     this.services = new Services(home, events, graph, this.core, this.setup.catalog, extensions, workspaces, ledger)
-    const runtime = new Runtime(graph, ledger, this.core, events, new ModelLoop(registry, ledger), this.services)
+    const runtime = new Runtime(
+      graph,
+      ledger,
+      this.core,
+      events,
+      new ModelLoop(registry, ledger),
+      this.services,
+      preferences,
+    )
     this.runtime = runtime
     plugins.registerBuiltin(providers)
     plugins.registerBuiltin(
@@ -82,7 +90,7 @@ export class AIService {
     methods.register('agents.update', (input) => {
       if (
         !input.mode ||
-        Object.keys(input).length > 2 ||
+        Object.keys(input).filter((key) => key !== 'revision').length > 2 ||
         modes.indexOf(input.mode) >= modes.indexOf(graph.get(input.agentId).mode)
       )
         runtime.idle(input.agentId)
@@ -96,8 +104,17 @@ export class AIService {
       graph.link(edge, false)
       return true
     })
-    methods.register('agents.delete', ({ agentId }) => {
+    const removable = (agentId: string) => {
       runtime.idle(agentId)
+      if (
+        inbox.pending().some((item) => item.agentId === agentId) ||
+        workspaces.list().some((w) => w.agentId === agentId && w.state === 'active')
+      )
+        throw new Rejected('agent.busy')
+    }
+    methods.register('agents.deleteBranch', (input) => graph.deleteBranch(input, removable))
+    methods.register('agents.delete', ({ agentId }) => {
+      removable(agentId)
       graph.delete(agentId)
       return true
     })
@@ -132,10 +149,12 @@ export class AIService {
       if (modes.indexOf(input.mode) >= modes.indexOf(graph.get(input.agentId).mode)) runtime.idle(input.agentId)
       return graph.update(input)
     })
-    methods.register('workspace.snapshot', () => {
+    methods.register('events.history', (input) => store.history(input))
+    methods.register('workspace.snapshot', ({ limit }) => {
       const credits = ledger.status()
       return {
         ...graph.list(),
+        history: store.history({ limit }),
         credits,
         sequence: store.state().sequence,
         preferences: preferences.current,
@@ -150,8 +169,8 @@ export class AIService {
       return true
     })
     methods.register('credits.status', () => ledger.status())
-    methods.register('credits.setLimit', ({ limit: choice }) => {
-      limit.configure({ ...limit.settings, limit: choice })
+    methods.register('credits.setLimit', ({ limit: choice, revision }) => {
+      limit.configure({ ...limit.settings, limit: choice, revision })
       return ledger.status()
     })
     methods.register('credits.configure', (settings) => {

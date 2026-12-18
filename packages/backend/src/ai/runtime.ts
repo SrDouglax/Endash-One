@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+import type { UserPreferences } from '../preferences.js'
 import type { Services } from '../services.js'
 import { aiMethods, type Agent, type AgentMessage, type Params, type Preset } from '@endash/protocol'
 import type { ProtectedCore } from '../core/index.js'
@@ -24,9 +26,13 @@ interface Start {
   consult?: boolean
   delegated?: boolean
   switched?: boolean
+  exchangeId?: string
+  files?: Invocation['files']
+  draftRevision?: number
 }
 
 export class Runtime {
+  private readonly readers = new Map<string, Set<Turn>>()
   private readonly turns = new Map<string, Turn>()
 
   constructor(
@@ -36,23 +42,25 @@ export class Runtime {
     private readonly events: EventBus,
     private readonly loop: ModelLoop,
     private readonly services: Services,
+    private readonly preferences: UserPreferences,
   ) {
     events.subscribe(0, (event) => {
-      if (event.type === 'agent.updated' && this.turns.has(event.payload.id)) this.stop(event.payload.id)
+      if (event.type === 'agent.updated') this.stop(event.payload.id, 'permissions')
     })
   }
 
   idle(id: string) {
-    if (this.turns.has(id)) throw new Rejected('agent.busy')
+    if (this.turns.has(id) || this.readers.has(id)) throw new Rejected('agent.busy')
   }
 
-  stop(agentId: string) {
-    this.turns.get(agentId)?.controller.abort()
+  stop(agentId: string, cause: 'stop' | 'permissions' = 'stop') {
+    this.turns.get(agentId)?.controller.abort(cause)
+    for (const turn of this.readers.get(agentId) ?? []) turn.controller.abort(cause)
   }
 
-  async stopAll() {
+  async stopAll(cause: 'stopAll' | 'shutdown' = 'stopAll') {
     const active = [...this.turns.values()]
-    for (const turn of active) turn.controller.abort()
+    for (const turn of active) turn.controller.abort(cause)
     await Promise.allSettled(active.map((turn) => turn.result))
   }
 
@@ -77,24 +85,28 @@ export class Runtime {
 
   send(input: Params<'agents.send'>) {
     const actor = this.graph.get(input.agentId)
+    const files = this.preferences.prepare(input)
+    this.loop.checkFiles(actor.provider, files)
     const { taskId, agentId } = this.start({
       actor,
       switched: input.switched,
+      files,
+      draftRevision: input.draftRevision,
       message: input.message,
-      preset: input.preset ?? 'medium',
+      preset: input.preset ?? actor.profile?.preset ?? 'medium',
     })
     return { taskId, agentId }
   }
 
   delegate(input: Params<'agents.delegate'>, parent?: Turn) {
-    const { agentId, childId, message, preset, ...options } = input
+    const { agentId, childId, message, preset, revision, ...options } = input
     if (!parent) this.idle(agentId)
     if (parent && this.ledger.get(parent.taskId).remaining <= 0) throw new Rejected('credits.insufficient')
     const actor = childId ? this.graph.get(childId) : this.graph.create({ parent: agentId, ...options }, true)
     if (actor.parent !== agentId || actor.kind !== 'delegated') throw new Rejected('agent.notChild')
     if (childId && Object.keys(options).length) {
       this.idle(childId)
-      this.graph.update({ agentId: childId, ...options })
+      this.graph.update({ agentId: childId, ...options, revision: parent ? actor.revision : revision })
     }
     const turn = this.start({ actor: this.graph.get(actor.id), message, preset, parent, delegated: true })
     this.events.publish({
@@ -128,49 +140,62 @@ export class Runtime {
   ask(from: string, question: string, to?: string) {
     const actor = this.graph.get(from)
     const target = this.target(from, to)
+    const exchangeId = randomUUID()
     const { taskId, agentId } = this.start({
       actor,
       question: target,
+      exchangeId,
       consult: !!to,
       message: question,
       preset: 'medium',
     })
-    return { taskId, agentId }
+    return { taskId, agentId, exchangeId }
   }
 
-  private async query(turn: Turn, target: Agent, question: string, consult = false) {
+  private async query(turn: Turn, target: Agent, question: string, consult = false, exchangeId: string = randomUUID()) {
     const { agentId: from, taskId } = turn
     const to = target.id
     this.events.publish({
       type: consult ? 'agent.consulted' : 'agent.asked',
       agentId: from,
-      payload: { from, to, question },
+      payload: { from, to, question, taskId, exchangeId },
     })
-    this.services.context.prepare(to, false)
-    const ctx = this.context(turn, target, true)
-    ctx.messages.push({ role: 'user', content: question })
-    const answer = await this.loop.run(ctx, () => {})
-    this.record({ agentId: to, taskId, role: 'user', content: question })
-    this.record({ agentId: to, taskId, role: 'assistant', content: answer })
-    return answer
+    const readers = this.readers.get(to) ?? new Set<Turn>()
+    this.readers.set(to, readers)
+    readers.add(turn)
+    try {
+      this.services.context.prepare(to, false)
+      const ctx = this.context(turn, target, true, exchangeId)
+      ctx.messages.push({ role: 'user', content: question })
+      const answer = await this.loop.run(ctx, () => {})
+      this.record({ agentId: to, taskId, exchangeId, role: 'user', content: question })
+      this.record({ agentId: to, taskId, exchangeId, role: 'assistant', content: answer })
+      return answer
+    } finally {
+      readers.delete(turn)
+      if (!readers.size) this.readers.delete(to)
+    }
   }
 
   private async run(turn: Turn, options: Start) {
     const { taskId, agentId, controller } = turn
     const { actor, message, parent, question, delegated } = options
-    const local = { taskId, agentId }
-    const interrupt = () => controller.abort()
+    const local = { taskId, agentId, exchangeId: options.exchangeId }
+    const interrupt = () => controller.abort('parent')
     parent?.controller.signal.addEventListener('abort', interrupt, { once: true })
     try {
-      this.record({ ...local, role: 'user', content: message })
+      const attachments = options.files?.length ? options.files.map(({ data, ...metadata }) => metadata) : undefined
+      const payload: AgentMessage = { ...local, role: 'user', content: message, attachments }
+      if (options.draftRevision === undefined) this.record(payload)
+      else this.preferences.sent({ type: 'agent.message', agentId, payload }, agentId, options.draftRevision)
       this.graph.status(agentId, 'thinking')
       if (!question) {
         this.services.context.prepare(agentId, !!options.switched || !!delegated)
       }
       const record = (role: 'assistant' | 'tool', content: string) => this.record({ ...local, role, content })
       const answer = question
-        ? await this.query(turn, question, message, options.consult)
-        : await this.loop.run(this.context(turn, actor, false), record)
+        ? await this.query(turn, question, message, options.consult, options.exchangeId)
+        : await this.loop.run(this.context(turn, actor, false, undefined, options.files), record)
       controller.signal.throwIfAborted()
       if (question) record('assistant', answer)
       this.graph.status(agentId, 'finishing')
@@ -183,7 +208,9 @@ export class Runtime {
       return answer
     } catch (error) {
       if (controller.signal.aborted) {
-        this.events.publish({ type: 'task.stopped', agentId, payload: local })
+        const cause = controller.signal.reason
+        const actor = cause === 'stop' || cause === 'stopAll' ? 'user' : cause === 'parent' ? 'parent' : 'system'
+        this.events.publish({ type: 'task.stopped', agentId, payload: { ...local, actor, cause } })
         this.graph.status(agentId, 'idle')
       } else {
         this.events.publish({ type: 'task.failed', agentId, payload: { ...local, notice: failure(error) } })
@@ -206,14 +233,20 @@ export class Runtime {
     }
   }
 
-  private context(turn: Turn, agent: Agent, readOnly: boolean): Invocation {
+  private context(
+    turn: Turn,
+    agent: Agent,
+    readOnly: boolean,
+    exchangeId?: string,
+    files?: Invocation['files'],
+  ): Invocation {
     const {
       agentId,
       taskId,
       controller: { signal },
     } = turn
     const context = this.services.context
-    const messages = context.prompt(agent.id)
+    const messages = context.prompt(agent.id, taskId, files)
     const budget = this.services.context.status(agent.id)
     if (budget.tokens >= budget.window * 0.6) {
       messages.splice(Math.max(0, messages.length - 1), 0, {
@@ -233,6 +266,7 @@ export class Runtime {
       signal,
       taskId,
       messages,
+      files,
       readOnly,
       tools: {},
       wait,
@@ -243,12 +277,13 @@ export class Runtime {
       },
       refresh() {
         if (this.compacted || (context.status(agent.id).due && context.prepare(agent.id, false))) {
-          messages.splice(0, messages.length, ...context.prompt(agent.id))
+          messages.splice(0, messages.length, ...context.prompt(agent.id, taskId, files))
           this.compacted = false
         }
       },
       delta: (text) => {
-        if (!signal.aborted) this.events.publish({ type: 'agent.delta', agentId, payload: { taskId, agentId, text } })
+        if (!signal.aborted)
+          this.events.publish({ type: 'agent.delta', agentId, payload: { taskId, agentId, text, exchangeId } })
       },
       authorize: async (action, target, scope) => {
         if (readOnly) return false

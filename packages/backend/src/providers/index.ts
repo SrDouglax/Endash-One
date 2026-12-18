@@ -1,3 +1,5 @@
+import { attachmentTypes } from './attachments.js'
+import { nextRevision } from '../revision.js'
 import { ProviderGuarantees } from './guarantees.js'
 import { BinaryPins } from './setup/pins.js'
 import type { Workspaces } from '../workspace/index.js'
@@ -153,12 +155,14 @@ export class Providers implements TrustedPlugin {
         limitations.push('externalPermissions', 'noConsultation', 'noDelegation')
       return {
         id,
+        revision: 0,
         ...this.configs.get(id),
         models: declaration.models,
         kind: harness ? 'harness' : entry.owner === owner ? 'api' : 'plugin',
         detected: !harness || !!this.binary(name),
         hasKey: this.vault.has(id),
         enforceableModes: ProviderGuarantees.modes(id),
+        attachmentTypes: attachmentTypes(entry),
         limitations: limitations.map((key) => notice('providers.' + key)),
       }
     })
@@ -166,6 +170,7 @@ export class Providers implements TrustedPlugin {
 
   configure(config: ProviderConfig) {
     const { id, executable: program, baseURL } = config
+    const revision = nextRevision(this.configs.get(id)?.revision, config.revision)
     if (id === owner + '.acp') {
       if (!program || !isAbsolute(program) || !executable(program) || baseURL)
         throw new Rejected('providers.invalidExecutable')
@@ -175,7 +180,7 @@ export class Providers implements TrustedPlugin {
       throw new Rejected('providers.removeKeyFirst')
     }
     if (program) this.pins.verify('acp', program, true)
-    this.events.publish({ type: 'provider.configured', payload: config })
+    this.events.publish({ type: 'provider.configured', payload: { ...config, revision } })
   }
 
   async key(id: string, key?: string) {

@@ -1,3 +1,6 @@
+import { Composer } from './composer.js'
+import type { Params, Result } from '@endash/protocol'
+import { sanitized } from '../events.js'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
@@ -9,6 +12,9 @@ import { events, initialize, lifecycle } from './schema.js'
 import { SQLiteCredentials, type CredentialStore } from './credentials.js'
 
 export interface Store {
+  readonly composer: Composer
+  appendMany(drafts: EventDraft[], apply?: () => void): BackendEvent[]
+  history(input: Params<'events.history'>): Result<'events.history'>
   credentials: CredentialStore
   append(event: EventDraft): BackendEvent
   readAfter(sequence: number): Iterable<BackendEvent>
@@ -47,6 +53,7 @@ export class SQLiteStore implements Store {
   private reserved = 0
   private readonly sqlite: Database.Database
   private readonly db: BetterSQLite3Database
+  readonly composer: Composer
   readonly credentials: CredentialStore
 
   constructor(home: Home) {
@@ -56,6 +63,10 @@ export class SQLiteStore implements Store {
     try {
       this.sqlite.pragma('journal_mode = WAL')
       this.sqlite.exec(initialize)
+      this.composer = new Composer(this.sqlite)
+      this.sqlite.exec(
+        "CREATE INDEX IF NOT EXISTS events_agent ON events(json_extract(body,'$.agentId'),sequence) WHERE json_valid(body)",
+      )
       this.sqlite.exec('CREATE TABLE IF NOT EXISTS watermark (id INTEGER PRIMARY KEY, value INTEGER NOT NULL)')
       this.cursor = this.reserved =
         (this.sqlite
@@ -98,6 +109,41 @@ export class SQLiteStore implements Store {
     }
   }
 
+  history({ agentId, limit = 100, beforeSequence = Number.MAX_SAFE_INTEGER }: Params<'events.history'>) {
+    const list: BackendEvent[] = []
+    const filter = agentId ? "AND json_extract(body,'$.agentId')=?" : ''
+    const query = this.sqlite.prepare(
+      `SELECT sequence,id,timestamp,body FROM events WHERE sequence < ? AND json_valid(body) ${filter} ORDER BY sequence DESC`,
+    )
+    let size = 0
+    let cursor: number | null = null
+    for (const row of query.iterate(beforeSequence, ...(agentId ? [agentId] : [])) as Iterable<{
+      sequence: number
+      id: string
+      timestamp: string
+      body: string
+    }>) {
+      size += Buffer.byteLength(row.body)
+      if (list.length >= limit || (list.length && size > 2 * 1024 * 1024)) {
+        cursor = list.at(-1)!.sequence
+        break
+      }
+      try {
+        list.push(sanitized(decode({ ...row, body: JSON.parse(row.body) })))
+      } catch {
+        console.error('events.invalidRow', row.sequence)
+      }
+    }
+    return { events: list.reverse(), beforeSequence: cursor }
+  }
+
+  appendMany(drafts: EventDraft[], apply?: () => void) {
+    return this.sqlite.transaction(() => {
+      apply?.()
+      return drafts.map((draft) => this.append(draft))
+    })()
+  }
+
   append(body: EventDraft) {
     const sequence = ++this.cursor
     const id = randomUUID()
@@ -121,6 +167,9 @@ export class SQLiteStore implements Store {
         .returning()
         .get()
       const event = decode(row)
+      if (event.type === 'agent.deleted') this.composer.remove(event.payload.agentId)
+      if (event.type === 'agent.message' && event.payload.attachments)
+        this.composer.retain(event.payload.agentId, event.payload.attachments)
       project(tx, event)
       return event
     })

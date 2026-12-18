@@ -51,7 +51,11 @@ export class Ledger {
     for (const account of [...this.accounts.values()].reverse()) {
       if (!account.closed) {
         const { agentId, taskId } = account
-        events.publish({ type: 'task.stopped', agentId, payload: { agentId, taskId } })
+        events.publish({
+          type: 'task.stopped',
+          agentId,
+          payload: { agentId, taskId, actor: 'system', cause: 'recovery' },
+        })
         this.close(taskId)
       }
     }
@@ -67,6 +71,7 @@ export class Ledger {
     this.policy.evaluate()
     const { settings, spent, paused } = this.policy
     return {
+      window: this.policy.window,
       settings,
       spent,
       paused,

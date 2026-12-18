@@ -6,6 +6,7 @@ import { scrub } from './privacy.js'
 type Listener = (event: BackendEvent) => void
 
 export interface EventBus {
+  publishMany(drafts: EventDraft[], apply?: () => void): void
   publish(draft: EventDraft): BackendEvent
   subscribe(after: number, receive: Listener): () => void
   stream(after: number, receive: Listener): { backlog(): Iterable<BackendEvent>; close(): void }
@@ -81,12 +82,29 @@ export class PersistentEventBus implements EventBus {
 
   publish(draft: EventDraft) {
     const event = this.store.append(sanitized(draft))
-    this.startup?.push(event)
-    if (this.queue.push(event) === 1) {
+    this.enqueue([event])
+    return event
+  }
+
+  publishMany(drafts: EventDraft[], apply?: () => void) {
+    this.enqueue(
+      this.store.appendMany(
+        drafts.map((d) => sanitized(d)),
+        apply,
+      ),
+    )
+  }
+
+  private enqueue(events: BackendEvent[]) {
+    const busy = this.queue.length > 0
+    for (const event of events) {
+      this.startup?.push(event)
+      this.queue.push(event)
+    }
+    if (!busy) {
       for (const next of this.queue) for (const receive of this.listeners) this.deliver(receive, next)
       this.queue.length = 0
     }
-    return event
   }
 
   subscribe(after: number, receive: Listener) {

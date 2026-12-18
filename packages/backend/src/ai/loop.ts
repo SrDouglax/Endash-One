@@ -1,3 +1,5 @@
+import { attachmentTypes } from '../providers/attachments.js'
+import type { Attachment } from '@endash/protocol'
 import { jsonSchema, tool, type ToolSet, type ToolResultPart } from 'ai'
 import { z } from 'zod'
 import type { Entry, Extensions } from '../extensions/registry.js'
@@ -17,6 +19,12 @@ export class ModelLoop {
     private readonly registry: Extensions,
     private readonly ledger: Ledger,
   ) {}
+
+  checkFiles(provider: string, files: Attachment[]) {
+    if (!files.length) return
+    const supported = attachmentTypes(this.registry.get('provider', provider))
+    if (files.some((file) => !supported.includes(file.mediaType))) throw new Rejected('attachments.unsupported')
+  }
 
   private tools(ctx: Invocation) {
     const available = new Map<string, Entry<'tool'>>()
@@ -47,6 +55,7 @@ export class ModelLoop {
       await ctx.wait()
       const provider = this.registry.get('provider', agent.provider)
       if (!provider) throw new Rejected('providers.unavailable')
+      if (ctx.files?.length && provider.owner !== 'endash.providers') throw new Rejected('attachments.unsupported')
       const available = provider.owner === 'endash.providers' ? this.tools(ctx) : new Map<string, Entry<'tool'>>()
       const level = this.ledger.level(taskId)
       if (level !== 'normal' && level !== previous) {
@@ -62,7 +71,12 @@ export class ModelLoop {
       previous = level
       const input = messages.map((m) => ({
         role: m.role,
-        content: typeof m.content === 'string' ? m.content : JSON.stringify(m.content),
+        content:
+          typeof m.content === 'string'
+            ? m.content
+            : m.role === 'user'
+              ? m.content.map((part) => (part.type === 'text' ? part.text : '')).join('\n')
+              : JSON.stringify(m.content),
       }))
       const started = Date.now()
       let answer: Answer | undefined
@@ -88,6 +102,7 @@ export class ModelLoop {
         if (
           error instanceof Rejected &&
           [
+            'attachments.unsupported',
             'providers.missingKey',
             'providers.notInstalled',
             'providers.endpointRequired',

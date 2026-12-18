@@ -1,11 +1,13 @@
+import { nextRevision } from '../revision.js'
 import type { CreditSettings } from '@endash/protocol'
 import { notice, Rejected } from '../ai/errors.js'
 import type { EventBus } from '../events.js'
 
 export class CreditPolicy {
-  static readonly defaultLimit: CreditSettings['limit'] = { window: 'day', credits: 1000 }
+  static readonly defaultLimit: CreditSettings['limit'] = null
   configured = false
   settings: CreditSettings = {
+    revision: 0,
     limit: CreditPolicy.defaultLimit,
     presets: { small: 10, medium: 50, large: 200 },
     prices: {
@@ -26,6 +28,8 @@ export class CreditPolicy {
   private period = ''
   private readonly waiting = new Set<() => void>()
   paused = false
+  private last = ''
+  private readonly timer: NodeJS.Timeout
 
   constructor(private readonly events: EventBus) {
     events.subscribe(0, (e) => {
@@ -37,7 +41,7 @@ export class CreditPolicy {
           this.through = 0
           this.warned = false
         }
-        this.settings = e.payload
+        this.settings = { revision: 0, ...e.payload }
         this.configured = true
       }
       if (e.type === 'credits.charged' || e.type === 'credits.embedding') {
@@ -56,6 +60,18 @@ export class CreditPolicy {
     this.session = 0
     if (this.settings.limit?.window === 'session') this.through = 0
     this.evaluate()
+    this.timer = setInterval(() => this.evaluate(), 30000).unref()
+  }
+
+  close() {
+    clearInterval(this.timer)
+  }
+
+  get window() {
+    const period = this.key()
+    const through = period === this.confirmedAt ? this.through : 0
+    const spent = this.spent
+    return { period, limit: this.settings.limit, spent, through, used: spent - through, paused: this.paused }
   }
 
   private local(timestamp: string) {
@@ -74,11 +90,15 @@ export class CreditPolicy {
   }
 
   configure(settings: CreditSettings) {
-    this.events.publish({ type: 'credits.settings', payload: settings })
+    this.events.publish({
+      type: 'credits.settings',
+      payload: { ...settings, revision: nextRevision(this.settings.revision, settings.revision) },
+    })
     this.evaluate()
   }
 
   confirm() {
+    this.evaluate()
     if (!this.paused) throw new Rejected('credits.notPaused')
     this.events.publish({ type: 'credits.confirmed', payload: { through: this.spent } })
     this.evaluate()
@@ -109,6 +129,12 @@ export class CreditPolicy {
     } else {
       this.paused = false
       for (const wake of this.waiting) wake()
+    }
+    const payload = this.window
+    const value = JSON.stringify(payload)
+    if (this.last !== value) {
+      this.last = value
+      this.events.publish({ type: 'credits.window', payload })
     }
   }
 

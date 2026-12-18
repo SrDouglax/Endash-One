@@ -1,3 +1,4 @@
+import { nextRevision } from '../revision.js'
 import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -67,7 +68,7 @@ for (const path of (process.env.PATH ?? '').split(':')) {
 export const source = resolve(import.meta.dirname, '../../../..')
 
 export class PermissionEngine {
-  policy: Policy = { sensitive: [...defaults.map((path) => join(user, path)), '.env'], rules: [] }
+  policy: Policy = { revision: 0, sensitive: [...defaults.map((path) => join(user, path)), '.env'], rules: [] }
   readonly protectedPaths: string[]
 
   constructor(
@@ -89,7 +90,7 @@ export class PermissionEngine {
       '/dev',
     ]
     events.subscribe(0, (event) => {
-      if (event.type === 'permissions.changed') this.policy = event.payload
+      if (event.type === 'permissions.changed') this.policy = { revision: 0, ...event.payload }
     })
   }
 
@@ -98,7 +99,10 @@ export class PermissionEngine {
   }
 
   configure(policy: Policy) {
-    this.events.publish({ type: 'permissions.changed', payload: policy })
+    this.events.publish({
+      type: 'permissions.changed',
+      payload: { ...policy, revision: nextRevision(this.policy.revision, policy.revision) },
+    })
   }
 
   private absolute(value: string) {

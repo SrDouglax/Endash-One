@@ -1,4 +1,6 @@
-import type { ModelMessage } from 'ai'
+import { nextRevision } from '../revision.js'
+import type { Upload } from '../store/composer.js'
+import type { ModelMessage, UserModelMessage } from 'ai'
 import type { AgentMessage, Params, Result } from '@endash/protocol'
 import type { EventBus } from '../events.js'
 import type { Memory } from '../memory/engine.js'
@@ -25,7 +27,11 @@ export class ContextManager {
 
   configure(input: Params<'context.configure'>) {
     this.graph.get(input.agentId)
-    this.events.publish({ type: 'context.configured', agentId: input.agentId, payload: input })
+    this.events.publish({
+      type: 'context.configured',
+      agentId: input.agentId,
+      payload: { ...input, revision: nextRevision(this.policies.get(input.agentId)?.revision, input.revision) },
+    })
   }
 
   messages(agentId: string): AgentMessage[] {
@@ -38,15 +44,31 @@ export class ContextManager {
     ]
   }
 
-  prompt(agentId: string): ModelMessage[] {
+  private parts(message: AgentMessage, files: Upload[]): UserModelMessage {
+    const content: Exclude<UserModelMessage['content'], string> = []
+    if (message.content) content.push({ type: 'text', text: message.content })
+    for (const file of files) {
+      const { data, name, mediaType } = file
+      if (mediaType === 'text/plain')
+        content.push({ type: 'text', text: JSON.stringify({ filename: name, text: scrub(data.toString('utf8')) }) })
+      else content.push({ type: 'file', data, mediaType, filename: name })
+    }
+    return { role: 'user', content }
+  }
+
+  prompt(agentId: string, taskId: string, files?: Upload[]): ModelMessage[] {
     return this.messages(agentId)
-      .filter((m) => m.content || m.notice)
-      .map((message) => ({
-        role: message.role === 'tool' ? 'assistant' : message.role,
-        content: message.notice
-          ? JSON.stringify({ content: message.content, notice: message.notice })
-          : message.content,
-      }))
+      .filter((m) => m.content || m.notice || m.attachments?.length)
+      .map((message) =>
+        message.taskId === taskId && message.attachments?.length && files?.length
+          ? this.parts(message, files)
+          : {
+              role: message.role === 'tool' ? 'assistant' : message.role,
+              content: message.notice
+                ? JSON.stringify({ content: message.content, notice: message.notice })
+                : message.content || JSON.stringify(message.attachments?.map((f) => f.name) ?? []),
+            },
+      )
   }
 
   status(agentId: string) {
@@ -54,7 +76,14 @@ export class ContextManager {
     const window = this.policies.get(agentId)?.window ?? this.catalog.window(agent.provider, agent.model) ?? 32000
     const recent = this.policies.get(agentId)?.recent ?? 2
     const tokens = this.messages(agentId).reduce((n, m) => n + 4 + Math.ceil(Buffer.byteLength(m.content) / 4), 0)
-    return { agentId, window, recent, tokens, due: tokens >= window * 0.7 }
+    return {
+      agentId,
+      revision: this.policies.get(agentId)?.revision ?? 0,
+      window,
+      recent,
+      tokens,
+      due: tokens >= window * 0.7,
+    }
   }
 
   prepare(agentId: string, switched: boolean) {

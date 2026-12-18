@@ -111,7 +111,15 @@ export async function codex(
             threadId,
             sandboxPolicy,
             approvalPolicy,
-            input: [{ type: 'text', text: prompt, text_elements: [] }],
+            input: [
+              { type: 'text', text: prompt, text_elements: [] },
+              ...(ctx.files ?? [])
+                .filter((f) => f.kind === 'image')
+                .map((file) => ({
+                  type: 'image',
+                  url: 'data:' + file.mediaType + ';base64,' + file.data.toString('base64'),
+                })),
+            ],
           },
         })
       } else if (id === 3) {

@@ -1,3 +1,4 @@
+import { Rejected } from '../ai/errors.js'
 import { Readable, Writable } from 'node:stream'
 import { ClientApp, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
 import type { Answer, Invocation } from '../ai/contracts.js'
@@ -61,13 +62,26 @@ export async function acp(
   }
   ctx.signal.addEventListener('abort', abort, { once: true })
   try {
-    await agent.request('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} })
+    const init = await agent.request('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} })
+    const images = ctx.files?.filter((file) => file.kind === 'image') ?? []
+    if (images.length && !init.agentCapabilities?.promptCapabilities?.image)
+      throw new Rejected('attachments.unsupported')
     const session = await agent.request('session/new', { cwd: ctx.agent.folder, mcpServers: [] })
     sessionId = session.sessionId
     const model = session.configOptions?.find((c) => c.category === 'model')
     if (model)
       await agent.request('session/set_config_option', { sessionId, configId: model.id, value: ctx.agent.model })
-    await agent.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: prompt }] })
+    await agent.request('session/prompt', {
+      sessionId,
+      prompt: [
+        { type: 'text', text: prompt },
+        ...images.map((file) => ({
+          type: 'image' as const,
+          mimeType: file.mediaType,
+          data: file.data.toString('base64'),
+        })),
+      ],
+    })
     return answer
   } finally {
     ctx.signal.removeEventListener('abort', abort)

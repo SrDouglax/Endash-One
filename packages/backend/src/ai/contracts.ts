@@ -1,3 +1,4 @@
+import type { Upload } from '../store/composer.js'
 import type { ModelMessage, ToolSet } from 'ai'
 import type { Json, Output } from '@endash/plugin-sdk'
 import type { Agent, PermissionRequest } from '@endash/protocol'
@@ -8,6 +9,7 @@ export interface Invocation {
   signal: AbortSignal
   taskId: string
   messages: ModelMessage[]
+  files?: Upload[]
   tools: ToolSet
   readOnly: boolean
   grant(childId: string, credits: number): Json

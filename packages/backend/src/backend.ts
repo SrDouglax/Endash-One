@@ -75,7 +75,8 @@ export class LocalBackend implements Backend {
 
   private async shutdown() {
     try {
-      await this.ai.runtime.stopAll()
+      this.ai.core.limit.close()
+      await this.ai.runtime.stopAll('shutdown')
       await this.ai.services.close()
       this.ai.setup.close()
       await this.extensions.close()

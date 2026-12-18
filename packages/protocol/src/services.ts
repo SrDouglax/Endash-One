@@ -33,7 +33,11 @@ export const memoryRecord = obj({
   supersedes: id.optional(),
 })
 const embedding = obj({ provider: text, model: text, endpoint: z.url().optional() }).nullable()
-const context = agent.extend({ window: z.int().positive(), recent: z.int().positive().max(50) })
+const context = agent.extend({
+  revision: count.optional(),
+  window: z.int().positive(),
+  recent: z.int().positive().max(50),
+})
 const compact = agent.extend({ through: count, summary: text, memoryId: id })
 const workspace = obj({
   id,
@@ -73,12 +77,12 @@ const endpoint = z.url().refine((value) => {
   const url = new URL(value)
   return url.protocol === 'https:' && !url.username && !url.password && !url.search && !url.hash
 })
-const settings = obj({ enabled: z.boolean(), endpoint: endpoint.nullable() })
+const settings = obj({ revision: count.optional(), enabled: z.boolean(), endpoint: endpoint.nullable() })
 const bundle = obj({ id, folder: text })
 export const serviceEvents = {
   'memory.changed': obj({ id, revision: id.nullable(), action: z.enum(['write', 'forget', 'undo']) }),
   'memory.rebuilt': obj({ count }),
-  'memory.embedding': obj({ embedding }),
+  'memory.embedding': obj({ embedding, revision: count.optional() }),
   'context.configured': context,
   'context.compacted': compact,
   'workspace.changed': workspace,
@@ -105,7 +109,8 @@ export const serviceMethods = {
   'memory.undo': { params: target, result: memoryRecord.nullable() },
   'memory.history': { params: target, result: z.array(obj({ revision: id.nullable(), timestamp: text })) },
   'memory.rebuild': { params: empty, result: count },
-  'memory.configure': { params: obj({ embedding }), result: ok },
+  'memory.settings': { params: empty, result: serviceEvents['memory.embedding'] },
+  'memory.configure': { params: obj({ embedding, revision: count.optional() }), result: ok },
   'context.configure': { params: context, result: ok },
   'context.status': { params: agent, result: context.extend({ tokens: count, due: z.boolean() }) },
   'context.compact': {
@@ -119,7 +124,7 @@ export const serviceMethods = {
   'workspaces.merge': { params: target, result: z.boolean() },
   'checkpoints.list': { params: agent, result: z.array(checkpoint) },
   'checkpoints.write': { params: agent.extend({ path: text, content: z.string() }), result: checkpoint },
-  'checkpoints.undo': { params: target, result: ok },
+  'checkpoints.undo': { params: target.extend({ agentId: text.optional() }), result: ok },
   'mcp.connect': { params: connection.extend({ server }), result: connected },
   'mcp.list': { params: empty, result: z.array(connected) },
   'mcp.disconnect': { params: connection, result: ok },

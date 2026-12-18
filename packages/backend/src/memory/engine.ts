@@ -1,3 +1,4 @@
+import { nextRevision } from '../revision.js'
 import type { Ledger } from '../ai/ledger.js'
 import { randomUUID } from 'node:crypto'
 import { defineManifest } from '@endash/plugin-sdk'
@@ -33,6 +34,7 @@ export class MemoryEngine implements Memory, TrustedPlugin {
     id:'endash.memory', name:'memory.title', version:'1.0.0', engine:'^1', backend:'index.js',permissions:[],
     contributions:['keyword','graph','semantic'].map(id => ({ id,kind:'retriever',description:'memory.' + id })),
   })
+  settings: Params<'memory.configure'> = { embedding: null, revision: 0 }
   readonly archive: Archive
   private readonly index: MemoryIndex
 
@@ -40,14 +42,13 @@ export class MemoryEngine implements Memory, TrustedPlugin {
     this.archive = new Archive(home.memory,events)
     this.index = new MemoryIndex(home,vault,ledger)
     this.index.restore(this.archive.entries())
-    let config: Params<'memory.configure'>['embedding'] = null
     let live = false
     events.subscribe(0,event => {
       if (event.type !== 'memory.embedding') return
-      config = event.payload.embedding
-      if (live) this.index.configure(config)
+      this.settings = { revision: 0, ...event.payload }
+      if (live) this.index.configure(this.settings.embedding)
     })
-    this.index.configure(config)
+    this.index.configure(this.settings.embedding)
     live = true
   }
 
@@ -75,7 +76,8 @@ export class MemoryEngine implements Memory, TrustedPlugin {
         throw new Rejected('memory.invalidEndpoint')
       }
     }
-    this.events.publish({ type:'memory.embedding',payload:config })
+    const revision = nextRevision(this.settings.revision, config.revision)
+    this.events.publish({ type: 'memory.embedding', payload: { ...config, revision } })
   }
 
   rebuild() {

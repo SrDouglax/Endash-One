@@ -111,9 +111,9 @@ export class Checkpoints {
     })
   }
 
-  async undo(id: string) {
+  async undo(id: string, agentId?: string) {
     const item = this.records.get(id)
-    if (!item) throw new Rejected('checkpoint.unknown')
+    if (!item || item.agentId !== agentId) throw new Rejected('checkpoint.unknown')
     await this.exclusive(dirname(item.path), async () => this.restore(id))
   }
 

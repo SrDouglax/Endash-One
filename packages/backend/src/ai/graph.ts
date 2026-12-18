@@ -1,3 +1,4 @@
+import { nextRevision } from '../revision.js'
 import { randomUUID } from 'node:crypto'
 import { realpathSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -24,7 +25,7 @@ export class Graph {
       switch (event.type) {
         case 'agent.created':
         case 'agent.updated':
-          this.agents.set(event.payload.id, { ...event.payload })
+          this.agents.set(event.payload.id, { revision: 0, ...event.payload })
           break
         case 'agent.deleted':
           this.agents.delete(event.payload.agentId)
@@ -65,6 +66,7 @@ export class Graph {
         agentId: 'main',
         payload: {
           id: 'main',
+          revision: 0,
           parent: null,
           kind: 'main',
           mode: 'read',
@@ -145,6 +147,8 @@ export class Graph {
     const parent = this.get(input.parent)
     const agent: Agent = {
       id: randomUUID(),
+      revision: 0,
+      profile: input.profile,
       parent: parent.id,
       kind: delegated ? 'delegated' : 'canvas',
       mode: input.mode ?? parent.mode,
@@ -159,9 +163,14 @@ export class Graph {
     return agent
   }
 
-  update({ agentId, ...patch }: Params<'agents.update'>) {
+  update({ agentId, revision, ...patch }: Params<'agents.update'>) {
     const current = this.get(agentId)
-    const next = { ...current, ...patch, folder: this.folder(current.folder, patch.folder) }
+    const next = {
+      ...current,
+      ...patch,
+      revision: nextRevision(current.revision, revision),
+      folder: this.folder(current.folder, patch.folder),
+    }
     this.validate(next, next.parent ? this.get(next.parent) : undefined)
     const changes: Agent[] = [next]
     for (const parent of changes) {
@@ -169,6 +178,7 @@ export class Graph {
         if (child.parent !== parent.id) continue
         const limited = {
           ...child,
+          revision: (child.revision ?? 0) + 1,
           depth: Math.min(child.depth, parent.depth - 1),
           folder: within(child.folder, parent.folder) ? parent.folder : child.folder,
           mode: modes.indexOf(child.mode) > modes.indexOf(parent.mode) ? parent.mode : child.mode,
@@ -178,8 +188,9 @@ export class Graph {
           changes.push(limited)
       }
     }
-    for (const payload of changes.reverse())
-      this.events.publish({ type: 'agent.updated', agentId: payload.id, payload })
+    this.events.publishMany(
+      changes.reverse().map((payload) => ({ type: 'agent.updated', agentId: payload.id, payload })),
+    )
     if (next.mode === 'full' && current.mode !== next.mode) {
       this.events.publish({
         type: 'agent.notice',
@@ -188,6 +199,27 @@ export class Graph {
       })
     }
     return next
+  }
+
+  deleteBranch({ agentId, revision }: Params<'agents.deleteBranch'>, check: (id: string) => void) {
+    const root = this.get(agentId)
+    if (!root.parent) throw new Rejected('agent.hasDependents')
+    if (revision !== undefined) nextRevision(root.revision, revision)
+    const children = new Map<string, string[]>()
+    for (const agent of this.agents.values()) {
+      if (!agent.parent) continue
+      const list = children.get(agent.parent) ?? []
+      list.push(agent.id)
+      children.set(agent.parent, list)
+    }
+    const agentIds = [agentId]
+    for (const id of agentIds) {
+      check(id)
+      for (const child of children.get(id) ?? []) agentIds.push(child)
+    }
+    agentIds.reverse()
+    this.events.publishMany(agentIds.map((agentId) => ({ type: 'agent.deleted', agentId, payload: { agentId } })))
+    return { agentIds }
   }
 
   delete(agentId: string) {

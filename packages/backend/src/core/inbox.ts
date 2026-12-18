@@ -48,6 +48,7 @@ export class Inbox {
         this.records.push({
           ...request,
           decision: decision ?? legacy,
+          actor: event.payload.actor,
           resolvedAt: event.timestamp,
           sequence: event.sequence,
         })
@@ -71,7 +72,7 @@ export class Inbox {
     this.events.publish({
       type: 'approval.resolved',
       agentId,
-      payload: { id, decision, allowed: decision === 'approved' },
+      payload: { id, decision, actor: decision === 'expired' ? 'system' : 'user', allowed: decision === 'approved' },
     })
   }
 

@@ -1,6 +1,6 @@
 import { serviceMethods, serviceEvents } from './services.js'
 import { setupMethods, setupEvents } from './setup.js'
-import { aiEvents, aiMethods } from './ai.js'
+import { aiEvents, aiMethods, workspaceSnapshot } from './ai.js'
 import { extensionEvents, extensionMethods } from './extensions.js'
 import { z } from 'zod'
 
@@ -39,7 +39,21 @@ export type BackendEvent = z.infer<typeof eventSchema>
 type Draft<T> = T extends BackendEvent ? Omit<T, 'id' | 'sequence' | 'timestamp'> : never
 export type EventDraft = Draft<BackendEvent>
 
+const pageSize = z.int().positive().max(500).optional()
+const historyPage = z.strictObject({ events: z.array(eventSchema), beforeSequence: sequence.nullable() })
 export const methods = {
+  'events.history': {
+    params: z.strictObject({
+      agentId: z.string().min(1).optional(),
+      beforeSequence: sequence.optional(),
+      limit: pageSize,
+    }),
+    result: historyPage,
+  },
+  'workspace.snapshot': {
+    params: z.strictObject({ limit: pageSize }),
+    result: workspaceSnapshot.extend({ history: historyPage }),
+  },
   ...extensionMethods,
   ...aiMethods,
   ...setupMethods,

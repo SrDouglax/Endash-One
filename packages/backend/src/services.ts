@@ -48,6 +48,7 @@ export class Services {
     methods.register('memory.history', ({ id }) => memory.archive.history(id))
     methods.register('memory.undo', ({ id }) => memory.undo(id))
     methods.register('memory.rebuild', () => memory.rebuild())
+    methods.register('memory.settings', () => memory.settings)
     methods.register('memory.configure', (params) => {
       memory.configure(params)
       return true
@@ -65,8 +66,8 @@ export class Services {
     methods.register('workspaces.merge', ({ id }) => work.merge(id, this.abort.signal))
     methods.register('checkpoints.list', ({ agentId }) => work.checkpoints.list(agentId))
     methods.register('checkpoints.write', ({ agentId, path, content }) => work.write(graph.get(agentId), path, content))
-    methods.register('checkpoints.undo', async ({ id }) => {
-      await work.checkpoints.undo(id)
+    methods.register('checkpoints.undo', async ({ id, agentId }) => {
+      await work.checkpoints.undo(id, agentId)
       return true as const
     })
     methods.register('mcp.connect', (params) => hub.connect(params))
