@@ -1,0 +1,8 @@
+@import "@fontsource-variable/geist";
+@import "@xyflow/react/dist/base.css";
+@import "./base.css";
+@import "./controls.css";
+@import "./canvas.css";
+@import "./nodes.css";
+@import "./surfaces.css";
+@import "./settings.css";

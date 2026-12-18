@@ -1,0 +1,334 @@
+import { File, MessageSquare, OctagonPause, ShieldCheck, ShieldX, Square, Trash, X, type LucideIcon } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ACTION_STYLES } from "../../actions/actionCatalog";
+import type { Agent, ConversationItem, Party } from "../../data/types";
+import { BrandIcon } from "../../icons/BrandIcon";
+import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
+import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
+import { AgentGraph } from "../../state/AgentGraph";
+import type { PanelFilter } from "../../state/ViewStore";
+import { Button, IconButton } from "../common/Button";
+import { Segmented } from "../common/Segmented";
+import { Composer } from "../composer/Composer";
+import { StatusLine } from "../status/StatusLine";
+
+export function AgentPanel() {
+  const selectedId = useView((state) => state.selectedAgentId);
+  const agent = useWorkspace((state) => (selectedId ? state.agents[selectedId] : undefined));
+  const { tokens } = useThemeSnapshot();
+  return (
+    <AnimatePresence>
+      {agent ? (
+        <motion.aside
+          key="panel"
+          className="ed-panel"
+          initial={{ opacity: 0, x: 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: 24, transition: { duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeIn } }}
+          transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
+        >
+          <PanelContent agent={agent} />
+        </motion.aside>
+      ) : null}
+    </AnimatePresence>
+  );
+}
+
+function PanelContent({ agent }: { readonly agent: Agent }) {
+  const runtime = useRuntime();
+  const { t, text } = useI18n();
+  const mainAgentId = useWorkspace((state) => state.mainAgentId);
+  const pending = useWorkspace((state) => state.approvals.filter((approval) => approval.agentId === agent.id).length);
+  const [tab, setTab] = useState<"conversation" | "details">("conversation");
+  const titleId = useId();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const harnessMark = agent.harness ? HARNESS_MARKS[agent.harness.id] : null;
+  const active = AgentGraph.isActive(agent.state);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const view = runtime.view.state;
+      if (event.key !== "Escape" || view.menu || view.pendingDelete || view.settings || view.inboxOpen || event.defaultPrevented) return;
+      runtime.view.select(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [runtime]);
+
+  return (
+    <section className="ed-panel__inner" aria-labelledby={titleId}>
+      <header className="ed-panel__header">
+        <span className="ed-panel__provider">
+          <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={24} decorative={false} />
+        </span>
+        <div className="ed-panel__titles">
+          <h2 id={titleId} className="ed-panel__title">
+            {agent.name}
+          </h2>
+          <p className="ed-panel__model">
+            <span>{agent.model.name}</span>
+            {harnessMark && agent.harness ? (
+              <span className="ed-badge">
+                <BrandIcon mark={harnessMark} size={12} />
+                <span>{t("harness.via", { name: agent.harness.name })}</span>
+              </span>
+            ) : null}
+          </p>
+        </div>
+        <div className="ed-panel__actions">
+          {active ? (
+            <Button size="sm" icon={Square} onClick={() => void runtime.controller.stopAgent(agent.id)}>
+              {t("panel.stop")}
+            </Button>
+          ) : null}
+          {agent.id !== mainAgentId ? (
+            <IconButton icon={Trash} label={t("panel.delete")} tone="danger" size="sm" onClick={() => runtime.view.requestDelete(agent.id)} />
+          ) : null}
+          <IconButton ref={closeRef} icon={X} label={t("panel.close")} size="sm" onClick={() => runtime.view.select(null)} />
+        </div>
+      </header>
+      <div className="ed-panel__status" data-state={agent.state}>
+        <StatusLine state={agent.state} size="md" />
+        <span className="ed-panel__state">{t(`state.${agent.state}`)}</span>
+        {agent.activity ? <span className="ed-panel__activity">{text(agent.activity)}</span> : null}
+      </div>
+      {pending > 0 ? (
+        <div className="ed-panel__notice">
+          <span>{t("panel.approvalsWaiting", { count: pending })}</span>
+          <Button size="sm" tone="secondary" onClick={() => runtime.view.setInboxOpen(true)}>
+            {t("panel.review")}
+          </Button>
+        </div>
+      ) : null}
+      <div className="ed-tabs" role="tablist" aria-label={agent.name}>
+        {(["conversation", "details"] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            id={`${titleId}-${value}-tab`}
+            aria-controls={`${titleId}-${value}`}
+            aria-selected={tab === value}
+            tabIndex={tab === value ? 0 : -1}
+            className="ed-tabs__tab"
+            onClick={() => setTab(value)}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+                event.preventDefault();
+                const next = value === "conversation" ? "details" : "conversation";
+                setTab(next);
+                document.getElementById(`${titleId}-${next}-tab`)?.focus();
+              }
+            }}
+          >
+            {t(`panel.${value}`)}
+          </button>
+        ))}
+      </div>
+      <div
+        className="ed-panel__body"
+        role="tabpanel"
+        id={`${titleId}-${tab}`}
+        aria-labelledby={`${titleId}-${tab}-tab`}
+      >
+        {tab === "conversation" ? <ConversationView agent={agent} /> : <DetailsView agent={agent} />}
+      </div>
+      <div className="ed-panel__composer">
+        <Composer agentId={agent.id} variant="panel" />
+      </div>
+    </section>
+  );
+}
+
+function usePartyName() {
+  const { t } = useI18n();
+  const agents = useWorkspace((state) => state.agents);
+  return (party: Party | null) => {
+    if (!party) return t("app.you");
+    if (party.kind === "user") return t("app.you");
+    return agents[party.id]?.name ?? t("app.removedAgent");
+  };
+}
+
+function itemVisual(item: ConversationItem): { icon: LucideIcon; color: string | null } {
+  switch (item.kind) {
+    case "message":
+      return { icon: MessageSquare, color: null };
+    case "stopped":
+      return { icon: OctagonPause, color: null };
+    case "approved":
+      return { icon: ShieldCheck, color: "var(--ed-color-state-done)" };
+    case "denied":
+      return { icon: ShieldX, color: "var(--ed-color-state-error)" };
+    default:
+      return { icon: ACTION_STYLES[item.kind].icon, color: ACTION_STYLES[item.kind].color };
+  }
+}
+
+function ConversationView({ agent }: { readonly agent: Agent }) {
+  const runtime = useRuntime();
+  const { t, format } = useI18n();
+  const filter = useView((state) => state.panelFilter);
+  const items = useWorkspace((state) => state.conversation[agent.id]);
+  const partyName = usePartyName();
+  const listRef = useRef<HTMLOListElement>(null);
+  const all = items ?? [];
+  const visible = filter === "all" ? all : all.filter((item) => item.direction === filter);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, [visible.length, agent.id]);
+
+  const title = (item: ConversationItem) => {
+    const counterpart = partyName(item.counterpart);
+    switch (item.kind) {
+      case "createAgent":
+        return item.direction === "sent"
+          ? t("conversation.createdSent", { name: item.text })
+          : t("conversation.createdReceived", { name: counterpart });
+      case "stopped":
+        return t("conversation.stopped");
+      case "approved":
+        return t("conversation.approved", { subject: item.text });
+      case "denied":
+        return t("conversation.denied", { subject: item.text });
+      default: {
+        const direction = item.direction === "sent" ? t("conversation.to", { name: counterpart }) : t("conversation.from", { name: counterpart });
+        return `${t(`conversation.kind.${item.kind}`)}, ${direction}`;
+      }
+    }
+  };
+
+  const hasBody = (item: ConversationItem) =>
+    item.kind === "message" || item.kind === "sendTask" || item.kind === "returnResult" || item.kind === "askParent" || item.kind === "consult";
+
+  return (
+    <div className="ed-conversation">
+      <Segmented<PanelFilter>
+        label={t("panel.conversation")}
+        hideLabel
+        value={filter}
+        onChange={(value) => runtime.view.setPanelFilter(value)}
+        options={[
+          { value: "all", label: t("panel.filter.all") },
+          { value: "received", label: t("panel.filter.received") },
+          { value: "sent", label: t("panel.filter.sent") },
+        ]}
+      />
+      {visible.length === 0 ? (
+        <p className="ed-empty">{all.length === 0 ? t("panel.empty") : t("panel.emptyFiltered")}</p>
+      ) : (
+        <ol ref={listRef} className="ed-conversation__list">
+          {visible.map((item) => {
+            const visual = itemVisual(item);
+            const Icon = visual.icon;
+            return (
+              <li key={item.id} className="ed-item" data-direction={item.direction} data-kind={item.kind}>
+                <span className="ed-item__icon" style={visual.color ? { color: visual.color } : undefined}>
+                  <Icon aria-hidden="true" />
+                </span>
+                <div className="ed-item__content">
+                  <div className="ed-item__head">
+                    <span className="ed-item__title">{title(item)}</span>
+                    <time className="ed-item__time" dateTime={new Date(item.at).toISOString()} title={format.absoluteTime(item.at)}>
+                      {format.relativeTime(item.at, now)}
+                    </time>
+                  </div>
+                  {hasBody(item) && item.text ? <p className="ed-item__text">{item.text}</p> : null}
+                  {item.attachments.length > 0 ? (
+                    <ul className="ed-item__attachments">
+                      {item.attachments.map((attachment) => (
+                        <li key={attachment.id} className="ed-attachment ed-attachment--static">
+                          <File aria-hidden="true" />
+                          <span className="ed-attachment__name">{attachment.name}</span>
+                          {attachment.size !== null ? <span className="ed-attachment__size">{format.bytes(attachment.size)}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function DetailsView({ agent }: { readonly agent: Agent }) {
+  const { t, text, format } = useI18n();
+  const ratio = agent.credit.granted > 0 ? Math.max(0, Math.min(1, agent.credit.remaining / agent.credit.granted)) : 0;
+  const overBudget = agent.state === "overBudget" || agent.credit.remaining <= 0;
+  return (
+    <div className="ed-details">
+      <dl className="ed-details__list">
+        <div className="ed-details__row">
+          <dt>{t("panel.model")}</dt>
+          <dd>
+            <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={14} />
+            <span>{agent.model.name}</span>
+          </dd>
+        </div>
+        <div className="ed-details__row">
+          <dt>{t("panel.runsThrough")}</dt>
+          <dd>{agent.harness ? agent.harness.name : t("panel.apiKey")}</dd>
+        </div>
+        <div className="ed-details__row">
+          <dt>{t("panel.folder")}</dt>
+          <dd className="ed-mono">{agent.folder ?? t("node.noFolder")}</dd>
+        </div>
+        <div className="ed-details__row">
+          <dt>{t("panel.credit")}</dt>
+          <dd className="ed-details__meter-cell">
+            <span className={overBudget ? "ed-chip ed-chip--danger" : "ed-tabular"}>
+              {overBudget ? t("state.overBudget") : t("credit.of", { remaining: format.credits(agent.credit.remaining), granted: format.credits(agent.credit.granted) })}
+            </span>
+            <span className="ed-meter" aria-hidden="true">
+              <span className="ed-meter__fill" style={{ transform: `scaleX(${ratio})` }} data-low={ratio < 0.2 || undefined} />
+            </span>
+          </dd>
+        </div>
+        <div className="ed-details__row">
+          <dt>{t("panel.context")}</dt>
+          <dd className="ed-details__meter-cell">
+            <span className="ed-tabular">{t("panel.contextUsed", { percent: format.fraction(agent.contextUsage) })}</span>
+            <span className="ed-meter" aria-hidden="true">
+              <span className="ed-meter__fill ed-meter__fill--neutral" style={{ transform: `scaleX(${agent.contextUsage})` }} />
+            </span>
+          </dd>
+        </div>
+        <div className="ed-details__row">
+          <dt>{t("panel.permissions")}</dt>
+          <dd>{t(`permission.mode.${agent.permissionMode}`)}</dd>
+        </div>
+        <div className="ed-details__row">
+          <dt>{t("panel.delegation")}</dt>
+          <dd>{t("panel.delegationDepth", { count: agent.delegationDepth })}</dd>
+        </div>
+        <div className="ed-details__row">
+          <dt>{t("panel.origin")}</dt>
+          <dd>{t(`panel.originKind.${agent.origin}`)}</dd>
+        </div>
+      </dl>
+      {agent.harness ? (
+        <div className="ed-details__harness">
+          <p>{t("harness.note", { name: agent.harness.name })}</p>
+          <ul>
+            {agent.harness.degraded.map((item) => (
+              <li key={item.key}>{text(item)}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
+  );
+}

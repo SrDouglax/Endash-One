@@ -1,0 +1,419 @@
+import {
+  Background,
+  ConnectionMode,
+  ReactFlow,
+  useReactFlow,
+  type NodeChangeset,
+  type OnConnect,
+  type OnConnectEnd,
+} from "@xyflow/react";
+import { Maximize, Minus, Plus, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import type { AgentId } from "../../data/types";
+import type { LayoutResult, Size } from "../../layout/TreeLayout";
+import { TreeNavigator, type NavigationKey } from "../../layout/TreeNavigator";
+import { useI18n, useMotionSnapshot, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
+import { AgentGraph } from "../../state/AgentGraph";
+import type { Point, Pulse } from "../../state/ViewStore";
+import { Button, IconButton } from "../common/Button";
+import type { PulseView } from "./ActionPulse";
+import { ConsultEdge, TreeEdge, type ConsultFlowEdge, type TreeFlowEdge } from "./AgentEdges";
+import { AgentNode, CompactNode, MainNode, type AgentFlowNode, type CompactFlowNode, type MainFlowNode } from "./AgentNode";
+import { CanvasContext, type CanvasApi } from "./CanvasContext";
+import { CanvasMenu } from "./CanvasMenu";
+
+type FlowNode = AgentFlowNode | CompactFlowNode | MainFlowNode;
+type FlowEdge = TreeFlowEdge | ConsultFlowEdge;
+
+const nodeTypes = { main: MainNode, agent: AgentNode, compact: CompactNode };
+const edgeTypes = { tree: TreeEdge, consult: ConsultEdge };
+
+function pulseRoutes(pulses: readonly Pulse[], layout: LayoutResult, graph: AgentGraph) {
+  const routes = new Map<string, PulseView[]>();
+  const push = (edgeId: string, view: PulseView) => {
+    const list = routes.get(edgeId) ?? [];
+    list.push(view);
+    routes.set(edgeId, list);
+  };
+  for (const pulse of pulses) {
+    const from = layout.anchor(pulse.from);
+    const to = layout.anchor(pulse.to);
+    if (!from || !to || from === to) continue;
+    if (pulse.kind === "consult") {
+      push(`consult:${[from, to].sort().join(":")}`, { id: pulse.id, kind: pulse.kind, reverse: from > to });
+      continue;
+    }
+    if (graph.parent(to) === from) push(`tree:${to}`, { id: pulse.id, kind: pulse.kind, reverse: false });
+    else if (graph.parent(from) === to) push(`tree:${from}`, { id: pulse.id, kind: pulse.kind, reverse: true });
+  }
+  return routes;
+}
+
+export function AgentCanvas() {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const { reduced } = useMotionSnapshot();
+  const { tokens } = useThemeSnapshot();
+  const flow = useReactFlow<FlowNode, FlowEdge>();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const agents = useWorkspace((state) => state.agents);
+  const agentOrder = useWorkspace((state) => state.agentOrder);
+  const mainAgentId = useWorkspace((state) => state.mainAgentId);
+  const links = useWorkspace((state) => state.links);
+  const branchModes = useView((state) => state.branchModes);
+  const pinned = useView((state) => state.pinned);
+  const departing = useView((state) => state.departing);
+  const pulses = useView((state) => state.pulses);
+  const connectingFrom = useView((state) => state.connectingFrom);
+  const selectedAgentId = useView((state) => state.selectedAgentId);
+
+  const [dragging, setDragging] = useState<ReadonlyMap<AgentId, Point>>(new Map());
+  const [sizes, setSizes] = useState<ReadonlyMap<AgentId, Size>>(new Map());
+  const firstMeasure = useRef(new Set<AgentId>());
+
+  const graphSource = useMemo(() => {
+    const merged = { ...departing, ...agents };
+    const order = [...agentOrder, ...Object.keys(departing).filter((id) => !agents[id])];
+    return { agents: merged, agentOrder: order, mainAgentId };
+  }, [agents, agentOrder, departing, mainAgentId]);
+  const graph = AgentGraph.of(graphSource);
+  const layout = useMemo(
+    () => runtime.layout.compute(graph, branchModes, pinned, sizes),
+    [runtime, graph, branchModes, pinned, sizes],
+  );
+
+  useEffect(() => {
+    const targets = new Map<AgentId, Point>();
+    for (const [id, box] of layout.boxes) targets.set(id, { x: box.x, y: box.y });
+    const immediate = new Set(firstMeasure.current);
+    firstMeasure.current.clear();
+    runtime.animator.update(targets, { animate: !reduced, immediate });
+  }, [runtime, layout, reduced]);
+
+  const frame = useSyncExternalStore(runtime.animator.subscribe, runtime.animator.getSnapshot);
+
+  const focusAgent = useCallback((agentId: AgentId) => {
+    runtime.view.focus(agentId);
+    requestAnimationFrame(() => {
+      containerRef.current?.querySelector<HTMLElement>(`[data-agent-id="${CSS.escape(agentId)}"]`)?.focus({ preventScroll: true });
+    });
+  }, [runtime]);
+
+  const reveal = useCallback(
+    (agentId: AgentId) => {
+      const box = layout.boxes.get(agentId);
+      const container = containerRef.current;
+      if (!box || !container) return;
+      const viewport = flow.getViewport();
+      const rect = container.getBoundingClientRect();
+      const left = box.x * viewport.zoom + viewport.x;
+      const top = box.y * viewport.zoom + viewport.y;
+      const right = left + box.width * viewport.zoom;
+      const bottom = top + box.height * viewport.zoom;
+      const margin = 48;
+      const outside = left < margin || top < margin || right > rect.width - margin || bottom > rect.height - 160;
+      if (!outside) return;
+      void flow.setCenter(box.x + box.width / 2, box.y + box.height / 2, {
+        zoom: viewport.zoom,
+        duration: reduced ? 0 : tokens.motion.durationLayout,
+      });
+    },
+    [flow, layout, reduced, tokens],
+  );
+
+  const api: CanvasApi = useMemo(
+    () => ({
+      graph,
+      layout,
+      focusAgent,
+      reveal,
+      navigate: (from: AgentId, key: NavigationKey) => {
+        const outcome = new TreeNavigator(graph, layout).move(from, key);
+        if (outcome.kind === "focus") {
+          focusAgent(outcome.agentId);
+          reveal(outcome.agentId);
+        } else if (outcome.kind === "expand") {
+          runtime.view.setBranchMode(outcome.agentId, "expanded");
+        } else if (outcome.kind === "collapse") {
+          runtime.view.setBranchMode(outcome.agentId, "collapsed");
+        }
+      },
+      openActions: (agentId: AgentId, anchor: DOMRect) => {
+        const screen = { x: anchor.left + 24, y: anchor.top + 24 };
+        runtime.view.openMenu({ kind: "actions", screen, flow: flow.screenToFlowPosition(screen), agentId });
+      },
+    }),
+    [graph, layout, focusAgent, reveal, runtime, flow],
+  );
+
+  const revealRequest = useView((state) => state.revealRequest);
+  const handledReveal = useRef(0);
+  useEffect(() => {
+    if (!revealRequest || handledReveal.current === revealRequest.nonce) return;
+    if (!layout.boxes.has(revealRequest.agentId)) return;
+    handledReveal.current = revealRequest.nonce;
+    const box = layout.boxes.get(revealRequest.agentId);
+    if (box) {
+      const viewport = flow.getViewport();
+      void flow.setCenter(box.x + box.width / 2, box.y + box.height / 2, {
+        zoom: viewport.zoom,
+        duration: reduced ? 0 : tokens.motion.durationLayout,
+      });
+    }
+    focusAgent(revealRequest.agentId);
+  }, [revealRequest, layout, flow, reduced, tokens, focusAgent]);
+
+  const siblingsInfo = useCallback(
+    (id: AgentId) => {
+      const siblings = graph.siblings(id).filter((sibling) => layout.boxes.has(sibling));
+      return { setSize: siblings.length, posInSet: siblings.indexOf(id) + 1 };
+    },
+    [graph, layout],
+  );
+
+  const nodes: FlowNode[] = useMemo(() => {
+    const result: FlowNode[] = [];
+    for (const [id, box] of layout.boxes) {
+      const position = dragging.get(id) ?? frame.positions.get(id) ?? { x: box.x, y: box.y };
+      const children = graph.children(id);
+      const data = {
+        agentId: id,
+        departing: Boolean(departing[id]) && !agents[id],
+        hiddenCount: layout.hiddenCounts.get(id) ?? 0,
+        depth: box.depth,
+        hasChildren: children.length > 0,
+        expanded: children.length > 0 && (branchModes[id] ?? "expanded") !== "collapsed",
+        isMain: id === mainAgentId,
+        ...siblingsInfo(id),
+      };
+      const base = {
+        id,
+        position,
+        data,
+        draggable: box.variant !== "compact",
+        dragHandle: ".ed-drag-handle",
+        selectable: false,
+        focusable: false,
+        selected: id === selectedAgentId,
+        className: frame.animating.has(id) ? "ed-animating" : undefined,
+        ...(sizes.has(id) ? { measured: sizes.get(id) } : {}),
+      };
+      result.push({ ...base, type: box.variant === "main" ? "main" : box.variant === "full" ? "agent" : "compact" } as FlowNode);
+    }
+    return result;
+  }, [layout, frame, dragging, graph, departing, agents, branchModes, mainAgentId, siblingsInfo, selectedAgentId, sizes]);
+
+  const edges: FlowEdge[] = useMemo(() => {
+    const routes = pulseRoutes(pulses, layout, graph);
+    const result: FlowEdge[] = [];
+    for (const [id, box] of layout.boxes) {
+      const parentId = graph.parent(id);
+      if (!parentId || !layout.has(parentId)) continue;
+      result.push({
+        id: `tree:${id}`,
+        type: "tree",
+        source: parentId,
+        target: id,
+        sourceHandle: "out",
+        targetHandle: "in",
+        selectable: false,
+        focusable: false,
+        data: { pulses: routes.get(`tree:${id}`) ?? [], shape: box.hangs ?? "fan" },
+      });
+    }
+    const seen = new Set<string>();
+    for (const link of links) {
+      const from = layout.anchor(link.from);
+      const to = layout.anchor(link.to);
+      if (!from || !to || from === to) continue;
+      const key = `consult:${[from, to].sort().join(":")}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const [source, target] = [from, to].sort() as [AgentId, AgentId];
+      result.push({
+        id: key,
+        type: "consult",
+        source,
+        target,
+        sourceHandle: "link",
+        targetHandle: "in",
+        zIndex: 1,
+        selectable: false,
+        focusable: false,
+        data: { pulses: routes.get(key) ?? [] },
+      });
+    }
+    return result;
+  }, [layout, graph, links, pulses]);
+
+  const onNodesChange = useCallback(
+    (changes: NodeChangeset<FlowNode>) => {
+      const measuredNow = new Map<AgentId, Size>();
+      for (const change of changes) {
+        if (change.type === "dimensions" && change.dimensions) {
+          measuredNow.set(change.id, { width: change.dimensions.width, height: change.dimensions.height });
+        }
+        if (change.type === "position" && change.position) {
+          const position = change.position;
+          if (change.dragging) {
+            setDragging((current) => new Map(current).set(change.id, position));
+          } else {
+            runtime.animator.place(change.id, position);
+            runtime.view.pin(change.id, position);
+            setDragging((current) => {
+              const next = new Map(current);
+              next.delete(change.id);
+              return next;
+            });
+          }
+        }
+      }
+      if (measuredNow.size > 0) {
+        setSizes((current) => {
+          let changed = false;
+          const next = new Map(current);
+          for (const [id, size] of measuredNow) {
+            const previous = current.get(id);
+            if (previous && Math.abs(previous.width - size.width) < 1 && Math.abs(previous.height - size.height) < 1) continue;
+            if (!previous) firstMeasure.current.add(id);
+            next.set(id, size);
+            changed = true;
+          }
+          return changed ? next : current;
+        });
+      }
+    },
+    [runtime],
+  );
+
+  const onNodeDragStop = useCallback(
+    (_event: unknown, node: FlowNode) => {
+      runtime.view.pin(node.id, node.position);
+      runtime.animator.place(node.id, node.position);
+      setDragging(new Map());
+    },
+    [runtime],
+  );
+
+  const onNodeClick = useCallback(
+    (_event: MouseEvent, node: FlowNode) => {
+      const from = runtime.view.state.connectingFrom;
+      if (from) {
+        void runtime.controller.connect(from, node.id);
+        return;
+      }
+      runtime.view.select(node.id);
+    },
+    [runtime],
+  );
+
+  const onPaneContextMenu = useCallback(
+    (event: MouseEvent | globalThis.MouseEvent) => {
+      event.preventDefault();
+      const screen = { x: event.clientX, y: event.clientY };
+      runtime.view.openMenu({ kind: "actions", screen, flow: flow.screenToFlowPosition(screen), agentId: null });
+    },
+    [runtime, flow],
+  );
+
+  const onNodeContextMenu = useCallback(
+    (event: MouseEvent, node: FlowNode) => {
+      event.preventDefault();
+      const screen = { x: event.clientX, y: event.clientY };
+      runtime.view.openMenu({ kind: "actions", screen, flow: flow.screenToFlowPosition(screen), agentId: node.id });
+    },
+    [runtime, flow],
+  );
+
+  const onConnect: OnConnect = useCallback(
+    (connection) => {
+      if (connection.source && connection.target) void runtime.controller.connect(connection.source, connection.target);
+    },
+    [runtime],
+  );
+
+  const onConnectEnd: OnConnectEnd = useCallback(
+    (event, state) => {
+      if (state.isValid || !state.fromNode) return;
+      const point = "changedTouches" in event ? event.changedTouches[0] : event;
+      if (!point) return;
+      const element = document.elementFromPoint(point.clientX, point.clientY)?.closest<HTMLElement>("[data-agent-id]");
+      const target = element?.dataset.agentId;
+      if (target && target !== state.fromNode.id) void runtime.controller.connect(state.fromNode.id, target);
+    },
+    [runtime],
+  );
+
+  const fitted = useRef(false);
+  useEffect(() => {
+    if (fitted.current || layout.boxes.size === 0 || sizes.size < layout.boxes.size) return;
+    fitted.current = true;
+    requestAnimationFrame(() => void flow.fitView({ padding: "8%", maxZoom: 1 }));
+  }, [layout, flow, sizes]);
+
+  const connectingAgent = connectingFrom ? agents[connectingFrom] : undefined;
+
+  return (
+    <CanvasContext.Provider value={api}>
+      <div className="ed-canvas" ref={containerRef} data-connecting={connectingFrom ? true : undefined}>
+        <p id="ed-canvas-help" className="ed-visually-hidden">
+          {t("canvas.description")}
+        </p>
+        <ReactFlow<FlowNode, FlowEdge>
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          onNodesChange={onNodesChange}
+          onNodeDragStop={onNodeDragStop}
+          onNodeClick={onNodeClick}
+          onNodeContextMenu={onNodeContextMenu}
+          onPaneContextMenu={onPaneContextMenu}
+          onPaneClick={() => {
+            runtime.view.closeMenu();
+            runtime.view.stopConnecting();
+          }}
+          onConnect={onConnect}
+          onConnectEnd={onConnectEnd}
+          connectionMode={ConnectionMode.Loose}
+          nodesFocusable={false}
+          edgesFocusable={false}
+          disableKeyboardA11y
+          deleteKeyCode={null}
+          selectionKeyCode={null}
+          multiSelectionKeyCode={null}
+          elementsSelectable={false}
+          zoomOnDoubleClick={false}
+          minZoom={0.3}
+          maxZoom={1.6}
+          proOptions={{ hideAttribution: true }}
+          role="tree"
+          aria-label={t("canvas.label")}
+          aria-describedby="ed-canvas-help"
+        >
+          <Background gap={24} size={1.2} color="var(--ed-color-canvas-dot)" />
+        </ReactFlow>
+        <div className="ed-zoom" role="group" aria-label={t("zoom.fit")}>
+          <IconButton icon={Minus} label={t("zoom.zoomOut")} tooltipSide="top" onClick={() => void flow.zoomOut({ duration: reduced ? 0 : 200 })} />
+          <IconButton icon={Plus} label={t("zoom.zoomIn")} tooltipSide="top" onClick={() => void flow.zoomIn({ duration: reduced ? 0 : 200 })} />
+          <IconButton
+            icon={Maximize}
+            label={t("zoom.fit")}
+            tooltipSide="top"
+            onClick={() => void flow.fitView({ padding: "8%", maxZoom: 1, duration: reduced ? 0 : tokens.motion.durationLayout })}
+          />
+        </div>
+        {connectingAgent ? (
+          <div className="ed-connect-hint" role="status">
+            <span>{t("canvas.connectHint", { name: connectingAgent.name })}</span>
+            <Button size="sm" tone="ghost" icon={X} onClick={() => runtime.view.stopConnecting()}>
+              {t("canvas.cancel")}
+            </Button>
+          </div>
+        ) : null}
+        <CanvasMenu />
+      </div>
+    </CanvasContext.Provider>
+  );
+}

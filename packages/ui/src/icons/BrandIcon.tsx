@@ -1,0 +1,51 @@
+import type { CSSProperties } from "react";
+import type { BrandMark } from "./brandMarks";
+
+export interface BrandIconProps {
+  readonly mark: BrandMark;
+  readonly size?: number;
+  readonly decorative?: boolean;
+}
+
+export function BrandIcon({ mark, size = 16, decorative = true }: BrandIconProps) {
+  const label = decorative ? undefined : mark.name;
+  if (!mark.src) {
+    return (
+      <span
+        className="ed-brand ed-brand--placeholder"
+        data-placeholder={`missing-official-mark-${mark.name.toLowerCase()}`}
+        style={{ width: size, height: size }}
+        role={decorative ? undefined : "img"}
+        aria-label={label}
+        aria-hidden={decorative || undefined}
+      />
+    );
+  }
+  if (mark.monochrome) {
+    const style: CSSProperties = {
+      width: size,
+      height: size,
+      maskImage: `url("${mark.src}")`,
+      WebkitMaskImage: `url("${mark.src}")`,
+    };
+    return (
+      <span
+        className="ed-brand ed-brand--mono"
+        style={style}
+        role={decorative ? undefined : "img"}
+        aria-label={label}
+        aria-hidden={decorative || undefined}
+      />
+    );
+  }
+  return (
+    <img
+      className="ed-brand"
+      src={mark.src}
+      width={size}
+      height={size}
+      alt={decorative ? "" : mark.name}
+      draggable={false}
+    />
+  );
+}
