@@ -210,6 +210,8 @@ export const ptBR = {
     showInTree: "Mostrar {name} na árvore",
     more: { one: "Mais {count} pedido", other: "Mais {count} pedidos" },
     showFewer: "Mostrar menos",
+    count: { one: "{count} pedido", other: "{count} pedidos" },
+    summon: "Abrir o pedido de {name}",
     shortcuts: "Aperte A para aprovar ou N para negar. Ctrl Shift A traz você até aqui.",
     arrived: "{name} precisa da sua aprovação. {kind}",
     noticeTitle: "{name} precisa da sua aprovação",

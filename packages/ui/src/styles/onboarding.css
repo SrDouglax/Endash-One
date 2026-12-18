@@ -134,10 +134,28 @@
   pointer-events: none;
 }
 
+.ed-onboarding__veil {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 32px;
+  background: linear-gradient(transparent, var(--ed-color-canvas));
+  opacity: 0;
+  transition: opacity var(--ed-duration-micro) var(--ed-ease-out);
+  pointer-events: none;
+}
+
 @container scroll-state(stuck: bottom) {
-  .ed-onboarding__cut {
+  .ed-onboarding__cut,
+  .ed-onboarding__veil {
     opacity: 1;
   }
+}
+
+.ed-onboarding .ed-collapse__inner {
+  scroll-margin-top: 96px;
+  scroll-margin-bottom: 128px;
 }
 
 .ed-onboarding__back {
@@ -521,11 +539,11 @@
   }
 }
 
-.ed-onboarding__footer[data-intro] > :not(.ed-onboarding__cut) {
+.ed-onboarding__footer[data-intro] > :not(.ed-onboarding__cut, .ed-onboarding__veil) {
   animation: ed-footer-in 360ms var(--ed-ease-out) 760ms both;
 }
 
-[data-motion="reduced"] .ed-onboarding__footer[data-intro] > :not(.ed-onboarding__cut) {
+[data-motion="reduced"] .ed-onboarding__footer[data-intro] > :not(.ed-onboarding__cut, .ed-onboarding__veil) {
   animation-name: ed-fade-in;
 }
 

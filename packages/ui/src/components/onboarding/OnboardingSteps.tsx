@@ -155,7 +155,7 @@ export function PermissionsStep() {
           detail={t("onboarding.permissions.limitDetail")}
           onChange={setLimited}
         />
-        <Collapse open={limited} gap={12}>
+        <Collapse open={limited} gap={12} reveal>
           <div className="ed-form__row ed-onboarding__spend">
               <label className="ed-field">
                 <span className="ed-field__label">{t("onboarding.permissions.limitAmount")}</span>

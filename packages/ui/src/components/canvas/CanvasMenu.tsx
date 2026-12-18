@@ -10,7 +10,7 @@ import {
   type LucideIcon,
   Unlink,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Agent, BudgetPresetId } from "../../data/types";
 import { useI18n, useProviders, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
@@ -56,18 +56,23 @@ export function CanvasMenu() {
   const { ref, position } = usePlacement(menu);
   const { tokens } = useThemeSnapshot();
   useDismiss(ref, menu !== null, close);
-  if (!menu) return null;
   return (
-    <motion.div
-      ref={ref}
-      className="ed-popover ed-canvas-menu"
-      style={{ left: position?.left ?? menu.screen.x, top: position?.top ?? menu.screen.y, visibility: position ? "visible" : "hidden" }}
-      initial={{ opacity: 0, scale: 0.97, y: -4 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{ duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut }}
-    >
-      {menu.kind === "actions" ? <ActionList menu={menu} /> : <CreateAgentForm menu={menu} />}
-    </motion.div>
+    <AnimatePresence>
+      {menu ? (
+        <motion.div
+          key="menu"
+          ref={ref}
+          className="ed-popover ed-canvas-menu"
+          style={{ left: position?.left ?? menu.screen.x, top: position?.top ?? menu.screen.y, visibility: position ? "visible" : "hidden" }}
+          initial={{ opacity: 0, scale: 0.97, y: -4 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.08, ease: tokens.motion.easeIn } }}
+          transition={{ opacity: { duration: 0.06, ease: tokens.motion.easeOut }, default: { duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut } }}
+        >
+          {menu.kind === "actions" ? <ActionList menu={menu} /> : <CreateAgentForm menu={menu} />}
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
   );
 }
 

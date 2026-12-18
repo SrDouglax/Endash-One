@@ -1,4 +1,3 @@
-import { ApprovalStack } from "../approvals/ApprovalStack";
 import { Boxes, Brain, Cable, Compass, FolderInput, GitBranch, History, Lock, PlugZap, Puzzle, ShieldCheck, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useI18n, useRuntime, useView } from "../../runtime/context";
@@ -89,12 +88,11 @@ export function SettingsDialog() {
             {t("settings.setupAgain")}
           </button>
         </nav>
-        <div id="ed-settings-panel" role="tabpanel" aria-labelledby={`ed-settings-tab-${active?.id ?? "providers"}`} className="ed-settings__panel">
+        <div id="ed-settings-panel" role="tabpanel" aria-labelledby={`ed-settings-tab-${active?.id ?? "providers"}`} className="ed-settings__panel ed-scroll-fade">
           {section !== null && active ? <div key={active.id}>{active.view()}</div> : null}
         </div>
         <IconButton className="ed-settings__close" icon={X} label={t("settings.close")} onClick={close} tooltipSide="left" />
       </div>
-      <ApprovalStack placement="modal" />
     </Dialog>
   );
 }

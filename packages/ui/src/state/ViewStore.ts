@@ -146,7 +146,7 @@ export class ViewStore {
   }
 
   focusApproval(id: string): void {
-    this.api.setState({ approvalFocus: { id, nonce: (this.state.approvalFocus?.nonce ?? 0) + 1 }, settings: null, menu: null });
+    this.api.setState({ approvalFocus: { id, nonce: (this.state.approvalFocus?.nonce ?? 0) + 1 }, menu: null });
   }
 
   draft(agentId: AgentId): ComposerDraft {

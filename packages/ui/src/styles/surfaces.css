@@ -945,9 +945,100 @@ button.ed-approval__name:hover span {
 .ed-approvals--modal {
   position: fixed;
   z-index: 60;
-  right: var(--ed-space-5);
-  bottom: var(--ed-space-5);
-  max-height: calc(100vh - 2 * var(--ed-space-5));
+  right: var(--ed-space-4);
+  bottom: var(--ed-space-4);
+  max-height: calc(100vh - 2 * var(--ed-space-4));
+}
+
+.ed-approvals:not(.ed-approvals--modal) > .ed-approvals__full {
+  display: contents;
+}
+
+.ed-approvals--modal > .ed-approvals__full {
+  display: grid;
+  align-content: end;
+  justify-items: end;
+  gap: var(--ed-space-3);
+  width: 100%;
+  min-height: 0;
+  max-height: calc(100vh - 2 * var(--ed-space-4));
+}
+
+.ed-dialog:has(.ed-dialog[open]) > .ed-approvals--modal,
+:root:has(.ed-dialog[open]) .ed-stage .ed-approvals {
+  visibility: hidden;
+}
+
+.ed-approvals__compact {
+  display: flex;
+  align-items: center;
+  gap: var(--ed-space-2);
+  max-width: 100%;
+  min-height: 48px;
+  padding: 6px 8px 6px 12px;
+  border-left: 4px solid var(--ed-color-state-waiting);
+  background: var(--ed-color-surface-raised);
+  box-shadow: var(--ed-shadow-floating);
+}
+
+.ed-approvals__summon {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--ed-space-2);
+  min-width: 0;
+  height: 32px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--ed-color-text);
+  font: inherit;
+  font-size: var(--ed-type-size-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.ed-approvals__count {
+  flex: none;
+  font-weight: var(--ed-type-weight-medium);
+}
+
+.ed-approvals__who {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--ed-color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-approvals__summon:hover .ed-approvals__count {
+  text-decoration: underline;
+  text-decoration-color: var(--ed-color-border-strong);
+  text-underline-offset: 3px;
+}
+
+.ed-approvals__quick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid var(--ed-color-border);
+  background: transparent;
+  color: var(--ed-color-text);
+  font: inherit;
+  font-size: var(--ed-type-size-small);
+  cursor: pointer;
+}
+
+.ed-approvals__quick:hover {
+  border-color: var(--ed-color-border-strong);
+}
+
+.ed-approvals__summon:focus-visible,
+.ed-approvals__quick:focus-visible {
+  outline: 2px solid var(--ed-color-focus);
+  outline-offset: 2px;
 }
 
 .ed-conversation__earlier {

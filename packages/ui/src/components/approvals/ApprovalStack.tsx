@@ -1,11 +1,12 @@
 import { Check, FileText, Globe, GitMerge, Lock, SquareTerminal, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useRef, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { ApprovalKind, ApprovalRequest } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { PROVIDER_MARKS } from "../../icons/brandMarks";
 import { useI18n, useMotionSnapshot, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
+import { SETTLE } from "../../motion/presets";
 import { Button } from "../common/Button";
 
 export const APPROVAL_KIND_ICONS: Readonly<Record<ApprovalKind, LucideIcon>> = {
@@ -29,6 +30,8 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
   const regionRef = useRef<HTMLElement>(null);
   const holdsFocus = useRef(false);
   const hintId = useId();
+  const [summoned, setSummoned] = useState(false);
+  const compact = placement === "modal" && !summoned;
   const open = expanded && approvals.length > 1;
   const visible = open ? approvals : approvals.slice(0, 1);
   const hidden = approvals.length - visible.length;
@@ -37,8 +40,11 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
     if (approvals.length <= 1) runtime.view.setApprovalsExpanded(false);
   }, [approvals.length, runtime]);
 
+  const handled = useRef(focus?.nonce ?? 0);
   useEffect(() => {
-    if (!focus) return;
+    if (!focus || focus.nonce === handled.current) return;
+    handled.current = focus.nonce;
+    if (placement === "modal") setSummoned(true);
     const index = approvals.findIndex((approval) => approval.id === focus.id);
     if (index < 0) return;
     if (index > 0) runtime.view.setApprovalsExpanded(true);
@@ -56,7 +62,7 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
     };
     frame = requestAnimationFrame(attempt);
     return () => cancelAnimationFrame(frame);
-  }, [focus, approvals, runtime]);
+  }, [focus, approvals, runtime, placement]);
 
   useEffect(() => {
     if (!holdsFocus.current) return;
@@ -104,45 +110,117 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
         const next = event.relatedTarget as Node | null;
         if (event.currentTarget.contains(next)) return;
         runtime.view.highlight(null);
+        if (placement === "modal" && next) setSummoned(false);
         if (next) holdsFocus.current = false;
       }}
     >
       <p id={hintId} className="ed-visually-hidden">
         {t("approvals.shortcuts")}
       </p>
-      {approvals.length > 1 ? (
-        <button
-          type="button"
-          className="ed-approvals__toggle"
-          aria-expanded={open}
-          onClick={() => runtime.view.setApprovalsExpanded(!open)}
-        >
-          {open ? t("approvals.showFewer") : t("approvals.more", { count: hidden })}
-        </button>
-      ) : null}
-      <div className="ed-approvals__deck">
-        <ol className="ed-approvals__list">
-          <AnimatePresence initial={false}>
-            {visible.map((approval) => (
-              <ApprovalCard key={approval.id} approval={approval} />
-            ))}
-          </AnimatePresence>
-        </ol>
-        {!open && hidden > 0
-          ? Array.from({ length: Math.min(SHEETS, hidden) }, (_, index) => (
-              <motion.span
-                key={index}
-                className="ed-approvals__sheet"
-                aria-hidden="true"
-                initial={{ opacity: 0, y: 0 }}
-                animate={{ opacity: 1, y: -(index + 1) * 6 }}
-                transition={{ duration: reduced ? 0 : tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut }}
-                style={{ zIndex: -1 - index }}
-              />
-            ))
-          : null}
-      </div>
+      <AnimatePresence mode="wait" initial={false}>
+        {compact ? (
+          <CompactApprovals key="compact" approvals={approvals} onSummon={() => setSummoned(true)} />
+        ) : (
+          <motion.div
+            key="full"
+            className="ed-approvals__full"
+            initial={placement === "modal" ? { opacity: 0, y: reduced ? 0 : 12 } : false}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: reduced ? 0 : 8, transition: { duration: 0.1, ease: tokens.motion.easeIn } }}
+            transition={{ opacity: { duration: 0.12, ease: tokens.motion.easeOut }, y: reduced ? { duration: 0 } : SETTLE }}
+          >
+            {approvals.length > 1 ? (
+              <button
+                type="button"
+                className="ed-approvals__toggle"
+                aria-expanded={open}
+                onClick={() => runtime.view.setApprovalsExpanded(!open)}
+              >
+                {open ? t("approvals.showFewer") : t("approvals.more", { count: hidden })}
+              </button>
+            ) : null}
+            <div className="ed-approvals__deck">
+              <ol className="ed-approvals__list">
+                <AnimatePresence initial={false}>
+                  {visible.map((approval) => (
+                    <ApprovalCard key={approval.id} approval={approval} />
+                  ))}
+                </AnimatePresence>
+              </ol>
+              {!open && hidden > 0
+                ? Array.from({ length: Math.min(SHEETS, hidden) }, (_, index) => (
+                    <motion.span
+                      key={index}
+                      className="ed-approvals__sheet"
+                      aria-hidden="true"
+                      initial={{ opacity: 0, y: 0 }}
+                      animate={{ opacity: 1, y: -(index + 1) * 6 }}
+                      transition={{ duration: reduced ? 0 : tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut }}
+                      style={{ zIndex: -1 - index }}
+                    />
+                  ))
+                : null}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
+  );
+}
+
+function CompactApprovals({ approvals, onSummon }: { readonly approvals: readonly ApprovalRequest[]; readonly onSummon: () => void }) {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const { tokens } = useThemeSnapshot();
+  const { reduced } = useMotionSnapshot();
+  const top = approvals[0];
+  const agent = useWorkspace((state) => (top ? state.agents[top.agentId] : undefined));
+  const keyApprove = t("approvals.keyApprove");
+  const keyDeny = t("approvals.keyDeny");
+  if (!top) return null;
+  const name = agent?.name ?? t("app.removedAgent");
+  const summon = () => {
+    onSummon();
+    runtime.view.focusApproval(top.id);
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key.toLocaleLowerCase();
+    if (key === keyApprove.toLocaleLowerCase()) {
+      event.preventDefault();
+      void runtime.controller.approve(top.id);
+    } else if (key === keyDeny.toLocaleLowerCase()) {
+      event.preventDefault();
+      void runtime.controller.deny(top.id);
+    }
+  };
+  return (
+    <motion.div
+      className="ed-approvals__compact"
+      onKeyDown={onKeyDown}
+      initial={{ opacity: 0, y: reduced ? 0 : 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, y: reduced ? 0 : 6, transition: { duration: 0.1, ease: tokens.motion.easeIn } }}
+      transition={{ opacity: { duration: 0.12, ease: tokens.motion.easeOut }, y: reduced ? { duration: 0 } : SETTLE }}
+    >
+      <button type="button" className="ed-approvals__summon" aria-keyshortcuts="Control+Shift+A" aria-label={t("approvals.summon", { name })} onClick={summon}>
+        {agent ? <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={16} /> : null}
+        <span className="ed-approvals__count">{t("approvals.count", { count: approvals.length })}</span>
+        <span className="ed-approvals__who">{name}</span>
+      </button>
+      <button type="button" className="ed-approvals__quick" aria-keyshortcuts={keyApprove} onClick={() => void runtime.controller.approve(top.id)}>
+        {t("approvals.approve")}
+        <kbd className="ed-kbd" aria-hidden="true">
+          {keyApprove}
+        </kbd>
+      </button>
+      <button type="button" className="ed-approvals__quick" aria-keyshortcuts={keyDeny} onClick={() => void runtime.controller.deny(top.id)}>
+        {t("approvals.deny")}
+        <kbd className="ed-kbd" aria-hidden="true">
+          {keyDeny}
+        </kbd>
+      </button>
+    </motion.div>
   );
 }
 

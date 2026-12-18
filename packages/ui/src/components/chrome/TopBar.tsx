@@ -1,5 +1,5 @@
 import { Settings, Settings2, ShieldCheck, WifiOff } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useRef, useState, type MouseEvent } from "react";
 import { useConnectionState, useI18n, useMotionSnapshot, useOnboarding, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
@@ -108,6 +108,7 @@ function PermissionChip() {
         <span className="ed-visually-hidden">{t("permission.title")}</span>
         <span>{t(`permission.mode.${mode}`)}</span>
       </button>
+      <AnimatePresence>
       {open ? (
         <motion.div
           ref={popoverRef}
@@ -117,7 +118,8 @@ function PermissionChip() {
           aria-label={t("permission.title")}
           initial={{ opacity: 0, y: reduced ? 0 : -4 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut }}
+          exit={{ opacity: 0, y: reduced ? 0 : -2, transition: { duration: 0.08, ease: tokens.motion.easeIn } }}
+          transition={{ opacity: { duration: 0.06, ease: tokens.motion.easeOut }, y: { duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut } }}
         >
           <h2 className="ed-popover__title">{t(`permission.mode.${mode}`)}</h2>
           <p className="ed-popover__body">{t(`permission.detail.${mode}`)}</p>
@@ -136,6 +138,7 @@ function PermissionChip() {
           ) : null}
         </motion.div>
       ) : null}
+      </AnimatePresence>
     </div>
   );
 }
@@ -164,6 +167,7 @@ function DisplaySettings() {
         tooltipSide="left"
         onClick={() => setOpen(!open)}
       />
+      <AnimatePresence>
       {open ? (
         <motion.div
           ref={popoverRef}
@@ -173,7 +177,8 @@ function DisplaySettings() {
           aria-label={t("topBar.settings")}
           initial={{ opacity: 0, y: motionSnapshot.reduced ? 0 : -4 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: theme.tokens.motion.durationMicro / 1000, ease: theme.tokens.motion.easeOut }}
+          exit={{ opacity: 0, y: motionSnapshot.reduced ? 0 : -2, transition: { duration: 0.08, ease: theme.tokens.motion.easeIn } }}
+          transition={{ opacity: { duration: 0.06, ease: theme.tokens.motion.easeOut }, y: { duration: theme.tokens.motion.durationMicro / 1000, ease: theme.tokens.motion.easeOut } }}
         >
           <Segmented
             label={t("topBar.theme")}
@@ -190,6 +195,7 @@ function DisplaySettings() {
           <LanguagePicker label={t("topBar.language")} value={i18n.preference} onChange={(value) => runtime.i18n.setPreference(value)} />
         </motion.div>
       ) : null}
+      </AnimatePresence>
     </div>
   );
 }

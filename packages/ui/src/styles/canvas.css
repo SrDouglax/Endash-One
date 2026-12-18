@@ -101,6 +101,7 @@
   top: auto;
   left: auto;
   padding: 4px;
+  transform-origin: 0 0;
 }
 
 .ed-menu {

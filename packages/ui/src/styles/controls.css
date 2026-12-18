@@ -574,7 +574,7 @@
 
 .ed-dialog--lg {
   width: min(960px, calc(100vw - 48px));
-  height: min(680px, calc(100vh - 48px));
+  height: min(680px, calc(100vh - 136px));
 }
 
 .ed-dialog__surface {

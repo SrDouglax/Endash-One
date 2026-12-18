@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { ApprovalStack } from "../approvals/ApprovalStack";
 
 export interface DialogProps {
   readonly open: boolean;
@@ -65,6 +66,7 @@ export function Dialog({ open, title, onClose, children, size = "sm", role = "di
           {children}
         </div>
       ) : null}
+      {open ? <ApprovalStack placement="modal" /> : null}
     </dialog>
   );
 }

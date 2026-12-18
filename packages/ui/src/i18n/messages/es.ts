@@ -209,6 +209,8 @@ export const es = {
     keyDeny: "R",
     showInTree: "Mostrar {name} en el árbol",
     more: { one: "{count} solicitud más", other: "{count} solicitudes más" },
+    count: { one: "{count} solicitud", other: "{count} solicitudes" },
+    summon: "Abrir la solicitud de {name}",
     showFewer: "Mostrar menos",
     shortcuts: "Pulsa A para aprobar o R para rechazar. Ctrl Mayús A te trae aquí.",
     arrived: "{name} necesita tu aprobación. {kind}",

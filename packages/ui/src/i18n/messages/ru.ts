@@ -227,6 +227,13 @@ export const ru = {
       other: "Ещё {count} запроса",
     },
     showFewer: "Свернуть",
+    count: {
+      one: "{count} запрос",
+      few: "{count} запроса",
+      many: "{count} запросов",
+      other: "{count} запроса",
+    },
+    summon: "Открыть запрос от {name}",
     shortcuts: "Нажмите Д, чтобы одобрить, или Н, чтобы отклонить. Ctrl Shift A переводит сюда.",
     arrived: "{name} ждёт вашего одобрения. {kind}",
     noticeTitle: "{name} ждёт вашего одобрения",

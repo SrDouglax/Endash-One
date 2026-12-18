@@ -207,6 +207,8 @@ export const en = {
     showInTree: "Show {name} in the tree",
     more: { one: "{count} more request", other: "{count} more requests" },
     showFewer: "Show fewer",
+    count: { one: "{count} request", other: "{count} requests" },
+    summon: "Open the request from {name}",
     shortcuts: "Press A to approve or D to deny. Ctrl Shift A brings you here.",
     arrived: "{name} needs your approval. {kind}",
     noticeTitle: "{name} needs your approval",

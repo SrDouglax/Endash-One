@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotionConfig } from "motion/react";
-import type { CSSProperties, ReactNode } from "react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
 import { EASE_IN_OUT } from "./presets";
 
 const EASE_OUT_SOFT = [0.25, 0.1, 0.25, 1] as const;
@@ -25,11 +25,17 @@ export interface CollapseProps {
   readonly id?: string;
   readonly className?: string;
   readonly gap?: number;
+  readonly reveal?: boolean;
   readonly children: ReactNode;
 }
 
-export function Collapse({ open, id, className, gap = 0, children }: CollapseProps) {
+export function Collapse({ open, id, className, gap = 0, reveal = false, children }: CollapseProps) {
   const motionProps = useCollapse();
+  const innerRef = useRef<HTMLDivElement>(null);
+  const opening = useRef(false);
+  const follow = () => {
+    if (opening.current) innerRef.current?.scrollIntoView({ block: "nearest" });
+  };
   return (
     <AnimatePresence initial={false}>
       {open ? (
@@ -39,8 +45,18 @@ export function Collapse({ open, id, className, gap = 0, children }: CollapsePro
           className={["ed-collapse", className].filter(Boolean).join(" ")}
           style={{ "--ed-collapse-gap": `${gap}px` } as CSSProperties}
           {...motionProps}
+          onAnimationStart={(definition) => {
+            opening.current = reveal && definition === motionProps.animate;
+          }}
+          onUpdate={follow}
+          onAnimationComplete={() => {
+            follow();
+            opening.current = false;
+          }}
         >
-          <div className="ed-collapse__inner">{children}</div>
+          <div ref={innerRef} className="ed-collapse__inner">
+            {children}
+          </div>
         </motion.div>
       ) : null}
     </AnimatePresence>

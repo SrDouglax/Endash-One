@@ -161,6 +161,7 @@ export function Onboarding() {
           </AnimatePresence>
         </div>
         <footer className="ed-onboarding__footer" data-floor="" data-intro={intro || undefined}>
+          <span className="ed-onboarding__veil" aria-hidden="true" />
           <span className="ed-onboarding__cut" aria-hidden="true" />
           <Button tone="ghost" icon={ArrowLeft} className="ed-onboarding__back" hidden={index === 0} onClick={() => runtime.onboarding.back()}>
             {t("onboarding.back")}
