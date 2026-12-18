@@ -1036,7 +1036,6 @@ export const en = {
   },
   onboarding: {
     progress: "Step {step} of {total}",
-    later: "Finish later",
     back: "Back",
     skip: "Skip",
     continue: "Continue",

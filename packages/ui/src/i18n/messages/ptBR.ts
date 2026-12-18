@@ -1039,7 +1039,6 @@ export const ptBR = {
   },
   onboarding: {
     progress: "Passo {step} de {total}",
-    later: "Terminar depois",
     back: "Voltar",
     skip: "Pular",
     continue: "Continuar",

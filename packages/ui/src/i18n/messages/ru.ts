@@ -1107,7 +1107,6 @@ export const ru = {
   },
   onboarding: {
     progress: "Шаг {step} из {total}",
-    later: "Закончить позже",
     back: "Назад",
     skip: "Пропустить",
     continue: "Далее",

@@ -67,9 +67,6 @@ export function Onboarding() {
           <p className="ed-visually-hidden" aria-live="polite">
             {t("onboarding.progress", { step: index + 1, total: steps.length })}, {t(`onboarding.${step}.title`)}
           </p>
-          <Button size="sm" tone="ghost" onClick={() => runtime.onboarding.later()}>
-            {t("onboarding.later")}
-          </Button>
         </div>
         <div className="ed-onboarding__body">
           <AnimatePresence mode="wait" custom={direction} initial={false}>
