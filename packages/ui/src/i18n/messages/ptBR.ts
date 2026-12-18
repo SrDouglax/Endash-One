@@ -421,6 +421,9 @@ export const ptBR = {
       capabilities: "Recursos",
       input: "Entrada por 1M de tokens",
       output: "Saída por 1M de tokens",
+      inputShort: "Entrada",
+      outputShort: "Saída",
+      perMillion: "por 1M de tokens",
     },
     capability: {
       tools: "Ferramentas",

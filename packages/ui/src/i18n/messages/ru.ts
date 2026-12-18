@@ -462,6 +462,9 @@ export const ru = {
       capabilities: "Возможности",
       input: "Ввод за 1 млн токенов",
       output: "Вывод за 1 млн токенов",
+      inputShort: "Ввод",
+      outputShort: "Вывод",
+      perMillion: "за 1 млн токенов",
     },
     capability: {
       tools: "Инструменты",

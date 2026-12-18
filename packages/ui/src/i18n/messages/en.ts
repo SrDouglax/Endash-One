@@ -418,6 +418,9 @@ export const en = {
       capabilities: "Capabilities",
       input: "Input per 1M tokens",
       output: "Output per 1M tokens",
+      inputShort: "Input",
+      outputShort: "Output",
+      perMillion: "per 1M tokens",
     },
     capability: {
       tools: "Tools",

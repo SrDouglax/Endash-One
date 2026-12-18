@@ -8,6 +8,7 @@ import { Button } from "../common/Button";
 import { catalogToPicker, matchesQuery } from "../models/pickerModels";
 import { isSubscriptionHarness } from "../../data/subscriptionHarness";
 import { Select } from "../common/Select";
+import { ModelCapabilities } from "../models/ModelCapabilities";
 
 export function ModelsSection() {
   const runtime = useRuntime();
@@ -90,19 +91,27 @@ export function ModelsSection() {
       ) : (
         <div className="ed-models__table-wrap">
           <table className="ed-models__table">
+            <colgroup>
+              <col className="ed-models__col-name" />
+              <col className="ed-models__col-context" />
+              <col className="ed-models__col-caps" />
+              <col className="ed-models__col-price" />
+              <col className="ed-models__col-price" />
+            </colgroup>
             <thead>
               <tr>
                 <th scope="col">{t("models.column.name")}</th>
-                <th scope="col">{t("models.column.source")}</th>
                 <th scope="col" className="ed-num">
                   {t("models.column.context")}
                 </th>
                 <th scope="col">{t("models.column.capabilities")}</th>
-                <th scope="col" className="ed-num">
-                  {t("models.column.input")}
+                <th scope="col" className="ed-num" aria-label={t("models.column.input")}>
+                  <span className="ed-models__head">{t("models.column.inputShort")}</span>
+                  <span className="ed-models__head ed-models__head--unit">{t("models.column.perMillion")}</span>
                 </th>
-                <th scope="col" className="ed-num">
-                  {t("models.column.output")}
+                <th scope="col" className="ed-num" aria-label={t("models.column.output")}>
+                  <span className="ed-models__head">{t("models.column.outputShort")}</span>
+                  <span className="ed-models__head ed-models__head--unit">{t("models.column.perMillion")}</span>
                 </th>
               </tr>
             </thead>
@@ -112,26 +121,20 @@ export function ModelsSection() {
                 return (
                   <tr key={model.id}>
                     <th scope="row">
-                      <span className="ed-models__name">
+                      <span className="ed-models__name" title={model.name}>
                         <BrandIcon mark={PROVIDER_MARKS[model.provider]} size={16} />
-                        {model.name}
+                        <span className="ed-models__clip">{model.name}</span>
+                      </span>
+                      <span className="ed-models__source" title={model.source}>
+                        <span className="ed-models__source-mark">
+                          {model.harness ? <BrandIcon mark={HARNESS_MARKS[model.harness.id]} size={12} /> : null}
+                        </span>
+                        <span className="ed-models__clip">{model.source}</span>
                       </span>
                     </th>
+                    <td className="ed-num">{model.contextTokens ? format.compact(model.contextTokens) : <span className="ed-visually-hidden">{t("models.unknown")}</span>}</td>
                     <td>
-                      <span className="ed-models__source">
-                        {model.harness ? <BrandIcon mark={HARNESS_MARKS[model.harness.id]} size={14} /> : null}
-                        {model.source}
-                      </span>
-                    </td>
-                    <td className="ed-num">{model.contextTokens ? format.compact(model.contextTokens) : t("models.unknown")}</td>
-                    <td>
-                      <span className="ed-models__caps">
-                        {model.capabilities.map((capability) => (
-                          <span key={capability} className="ed-tag">
-                            {t(`models.capability.${capability}`)}
-                          </span>
-                        ))}
-                      </span>
+                      <ModelCapabilities capabilities={model.capabilities} />
                     </td>
                     <td className="ed-num">{price(model.inputPerMillion, included)}</td>
                     <td className="ed-num">{price(model.outputPerMillion, included)}</td>
