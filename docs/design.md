@@ -18,6 +18,16 @@ The visual and interaction rules of the interface. It complements [vision.md](vi
 - Clicking an agent opens a side panel on the right with its full context, what it received and sent, and a composer to talk to it.
 - The approval inbox gathers approval requests from all agents and highlights the requesting node in the tree.
 
+### Tree shape
+
+Sketch in [sketches/agent-tree.png](sketches/agent-tree.png).
+
+- The main agent is a wide node at the top, with its name and status line, and its composer built into the node itself.
+- Its direct subagents fan out below it on soft curved edges.
+- Deeper levels do not keep spreading sideways. A node's children stack vertically below it, indented, hanging from a straight rail on the left with short elbow connectors, like an outline.
+- Where there is room, a node's children can also stack in a column to its right.
+- Nodes size to their content, so a busy agent is larger than an idle one.
+
 ## Agent nodes
 
 Each node shows, at a glance,
