@@ -193,7 +193,7 @@ Usage is measured in platform credits, a single approximate unit of effort shown
 - **Codex.** Tokens weighted per model by an app table (output costs more than input, cache costs less). Whether Codex reports tokens on a ChatGPT subscription still needs a quick test (`codex exec --json`).
 - **No data from the provider.** Fall back to turns and time.
 
-**Global limit.** A global limit with a time window (day, month, or since the app started) lives in the protected core. You get a warning at 80%, and at the limit the app pauses and asks for your confirmation.
+**Global limit.** There is no limit by default. You can set a global limit with a time window (day, month, or since the app started), and it lives in the protected core. You get a warning at 80%, and at the limit the app pauses and asks for your confirmation.
 
 **Credit per delegation.** When an agent delegates, it can give the subagent credit, picking from presets (small, medium, large) within defaults you set. A child never gets more than its parent's remaining balance. Credit is granted per task, and what is left returns to the parent when each task finishes, so a reused subagent gets new credit for each new task.
 
