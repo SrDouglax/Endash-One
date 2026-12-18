@@ -18,6 +18,8 @@ export interface ColorTokens {
   readonly inverse: string;
   readonly block: string;
   readonly card: string;
+  readonly sidebar: string;
+  readonly sidebarField: string;
   readonly textOnBlock: string;
   readonly focus: string;
   readonly edge: string;
@@ -192,6 +194,8 @@ export const lightTheme: ThemeTokens = {
     inverse: "#0a0a0a",
     block: "#0a0a0a",
     card: "#f2f2f2",
+    sidebar: "#f5f5f5",
+    sidebarField: "#ffffff",
     textOnBlock: "#ffffff",
     focus: "#666666",
     edge: "#0a0a0a",
@@ -249,6 +253,8 @@ export const darkTheme: ThemeTokens = {
     inverse: "#f5f5f5",
     block: "#262626",
     card: "#131313",
+    sidebar: "#171717",
+    sidebarField: "#212121",
     textOnBlock: "#f5f5f5",
     focus: "#9a9a9a",
     edge: "#f5f5f5",

@@ -82,6 +82,8 @@
 
 .ed-rolling__value {
   display: inline-block;
+  grid-area: 1 / 1;
+  justify-self: end;
 }
 
 .ed-topbar__text-action {
@@ -390,7 +392,13 @@ button.ed-approval__name:hover span {
   width: 408px;
   max-width: 100%;
   border-left: 2px solid var(--ed-color-border-strong);
-  background: var(--ed-color-surface);
+  background: var(--ed-color-sidebar);
+}
+
+.ed-panel .ed-composer,
+.ed-panel .ed-button--secondary,
+.ed-panel .ed-attachment {
+  background: var(--ed-color-sidebar-field);
 }
 
 .ed-panel__inner {
