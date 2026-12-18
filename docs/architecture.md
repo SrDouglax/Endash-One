@@ -82,7 +82,7 @@ Claude Code runs through Anthropic's official Claude Agent SDK, and Codex throug
 
 ### ACP agents
 
-Any agent that speaks the Agent Client Protocol (ACP), such as OpenCode, Gemini CLI or Cursor's agent, connects through one generic ACP adapter instead of a new adapter per agent. These agents get the same treatment as harness agents, with a badge and the list of what degrades.
+Any agent that speaks the Agent Client Protocol (ACP), such as OpenCode or Cursor's agent, connects through one generic ACP adapter instead of a new adapter per agent. These agents get the same treatment as harness agents, with a badge and the list of what degrades.
 
 API providers go through the Vercel AI SDK, which already covers OpenAI, Anthropic, Google, OpenRouter and any OpenAI compatible API with one interface, including streaming, tool calls and token usage. Anything it does not cover is handled by passing provider-specific options through it, or by calling that provider's own API in a separate adapter exposed to agents as a tool.
 
