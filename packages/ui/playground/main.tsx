@@ -11,6 +11,7 @@ import {
   ProtocolBackend,
   WorkspaceRuntime,
 } from "../src";
+import { SoundPreference } from "../src/theme/SoundPreference";
 import { StatusGallery } from "./StatusGallery";
 import "./playground.css";
 
@@ -55,6 +56,7 @@ function createRuntime(): WorkspaceRuntime {
     services,
     window: frame,
     onboarding: params.has("onboarding") ? onboarding : undefined,
+    sound: new SoundPreference(params.get("sound") === "on" ? "on" : "off"),
     i18n,
   });
 }
