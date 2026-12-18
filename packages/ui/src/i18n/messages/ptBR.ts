@@ -10,6 +10,12 @@ export const ptBR = {
     retry: "Tentar de novo",
     you: "Você",
     removedAgent: "Um agente removido",
+    crash: {
+      title: "Esta parte não carregou",
+      appTitle: "Algo deu errado",
+      detail: "Seus agentes continuam rodando. Tente de novo e, se repetir, recarregue a janela.",
+      reload: "Recarregar janela",
+    },
   },
   state: {
     idle: "Parado",
@@ -58,6 +64,7 @@ export const ptBR = {
     note: "Roda pelo {name}, então algumas garantias funcionam de outro jeito.",
   },
   node: {
+    changeModel: "Trocar modelo",
     noFolder: "Sem pasta",
     hidden: { one: "{count} oculto", other: "{count} ocultos" },
     collapse: "Recolher ramo",

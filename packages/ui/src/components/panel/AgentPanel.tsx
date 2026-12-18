@@ -362,6 +362,7 @@ function DetailsView({ agent }: { readonly agent: Agent }) {
   const { t, text, format } = useI18n();
   const runtime = useRuntime();
   const presets = useWorkspace((state) => state.usage.presets);
+  const isMain = useWorkspace((state) => state.mainAgentId === agent.id);
   const credit = SpendView.of(agent);
   const ratio = credit.ratio;
   const overBudget = credit.overBudget;
@@ -381,10 +382,12 @@ function DetailsView({ agent }: { readonly agent: Agent }) {
           <dt>{t("panel.runsThrough")}</dt>
           <dd>{agent.harness ? agent.harness.name : t("panel.apiKey")}</dd>
         </div>
-        <div className="ed-details__row">
-          <dt>{t("panel.folder")}</dt>
-          <dd className="ed-mono">{agent.folder ?? t("node.noFolder")}</dd>
-        </div>
+        {isMain ? null : (
+          <div className="ed-details__row">
+            <dt>{t("panel.folder")}</dt>
+            <dd className="ed-mono">{agent.folder ?? t("node.noFolder")}</dd>
+          </div>
+        )}
         <div className="ed-details__row">
           <dt>{t("panel.spend")}</dt>
           <dd className="ed-details__meter-cell">

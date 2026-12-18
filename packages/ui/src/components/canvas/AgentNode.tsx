@@ -16,6 +16,7 @@ import { shortFolder } from "../../support/paths";
 import { Composer } from "../composer/Composer";
 import { StatusLine } from "../status/StatusLine";
 import { useCanvasApi } from "./CanvasContext";
+import { NodeModelSwitch } from "./NodeModelSwitch";
 
 export interface AgentNodeData extends Record<string, unknown> {
   readonly agentId: AgentId;
@@ -162,9 +163,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
           <span className="ed-node__name" title={agent.name}>
             {agent.name}
           </span>
-          <span className="ed-node__model" title={agent.model.name}>
-            {agent.model.name}
-          </span>
+          <NodeModelSwitch agent={agent} />
         </div>
         {harnessMark && agent.harness ? (
           <span className="ed-badge ed-node__harness" title={t("harness.via", { name: agent.harness.name })}>
@@ -333,10 +332,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
         </span>
         <div className="ed-node__titles">
           <span className="ed-node__name">{agent.name}</span>
-          <span className="ed-node__model">
-            {agent.model.name}
-            {harnessMark && agent.harness ? ` ${t("harness.via", { name: agent.harness.name })}` : ""}
-          </span>
+          <NodeModelSwitch agent={agent} suffix={harnessMark && agent.harness ? ` ${t("harness.via", { name: agent.harness.name })}` : undefined} />
         </div>
         <SpendFigure agent={agent} className="ed-node__credit" />
       </div>
@@ -349,13 +345,6 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
           </span>
         ) : null}
       </div>
-      {agent.folder ? (
-        <p className="ed-node__folder ed-node__folder--main" title={agent.folder}>
-          <Folder aria-hidden="true" />
-          <span className="ed-visually-hidden">{t("node.folder", { folder: agent.folder })}</span>
-          <span aria-hidden="true">{shortFolder(agent.folder)}</span>
-        </p>
-      ) : null}
       <div className="ed-node__composer nodrag nopan nowheel">
         <Composer agentId={agent.id} variant="node" />
       </div>

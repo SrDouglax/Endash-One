@@ -10,6 +10,12 @@ export const es = {
     retry: "Reintentar",
     you: "Tú",
     removedAgent: "Un agente eliminado",
+    crash: {
+      title: "Esta parte no se cargó",
+      appTitle: "Algo salió mal",
+      detail: "Tus agentes siguen funcionando. Reintenta y, si se repite, recarga la ventana.",
+      reload: "Recargar ventana",
+    },
   },
   state: {
     idle: "Inactivo",
@@ -58,6 +64,7 @@ export const es = {
     note: "Funciona a través de {name}, así que algunas garantías funcionan de otra forma.",
   },
   node: {
+    changeModel: "Cambiar modelo",
     noFolder: "Sin carpeta",
     hidden: { one: "{count} oculto", other: "{count} ocultos" },
     collapse: "Contraer rama",

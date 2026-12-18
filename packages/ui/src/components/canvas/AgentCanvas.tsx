@@ -49,6 +49,12 @@ function pulseRoutes(pulses: readonly Pulse[], layout: LayoutResult, graph: Agen
   return routes;
 }
 
+const CONTROL = "button, a, input, textarea, select, label, [contenteditable], [role='button'], [role='dialog'], [role='menu'], [role='listbox'], [role='combobox'], .nodrag";
+
+function isInsideControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(CONTROL) !== null;
+}
+
 export function AgentCanvas() {
   const runtime = useRuntime();
   const { t } = useI18n();
@@ -366,7 +372,8 @@ export function AgentCanvas() {
   );
 
   const onNodeClick = useCallback(
-    (_event: MouseEvent, node: FlowNode) => {
+    (event: MouseEvent, node: FlowNode) => {
+      if (isInsideControl(event.target)) return;
       const from = runtime.view.state.connectingFrom;
       if (from) {
         void runtime.controller.connect(from, node.id);

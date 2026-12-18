@@ -7,6 +7,12 @@ export const en = {
     retry: "Try again",
     you: "You",
     removedAgent: "A removed agent",
+    crash: {
+      title: "This part did not load",
+      appTitle: "Something went wrong",
+      detail: "Your agents keep running. Try again, and if it repeats, reload the window.",
+      reload: "Reload window",
+    },
   },
   state: {
     idle: "Idle",
@@ -55,6 +61,7 @@ export const en = {
     note: "Runs through {name}, so some guarantees work differently.",
   },
   node: {
+    changeModel: "Change model",
     noFolder: "No folder",
     hidden: { one: "{count} hidden", other: "{count} hidden" },
     collapse: "Collapse branch",
