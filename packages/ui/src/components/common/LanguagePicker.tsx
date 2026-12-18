@@ -1,5 +1,5 @@
 import { Check, ChevronDown, Search } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { LocalePreference } from "../../i18n/LocaleController";
 import { SUPPORTED_LOCALES, type LocaleInfo } from "../../i18n/locales";
 import { useI18n } from "../../runtime/context";
@@ -36,6 +36,8 @@ export function LanguagePicker({ value, onChange, label, locales = SUPPORTED_LOC
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const [placement, setPlacement] = useState<"bottom" | "top">("bottom");
+  const [room, setRoom] = useState(320);
 
   const resolved = locales.find((entry) => entry.code === locale);
   const options = useMemo<readonly LanguageOption[]>(
@@ -79,7 +81,19 @@ export function LanguagePicker({ value, onChange, label, locales = SUPPORTED_LOC
     listRef.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active, open, query]);
 
+  const place = () => {
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const margin = 12;
+    const below = window.innerHeight - rect.bottom - margin;
+    const above = rect.top - margin;
+    const upward = below < 240 && above > below;
+    setPlacement(upward ? "top" : "bottom");
+    setRoom(Math.max(160, Math.min(320, upward ? above : below)));
+  };
+
   const show = (initial = "") => {
+    place();
     setQuery(initial);
     const selected = options.findIndex((option) => option.value === value);
     setActive(initial ? 0 : Math.max(0, selected));
@@ -126,7 +140,13 @@ export function LanguagePicker({ value, onChange, label, locales = SUPPORTED_LOC
   };
 
   return (
-    <div ref={rootRef} className="ed-language" data-open={open || undefined}>
+    <div
+      ref={rootRef}
+      className="ed-language"
+      data-open={open || undefined}
+      data-placement={placement}
+      style={{ "--ed-language-room": `${room}px` } as CSSProperties}
+    >
       <span id={labelId} className="ed-field__label">
         {label}
       </span>
@@ -192,7 +212,9 @@ export function LanguagePicker({ value, onChange, label, locales = SUPPORTED_LOC
                     <span className="ed-language__native" lang={option.lang}>
                       {option.primary}
                     </span>
-                    <span className="ed-language__english">{option.secondary}</span>
+                    {option.secondary !== option.primary ? (
+                      <span className="ed-language__english">{option.secondary}</span>
+                    ) : null}
                   </span>
                   {selected ? <Check className="ed-language__check" aria-hidden="true" /> : null}
                 </li>

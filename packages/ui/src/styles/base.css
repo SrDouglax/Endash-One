@@ -199,3 +199,8 @@
   transition: opacity var(--ed-duration-micro) linear;
   transform: translate(-50%, 0);
 }
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ed-color-border-strong) transparent;
+}
