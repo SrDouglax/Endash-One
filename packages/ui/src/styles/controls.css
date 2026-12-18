@@ -704,7 +704,6 @@
   border: 1px solid var(--ed-color-border);
   border-radius: 2px;
   background: var(--ed-color-surface-raised);
-  box-shadow: var(--ed-shadow-floating);
 }
 
 .ed-language[data-placement="top"] .ed-language__popup {
