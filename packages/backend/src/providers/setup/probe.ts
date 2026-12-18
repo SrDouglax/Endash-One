@@ -1,6 +1,5 @@
 import { base, bwrap, systemPath } from '../../core/sandbox.js'
-import type { BinaryPins } from './pins.js'
-import { HarnessWorker } from '../worker.js'
+import type { Providers } from '../index.js'
 import { execFile } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { Readable, Writable } from 'node:stream'
@@ -27,13 +26,13 @@ export class Probe {
   constructor(
     private readonly cwd: string,
     private readonly signal: AbortSignal,
-    private readonly pins: BinaryPins,
+    private readonly providers: Providers,
   ) {}
 
   private worker(path: string, name = path.split('/').at(-1)!) {
     const args = base(true)
     args.push('--dir', this.cwd, '--chdir', this.cwd)
-    return new HarnessWorker(this.pins, name.split('.').at(-1)!, path, [...args, '--'])
+    return this.providers.worker(name.split('.').at(-1)!, path, [...args, '--'])
   }
 
   private run(path: string, args: string[]) {

@@ -87,7 +87,7 @@ export class SetupActions {
     signal: AbortSignal,
     report: (phase: SetupEvent['phase']) => void,
   ) {
-    if (action !== 'login') {
+    if (action !== 'login' || id === prefix + 'gemini') {
       report('pending')
       const target = [cmd.path, ...cmd.args].join(' ')
       const approved = await this.inbox.ask({ agentId: 'main', action: 'execute', target }, signal, {

@@ -37,6 +37,7 @@ const owner = 'endash.providers'
 
 export class Providers implements TrustedPlugin {
   private readonly configs = new Map<string, ProviderConfig>()
+  private geminiLoginApproved = false
   readonly manifest = defineManifest({
     id: owner,
     name: 'providers.title',
@@ -61,7 +62,18 @@ export class Providers implements TrustedPlugin {
   ) {
     events.subscribe(0, (e) => {
       if (e.type === 'provider.configured') this.configs.set(e.payload.id, e.payload)
+      if (
+        e.type === 'provider.setup' &&
+        e.payload.id === owner + '.gemini' &&
+        e.payload.action === 'login' &&
+        e.payload.phase === 'checking'
+      )
+        this.geminiLoginApproved = true
     })
+  }
+
+  worker(name: string, path: string, sandbox: string[]) {
+    return new HarnessWorker(this.pins, name, path, sandbox, name === 'gemini' && this.geminiLoginApproved)
   }
 
   config(id: string) {
@@ -101,7 +113,7 @@ export class Providers implements TrustedPlugin {
                   (name !== 'claude' && ['read', 'ask'].includes(ctx.agent.mode)),
               })
               ctx.signal.throwIfAborted()
-              const worker = new HarnessWorker(this.pins, name, path, sandbox)
+              const worker = this.worker(name, path, sandbox)
               const scoped = {
                 ...ctx,
                 agent: { ...ctx.agent, folder },
@@ -160,6 +172,7 @@ export class Providers implements TrustedPlugin {
         ...this.configs.get(id),
         models: declaration.models,
         kind: harness ? 'harness' : entry.owner === owner ? 'api' : 'plugin',
+        capabilities: { login: harness && isHarness(name) },
         detected: !harness || !!this.binary(name),
         hasKey: this.vault.has(id),
         enforceableModes: ProviderGuarantees.modes(id),

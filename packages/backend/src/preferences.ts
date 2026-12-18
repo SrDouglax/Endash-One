@@ -9,6 +9,7 @@ import type { MethodRegistry } from './protocol/registry.js'
 export class UserPreferences {
   private state: InterfacePreferences = {
     revision: 0,
+    favoriteModels: [],
     locale: 'system',
     theme: 'system',
     motion: 'system',

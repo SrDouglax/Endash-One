@@ -78,8 +78,22 @@ const resolvedApproval = obj({
   resolvedAt: z.iso.datetime(),
   sequence: count,
 })
+const favoriteModelId = z
+  .string()
+  .min(1)
+  .max(362)
+  .regex(/^[^\s\p{Cc}]+$/u)
+  .refine((value) => {
+    const parts = value.split('::')
+    return parts.length <= 2 && parts.every((part) => part.length > 0 && part.length <= 180)
+  })
+const favoriteModels = z
+  .array(favoriteModelId)
+  .max(100)
+  .refine((models) => new Set(models).size === models.length)
 const preferences = obj({
   revision,
+  favoriteModels,
   locale: z.enum(['system', 'en', 'es', 'ru', 'pt-BR']),
   theme: z.enum(['system', 'light', 'dark']),
   motion: z.enum(['system', 'reduced', 'full']),
@@ -166,6 +180,7 @@ const tools = obj({ taskId: id, tool: text, callId: id })
 const reply = local.extend({ ...exchange, answer: z.string(), notice: notice.optional() })
 const provider = config.extend({
   kind: z.enum(['api', 'harness', 'plugin']),
+  capabilities: obj({ login: z.boolean() }),
   detected: z.boolean(),
   hasKey: z.boolean(),
   models: z.array(text),
@@ -195,7 +210,7 @@ const creditStatus = obj({
 })
 
 export const aiEvents = {
-  'preferences.changed': preferences,
+  'preferences.changed': preferences.extend({ favoriteModels: favoriteModels.default(() => []) }),
   'draft.changed': target.extend({ revision: count, present: z.boolean() }),
   'credits.window': creditWindow,
   'agent.created': agent,
