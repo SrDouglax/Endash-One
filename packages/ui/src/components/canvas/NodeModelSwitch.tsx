@@ -13,6 +13,7 @@ import { ProviderCompanies } from "../../data/providerCompanies";
 
 const GAP = 6;
 const REVEAL_SETTLE = 480;
+const FLOATING = ".ed-stage .ed-approvals__compact, .ed-stage .ed-approvals__full, .ed-toasts > *";
 const EDGE = 12;
 
 interface NodeModelSwitchProps {
@@ -53,11 +54,17 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
       const anchor = button.getBoundingClientRect();
       const width = popover.offsetWidth;
       const height = popover.offsetHeight;
-      const room = window.innerHeight - EDGE;
+      const panel = document.querySelector<HTMLElement>(".ed-stage .ed-panel")?.getBoundingClientRect();
+      const right = panel && panel.width > 0 ? panel.left - EDGE : window.innerWidth - EDGE;
+      const left = Math.min(Math.max(EDGE, anchor.left), right - width);
+      const floating = [...document.querySelectorAll<HTMLElement>(FLOATING)]
+        .map((element) => element.getBoundingClientRect())
+        .filter((rect) => rect.height > 0 && rect.left < left + width && rect.right > left && rect.top > anchor.bottom);
+      const room = Math.min(window.innerHeight - EDGE, ...floating.map((rect) => rect.top - EDGE));
       const below = anchor.bottom + GAP + height <= room || anchor.top - GAP - height < EDGE;
       const top = below ? Math.min(anchor.bottom + GAP, room - height) : anchor.top - GAP - height;
       popover.style.top = `${Math.max(EDGE, top)}px`;
-      popover.style.left = `${Math.min(Math.max(EDGE, anchor.left), window.innerWidth - EDGE - width)}px`;
+      popover.style.left = `${left}px`;
       setSide(below ? "below" : "above");
     };
     place();
