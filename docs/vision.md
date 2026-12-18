@@ -210,6 +210,8 @@ There is no app currency. Usage is shown in the unit the person actually pays in
 
 The agent can act anywhere on your system, so permission modes decide what needs your approval.
 
+Approvals are only for what agents want to do. Anything you start yourself, such as installing or updating a provider, signing in or merging work back, runs on your click and never asks again.
+
 1. **Ask for everything**, unless you allow it.
 2. **Read freely, ask to write** (default). Reading is free. Writing files, running commands and network access need approval.
 3. **Free inside the agent's folder**, ask outside it.

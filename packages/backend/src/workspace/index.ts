@@ -246,11 +246,6 @@ export class Workspaces {
     ) {
       throw new Rejected('workspace.mergeConflict')
     }
-    const approved = await this.core.approvals.ask(
-      { agentId, action: 'write', target: root },
-      signal,
-      notice('workspace.merge', { branch, target, head, root, current }),
-    )
     if (
       this.leases.get(id) !== lease ||
       this.repositories.run(lease.folder, 'status', '--porcelain') ||
@@ -260,10 +255,6 @@ export class Workspaces {
       this.repositories.run(root, 'rev-parse', branch) !== head
     ) {
       throw new Rejected('workspace.mergeConflict')
-    }
-    if (!approved) {
-      this.save({ ...lease, state: 'rejected' })
-      return false
     }
     try {
       let revision = head
