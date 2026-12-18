@@ -142,6 +142,11 @@
   color: var(--ed-color-text);
 }
 
+.ed-icon-button[aria-expanded="true"] {
+  background: var(--ed-color-surface-hover);
+  color: var(--ed-color-text);
+}
+
 .ed-icon-button--sm {
   width: 24px;
   height: 24px;
@@ -534,6 +539,20 @@
   margin-top: var(--ed-space-2);
   color: var(--ed-color-text-subtle);
   font-size: var(--ed-type-size-small);
+}
+
+.ed-report {
+  display: grid;
+  gap: var(--ed-space-3);
+  width: 360px;
+}
+
+.ed-report .ed-popover__body {
+  margin-top: calc(var(--ed-space-3) * -1 + 4px);
+}
+
+.ed-callout__path {
+  overflow-wrap: anywhere;
 }
 
 .ed-display {

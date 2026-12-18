@@ -386,8 +386,13 @@ export class ProtocolServicesSource implements ServicesSource {
     );
   }
 
-  createFeedback(description: string, screenshot: string | null): Promise<FeedbackBundle> {
-    return this.connection.call("feedback.create", { description, ...(screenshot ? { screenshot } : {}) });
+  createFeedback(description: string, screenshot: string | null, logs: string | null): Promise<FeedbackBundle> {
+    return this.connection.call("feedback.create", {
+      description,
+      logs: logs !== null,
+      ...(screenshot ? { screenshot } : {}),
+      ...(logs ? { clientLogs: logs } : {}),
+    });
   }
 
   async sendFeedback(id: string): Promise<void> {

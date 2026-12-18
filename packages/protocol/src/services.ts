@@ -161,7 +161,12 @@ export const serviceMethods = {
   'telemetry.configure': { params: settings, result: ok },
   'telemetry.status': { params: empty, result: settings.extend({ counts: z.record(z.string(), count) }) },
   'feedback.create': {
-    params: obj({ description: text, screenshot: z.base64().max(8_000_000).optional() }),
+    params: obj({
+      description: text,
+      screenshot: z.base64().max(8_000_000).optional(),
+      logs: z.boolean().optional(),
+      clientLogs: z.string().max(400_000).optional(),
+    }),
     result: bundle,
   },
   'feedback.send': { params: target, result: ok },

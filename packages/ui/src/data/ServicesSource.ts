@@ -262,7 +262,7 @@ export interface ServicesSource {
   resumeUsage(): Promise<void>;
   telemetry(): Promise<TelemetryStatus>;
   setTelemetry(enabled: boolean): Promise<void>;
-  createFeedback(description: string, screenshot: string | null): Promise<FeedbackBundle>;
+  createFeedback(description: string, screenshot: string | null, logs: string | null): Promise<FeedbackBundle>;
   sendFeedback(id: string): Promise<void>;
   subscribe(listener: ServicesListener): Unsubscribe;
   dispose(): void;

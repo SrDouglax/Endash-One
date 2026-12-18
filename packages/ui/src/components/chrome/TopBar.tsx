@@ -1,4 +1,4 @@
-import { Settings, Settings2, ShieldCheck, WifiOff } from "lucide-react";
+import { Bug, Settings, Settings2, ShieldCheck, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useRef, useState, type MouseEvent } from "react";
 import { useConnectionState, useI18n, useMotionSnapshot, useOnboarding, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
@@ -7,6 +7,7 @@ import type { ThemePreference } from "../../theme/ThemeController";
 import type { MotionChoice } from "../../theme/MotionPreference";
 import { Button, IconButton } from "../common/Button";
 import { LanguagePicker } from "../common/LanguagePicker";
+import { ReportForm } from "../common/ReportForm";
 import { Segmented } from "../common/Segmented";
 import { useDismiss } from "../common/useDismiss";
 import { BrandLogo } from "../brand/BrandLogo";
@@ -63,6 +64,7 @@ function TopBarTools() {
       >
         {t("topBar.stopAll")}
       </button>
+      {runtime.services.available ? <ReportButton /> : null}
       <IconButton icon={Settings} label={t("settings.open")} onClick={() => runtime.view.openSettings("providers")} />
       <DisplaySettings />
     </div>
@@ -136,6 +138,55 @@ function PermissionChip() {
               {t("permission.open")}
             </Button>
           ) : null}
+        </motion.div>
+      ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function ReportButton() {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const theme = useThemeSnapshot();
+  const motionSnapshot = useMotionSnapshot();
+  const [open, setOpen] = useState(false);
+  const [deliverable, setDeliverable] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const close = useCallback(() => setOpen(false), []);
+  useDismiss(popoverRef, open, close, buttonRef);
+  const toggle = () => {
+    if (!open) void runtime.services.attempt(async (source) => setDeliverable(Boolean((await source.telemetry()).endpoint)));
+    setOpen(!open);
+  };
+  return (
+    <div className="ed-popover-anchor">
+      <IconButton
+        ref={buttonRef}
+        icon={Bug}
+        label={t("services.privacy.report")}
+        aria-expanded={open}
+        aria-controls="ed-report"
+        tooltipSide="left"
+        onClick={toggle}
+      />
+      <AnimatePresence>
+      {open ? (
+        <motion.div
+          ref={popoverRef}
+          id="ed-report"
+          className="ed-popover ed-popover--end ed-report"
+          role="region"
+          aria-labelledby="ed-report-title"
+          initial={{ opacity: 0, y: motionSnapshot.reduced ? 0 : -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: motionSnapshot.reduced ? 0 : -2, transition: { duration: 0.08, ease: theme.tokens.motion.easeIn } }}
+          transition={{ opacity: { duration: 0.06, ease: theme.tokens.motion.easeOut }, y: { duration: theme.tokens.motion.durationMicro / 1000, ease: theme.tokens.motion.easeOut } }}
+        >
+          <h2 id="ed-report-title" className="ed-popover__title">{t("services.privacy.report")}</h2>
+          <p className="ed-popover__body">{t("services.privacy.reportDetail")}</p>
+          <ReportForm deliverable={deliverable} autoFocus conceal={popoverRef} />
         </motion.div>
       ) : null}
       </AnimatePresence>

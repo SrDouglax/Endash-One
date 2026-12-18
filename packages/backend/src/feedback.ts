@@ -66,11 +66,12 @@ export class Feedback {
     } finally { closeSync(fd) }
   }
 
-  create({ description,screenshot }: Params<'feedback.create'>) {
+  create({ description,screenshot,logs = true,clientLogs }: Params<'feedback.create'>) {
     const id = randomUUID()
     const folder = join(this.home.state,'feedback',id)
     mkdirSync(folder,{ recursive:true,mode:0o700 })
-    const report = { description:anonymous(description), logs:this.logs(), screenshot }
+    const report = { description:anonymous(description), logs:logs ? this.logs() : '',
+      clientLogs:logs && clientLogs ? anonymous(clientLogs) : undefined, screenshot }
     writeFileSync(join(folder,'report.json'),JSON.stringify(report),{ mode:0o600 })
     this.events.publish({ type:'feedback.created',payload:{ id,folder } })
     return { id,folder }

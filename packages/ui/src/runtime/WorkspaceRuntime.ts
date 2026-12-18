@@ -1,3 +1,4 @@
+import { ClientLog } from "../support/ClientLog";
 import { FavoriteModels, type FavoriteModelsStore } from "../state/FavoriteModels";
 import { cubicBezier } from "motion";
 import type { AgentWorkspaceSource } from "../data/AgentWorkspaceSource";
@@ -57,6 +58,7 @@ export class WorkspaceRuntime {
   readonly metrics: LayoutMetrics;
 
   constructor(options: WorkspaceRuntimeOptions) {
+    ClientLog.install();
     this.workspace = new WorkspaceStore();
     this.view = new ViewStore();
     this.i18n = options.i18n ?? new I18n();
