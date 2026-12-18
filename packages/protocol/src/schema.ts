@@ -1,3 +1,4 @@
+import { extensionEvents, extensionMethods } from './extensions.js'
 import { z } from 'zod'
 
 export interface Connection {
@@ -15,23 +16,25 @@ const eventFields = {
   agentId: z.string().min(1).optional(),
 }
 
-export const eventSchema = z.discriminatedUnion('type', [
-  z.strictObject({
-    ...eventFields,
-    type: z.literal('server.started'),
-    payload: z.strictObject({ version: z.string() }),
-  }),
-  z.strictObject({
-    ...eventFields,
-    type: z.literal('server.stopped'),
-    payload: z.strictObject({}),
-  }),
-])
+export const eventTypes = {
+  'server.started': z.strictObject({ version: z.string() }),
+  'server.stopped': z.strictObject({}),
+  ...extensionEvents,
+}
+
+function envelope<K extends keyof typeof eventTypes>(type: K) {
+  return z.strictObject({ ...eventFields, type: z.literal(type), payload: eventTypes[type] })
+}
+
+type Envelope = { [K in keyof typeof eventTypes]: ReturnType<typeof envelope<K>> }[keyof typeof eventTypes]
+const envelopes = (Object.keys(eventTypes) as (keyof typeof eventTypes)[]).map(envelope)
+export const eventSchema = z.discriminatedUnion('type', envelopes as [Envelope, ...Envelope[]])
 export type BackendEvent = z.infer<typeof eventSchema>
 type Draft<T> = T extends BackendEvent ? Omit<T, 'id' | 'sequence' | 'timestamp'> : never
 export type EventDraft = Draft<BackendEvent>
 
 export const methods = {
+  ...extensionMethods,
   ping: {
     params: z.strictObject({}),
     result: z.literal('pong'),

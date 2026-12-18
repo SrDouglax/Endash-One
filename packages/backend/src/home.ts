@@ -1,5 +1,4 @@
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync } from 'node:fs'
+import { mkdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -28,8 +27,9 @@ export class LocalHome implements Home {
     this.checkpoints = join(root, 'checkpoints')
     this.logs = join(root, 'logs')
     for (const dir of Object.values(this)) mkdirSync(dir, { recursive: true, mode: 0o700 })
-    if (!existsSync(join(this.app, '.git'))) {
-      execFileSync('git', ['init', '--quiet', this.app], { env: { PATH: process.env.PATH } })
+    for (const dir of ['plugins', 'themes', 'skills', 'overrides']) {
+      const path = join(this.app, dir)
+      mkdirSync(path, { recursive: true, mode: 0o700 })
     }
   }
 }

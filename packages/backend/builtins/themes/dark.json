@@ -1,0 +1,37 @@
+{
+  "id": "dark",
+  "mode": "dark",
+  "name": "Endash Dark",
+  "colors": {
+    "background": "#18191b",
+    "foreground": "#f4f4f5",
+    "surface": "#232427",
+    "muted": "#babbbd",
+    "focus": "#a3caff"
+  },
+  "fonts": {
+    "ui": "system-ui, sans-serif"
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24
+  },
+  "radii": {
+    "sm": 4,
+    "md": 8,
+    "lg": 12
+  },
+  "durations": {
+    "micro": 150,
+    "component": 250,
+    "layout": 400
+  },
+  "easings": {
+    "enter": "ease-out",
+    "exit": "ease-in",
+    "change": "ease-in-out"
+  }
+}

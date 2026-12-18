@@ -3,7 +3,7 @@ import { EncryptedVault, type Encryption } from './core/vault.js'
 import { PersistentEventBus, type EventBus } from './events.js'
 import { LocalHome } from './home.js'
 import { FileLogger, type Logger } from './logging.js'
-import { Registry } from './protocol/registry.js'
+import { ExtensionService } from './extensions/service.js'
 import { LocalServer, type ProtocolServer, type ServerOptions } from './protocol/server.js'
 import { SQLiteStore, type Store } from './store/index.js'
 import manifest from '../package.json' with { type: 'json' }
@@ -11,6 +11,7 @@ import manifest from '../package.json' with { type: 'json' }
 export interface Backend {
   readonly url: string
   readonly core: ProtectedCore
+  readonly extensions: ExtensionService
   close(): Promise<void>
 }
 
@@ -20,6 +21,7 @@ export class LocalBackend implements Backend {
   private constructor(
     readonly url: string,
     readonly core: ProtectedCore,
+    readonly extensions: ExtensionService,
     private readonly store: Store,
     private readonly events: EventBus,
     private readonly server: ProtocolServer,
@@ -30,9 +32,10 @@ export class LocalBackend implements Backend {
     const home = new LocalHome()
     const log = new FileLogger(home)
     const store = new SQLiteStore(home)
-    const core = new BaseCore(new EncryptedVault(store.credentials, encryption))
     const events = new PersistentEventBus(store)
-    const registry = new Registry()
+    const extensions = new ExtensionService(home, events, log)
+    const core = new BaseCore(new EncryptedVault(store.credentials, encryption), extensions.history)
+    const registry = extensions.methods
     const server = new LocalServer(registry, events, log)
     const { version } = manifest
 
@@ -47,11 +50,13 @@ export class LocalBackend implements Backend {
     })
 
     try {
-      const url = await server.listen(options)
       events.publish({ type: 'server.started', payload: { version } })
+      await extensions.plugins.start()
+      const url = await server.listen(options)
       log.info('Backend started', { url })
-      return new LocalBackend(url, core, store, events, server, log)
+      return new LocalBackend(url, core, extensions, store, events, server, log)
     } catch (error) {
+      await extensions.close()
       await server.close()
       store.close()
       log.error('Backend startup failed')
@@ -65,6 +70,7 @@ export class LocalBackend implements Backend {
 
   private async shutdown() {
     try {
+      await this.extensions.close()
       this.events.publish({ type: 'server.stopped', payload: {} })
     } finally {
       await this.server.close()

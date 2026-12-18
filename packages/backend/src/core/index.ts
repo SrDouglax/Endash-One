@@ -1,3 +1,4 @@
+import type { ChangeHistory } from './history.js'
 import type { CredentialVault } from './vault.js'
 
 export interface PermissionRequest {
@@ -18,10 +19,6 @@ export interface GlobalCreditLimit {
   current(): { credits: number; window: 'day' | 'month' | 'session' } | undefined
 }
 
-export interface ChangeHistory {
-  list(): readonly { revision: string; timestamp: string; description: string }[]
-}
-
 export interface ProtectedCore {
   readonly permissions: Permissions
   readonly approvals: ApprovalInbox
@@ -34,7 +31,6 @@ export class BaseCore implements ProtectedCore {
   readonly permissions: Permissions = { check: () => 'deny' }
   readonly approvals: ApprovalInbox = { pending: () => [] }
   readonly limit: GlobalCreditLimit = { current: () => undefined }
-  readonly history: ChangeHistory = { list: () => [] }
 
-  constructor(readonly credentials: CredentialVault) {}
+  constructor(readonly credentials: CredentialVault, readonly history: ChangeHistory) {}
 }

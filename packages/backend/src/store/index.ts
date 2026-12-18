@@ -33,6 +33,8 @@ function project(db: BetterSQLite3Database, event: BackendEvent) {
     case 'server.stopped':
       db.update(lifecycle).set({ running: false, sequence }).run()
       break
+    default:
+      db.update(lifecycle).set({ sequence }).run()
   }
 }
 

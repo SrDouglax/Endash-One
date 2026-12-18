@@ -1,0 +1,13 @@
+{
+  "id": "endash.themes",
+  "name": "Endash One themes",
+  "version": "1.0.0",
+  "engine": "^1.0.0",
+  "permissions": [],
+  "backend": "index.js",
+  "contributions": [
+    { "kind": "theme", "id": "light", "file": "light.json", "feature": "defaults" },
+    { "kind": "theme", "id": "dark", "file": "dark.json", "feature": "defaults" },
+    { "kind": "method", "id": "resolve", "params": { "dark": "boolean" }, "feature": "defaults" }
+  ]
+}

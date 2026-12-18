@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import type { Extensions } from '../extensions/registry.js'
 import {
   methods, requestSchema, type Method, type Params, type Result, type Response,
 } from '@endash/protocol'
@@ -7,7 +9,6 @@ export interface Session {
 }
 
 type Handler<M extends Method> = (params: Params<M>, session: Session) => Result<M> | Promise<Result<M>>
-type Dispatch = (params: unknown, session: Session, id: Response['id']) => Promise<Response>
 
 function failure(code: number, message: string, id: Response['id'] = null): Response {
   return { jsonrpc: '2.0', id, error: { code, message } }
@@ -19,16 +20,18 @@ export interface MethodRegistry {
 }
 
 export class Registry implements MethodRegistry {
-  private handlers = new Map<string, Dispatch>()
+  constructor(private readonly extensions: Extensions) {}
 
   register<M extends Method>(name: M, handler: Handler<M>): void {
-    if (this.handlers.has(name)) throw new Error('Duplicate method ' + name)
     const schema = methods[name]
-    this.handlers.set(name, async (input, session, id) => {
-      const params = schema.params.safeParse(input)
-      if (!params.success) return failure(-32602, 'Invalid params', id)
-      const value = await handler(params.data as Params<M>, session)
-      return { jsonrpc: '2.0', id, result: schema.result.parse(value) }
+    this.extensions.add('method', {
+      owner: 'core', id: name, declaration: { kind: 'method', id: name, params: {} },
+      async invoke(input, session) {
+        if (!session) throw new Error('Client session required')
+        const params = schema.params.parse(input)
+        const value = await handler(params as Params<M>, session)
+        return schema.result.parse(value)
+      },
     })
   }
 
@@ -36,14 +39,15 @@ export class Registry implements MethodRegistry {
     const parsed = requestSchema.safeParse(input)
     if (!parsed.success) return failure(-32600, 'Invalid request')
     const { method, params, id } = parsed.data
-    const handler = this.handlers.get(method)
+    const handler = this.extensions.get('method', method)
     try {
-      const reply = handler
-        ? await handler(params ?? {}, session, id ?? null)
-        : failure(-32601, 'Method not found', id)
-      if (id !== undefined) return reply
-    } catch {
-      if (id !== undefined) return failure(-32603, 'Internal error', id)
+      if (!handler) return id === undefined ? undefined : failure(-32601, 'Method not found', id)
+      const result = await handler.invoke(z.record(z.string(), z.json()).parse(params ?? {}), session)
+      if (id !== undefined) return { jsonrpc: '2.0', id, result }
+    } catch (error) {
+      if (id === undefined) return
+      if (error instanceof z.ZodError) return failure(-32602, 'Invalid params', id)
+      return failure(-32603, 'Internal error', id)
     }
   }
 
