@@ -52,15 +52,38 @@ const task = local.extend({
   provider: id.nullable(),
   unit: unit.nullable(),
   budget: amount.nullable(),
+  budgetMode: z.enum(['fixed', 'unlimited', 'global']).optional(),
+  sharedBudgetTaskId: id.nullable().optional(),
 })
-const account = task.extend({
-  spent: value.nullable(),
-  reserved: value,
-  remaining: z.number().nullable(),
-  closed: z.boolean(),
-  level: z.enum(['normal', 'warning', 'finishNow', 'overBudget']),
-  spending: z.array(spending),
-})
+
+function normalizeBudget<T extends z.infer<typeof task>>(value: T) {
+  const budgetMode = value.budgetMode ?? (value.budget === null ? 'global' : 'fixed')
+  return {
+    ...value,
+    budgetMode,
+    sharedBudgetTaskId: value.sharedBudgetTaskId ?? null,
+  }
+}
+
+function validBudget(value: z.infer<typeof task>) {
+  if ((value.budgetMode === 'fixed') !== (value.budget !== null)) return false
+  return (
+    !value.sharedBudgetTaskId ||
+    (value.budgetMode === 'unlimited' && value.parentTask !== null && value.sharedBudgetTaskId !== value.taskId)
+  )
+}
+
+const account = task
+  .extend({
+    spent: value.nullable(),
+    reserved: value,
+    remaining: z.number().nullable(),
+    closed: z.boolean(),
+    level: z.enum(['normal', 'warning', 'finishNow', 'overBudget']),
+    spending: z.array(spending),
+  })
+  .transform(normalizeBudget)
+  .refine(validBudget)
 const agent = obj({ agentId: id, lastTaskId: id, spending: z.array(spending), taskIds: z.array(id) })
 const meter = obj({
   provider: id.nullable(),
@@ -82,7 +105,7 @@ export const usageStatus = state.extend({
 const notice = obj({ key: id, params: z.record(z.string(), z.union([z.string(), z.number()])) })
 const alert = obj({ meter, notice })
 export const usageEvents = {
-  'task.started': task,
+  'task.started': task.transform(normalizeBudget).refine(validBudget),
   'usage.recorded': obj({
     provider: id,
     model: id,
@@ -119,5 +142,6 @@ export type UsageLimits = z.infer<typeof limits>
 export type UsageMeter = z.infer<typeof meter>
 export type ProviderUsage = z.infer<typeof provider>
 export type Spending = z.infer<typeof spending>
-export type TaskUsage = z.infer<typeof account>
+export type TaskUsage = z.input<typeof account>
+export type TaskAccount = z.output<typeof account>
 export type UsageStatus = z.infer<typeof usageStatus>

@@ -14,7 +14,7 @@ export function budgetDefaults() {
     revision: 0,
     usd: { day: null, month: null },
     plans: [],
-    presets: { usd: { small: 0.1, medium: 0.5, large: 2 }, percent: { small: 1, medium: 5, large: 10 } },
+    presets: { usd: { small: 0.1, medium: 0.5, large: 2 }, percent: { small: 10, medium: 25, large: 50 } },
   }
 }
 

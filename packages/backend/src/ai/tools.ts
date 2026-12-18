@@ -1,5 +1,5 @@
 import type { Services } from '../services.js'
-import { memoryInput, serviceMethods } from '@endash/protocol'
+import { budgetPreset, memoryInput, serviceMethods } from '@endash/protocol'
 import { readFileSync, lstatSync, openSync, closeSync, constants, fstatSync, realpathSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { z } from 'zod'
@@ -40,7 +40,7 @@ const schemas = {
     childId: text.optional(),
     folder: text.optional(),
     depth: z.int().nonnegative().optional(),
-    preset: z.enum(['small', 'medium', 'large']),
+    preset: budgetPreset,
     mode: z.enum(['ask', 'read', 'folder', 'full']).optional(),
   }),
   askParent: z.strictObject({ question: text }),
@@ -66,7 +66,7 @@ const descriptions: Record<Tool, string> = {
   shell:
     'Run a command in cwd, defaulting to your folder. Outside paths require permission. Request network explicitly for commands needing connectivity. Full access uses a protected host view. Default timeout is 120000 milliseconds. Protected application data stays restricted.',
   delegate:
-    'Delegate a focused task with a model, depth and preset. API budgets are USD. At USD 2 per million input tokens a 5000 token file costs USD 0.01 before output. Plan budgets are percentage points in each window of that subscription. A move from 40 to 42 uses two points. Never infer plan usage from tokens. Use small for lookups and larger presets for deeper work and review. The task reserves at most your remaining budget in the same unit and returns the rest. Without a matching parent budget only global limits apply. Narrow folders, mode and depth. Reuse a child by childId.',
+    'Delegate a focused task with a model, depth and preset. API budgets are USD. At USD 2 per million input tokens a 5000 token file costs USD 0.01 before output. Plan budgets are percentage points in each window of that subscription. A move from 40 to 42 uses two points. Never infer plan usage from tokens. Use small for lookups and larger presets for deeper work and review. Fixed presets reserve at most your remaining budget in the same unit and return the rest. Use unlimited only when the work truly needs your entire remaining budget, since the child shares your balance, warnings and finish signal without a separate cap. Without a matching parent budget only global limits apply. Narrow folders, mode and depth. Reuse a child by childId.',
   askParent: 'Ask your direct parent for clarification. The response uses its existing context.',
   consult: 'Ask a connected agent for information only. Your task pays for its answer. It cannot take actions for you.',
   finish: 'Return the final answer and end this task. Available even over budget.',

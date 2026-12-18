@@ -1,11 +1,22 @@
-import type { EventDraft } from '@endash/protocol'
+import { isDeepStrictEqual } from 'node:util'
+import type { EventDraft, UsageLimits } from '@endash/protocol'
 import { plans, budgetDefaults } from '../core/usage.js'
 
 type Stored = EventDraft & { version?: number }
 
+export function eventVersion(type: EventDraft['type']) {
+  return type === 'usage.limits' || type === 'task.started' ? 2 : 1
+}
+
 export function migrate(raw: Record<string, unknown>): Stored | undefined {
   const { type, agentId } = raw
   const p = raw.payload as Record<string, unknown>
+  if (type === 'usage.limits' && Number(raw.version ?? 0) < 2) {
+    const { presets } = raw.payload as UsageLimits
+    if (isDeepStrictEqual(presets?.percent, { small: 1, medium: 5, large: 10 })) {
+      return { ...raw, payload: { ...p, presets: { ...presets, percent: budgetDefaults().presets.percent } } } as Stored
+    }
+  }
   if (type === 'task.started' && 'granted' in p) {
     return {
       ...raw,

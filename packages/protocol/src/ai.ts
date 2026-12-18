@@ -9,7 +9,7 @@ const empty = obj({})
 const target = obj({ agentId: id })
 const ok = z.literal(true)
 const mode = z.enum(['ask', 'read', 'folder', 'full'])
-const preset = z.enum(['small', 'medium', 'large'])
+export const budgetPreset = z.enum(['small', 'medium', 'large', 'unlimited'])
 const status = z.enum([
   'idle',
   'thinking',
@@ -26,7 +26,7 @@ const decision = z.enum(['allow', 'ask', 'deny'])
 const notice = obj({ key: text, params: z.record(z.string(), z.union([z.string(), z.number()])) })
 const selection = { provider: id, model: id }
 const revision = count.optional()
-const profile = obj({ name: z.string().trim().min(1).max(120), preset })
+const profile = obj({ name: z.string().trim().min(1).max(120), preset: budgetPreset })
 const fileName = z
   .string()
   .trim()
@@ -240,7 +240,7 @@ export const aiMethods = {
         message: z.string(),
         attachmentIds: attachmentIds.optional(),
         draftRevision: count.optional(),
-        preset: preset.optional(),
+        preset: budgetPreset.optional(),
         switched: z.boolean().optional(),
       })
       .refine((v) => v.message.trim() || v.attachmentIds?.length),
@@ -249,7 +249,14 @@ export const aiMethods = {
   'agents.delegate': {
     params: options
       .partial()
-      .extend({ agentId: id, childId: id.optional(), message: text, preset, revision, profile: profile.optional() }),
+      .extend({
+        agentId: id,
+        childId: id.optional(),
+        message: text,
+        preset: budgetPreset,
+        revision,
+        profile: profile.optional(),
+      }),
     result: local,
   },
   'agents.askParent': { params: target.extend({ question: text }), result: local.extend({ exchangeId: z.uuid() }) },
@@ -280,4 +287,4 @@ export type Approval = z.infer<typeof approval>
 export type PermissionRequest = z.infer<typeof request>
 export type ProviderConfig = z.infer<typeof config>
 export type AgentMessage = z.infer<typeof message>
-export type Preset = z.infer<typeof preset>
+export type Preset = z.infer<typeof budgetPreset>

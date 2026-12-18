@@ -1,7 +1,7 @@
 import { Composer } from './composer.js'
 import type { Params, Result } from '@endash/protocol'
 import { sanitized } from '../events.js'
-import { migrate } from './migration.js'
+import { eventVersion, migrate } from './migration.js'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
@@ -25,7 +25,7 @@ export interface Store {
 
 function decode({ body, ...fields }: typeof events.$inferSelect): BackendEvent {
   const { version = 0, ...draft } = body
-  if (version > 1) throw new Error('events.unsupportedVersion')
+  if (version > eventVersion(draft.type)) throw new Error('events.unsupportedVersion')
   return eventSchema.parse({ ...draft, ...fields })
 }
 
@@ -165,7 +165,7 @@ export class SQLiteStore implements Store {
           id,
           timestamp,
           sequence,
-          body: { ...body, version: 1 },
+          body: { ...body, version: eventVersion(body.type) },
         })
         .returning()
         .get()

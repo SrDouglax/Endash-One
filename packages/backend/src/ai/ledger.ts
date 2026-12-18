@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import type { Agent, BackendEvent, PlanWindow, Preset, Spending, TaskUsage, UsageStatus } from '@endash/protocol'
+import type { Agent, BackendEvent, PlanWindow, Preset, Spending, TaskAccount, UsageStatus } from '@endash/protocol'
 import type { EventBus } from '../events.js'
 import type { UsagePolicy } from '../core/limit.js'
+import { TaskBudgets } from './budgets.js'
 import { plans } from '../core/usage.js'
 import type { Catalog } from '../providers/setup/catalog.js'
 import { notice, Rejected } from './errors.js'
@@ -9,9 +10,6 @@ import { notice, Rejected } from './errors.js'
 type Measurement = { input?: number; output?: number; cached?: number; usd?: number }
 type Activity = Extract<BackendEvent, { type: 'usage.window' | 'usage.recorded' }>
 const levels = ['normal', 'warning', 'finishNow', 'overBudget'] as const
-function unit(provider: string) {
-  return plans.has(provider) ? 'percent' : 'usd'
-}
 
 function add(list: Spending[], event: Activity) {
   const { provider } = event.payload
@@ -34,8 +32,8 @@ function add(list: Spending[], event: Activity) {
 }
 
 export class Ledger {
-  private readonly accounts = new Map<string, TaskUsage>()
-  private readonly children = new Map<string, Set<string>>()
+  private readonly accounts = new Map<string, TaskAccount>()
+  private readonly budgets = new TaskBudgets((id) => this.task(id))
   private readonly agents = new Map<string, UsageStatus['agents'][number]>()
   private readonly periods = new Map<string, string>()
   private readonly open = new Set<string>()
@@ -94,18 +92,13 @@ export class Ledger {
         level: 'normal',
         spending: [],
       })
-      if (t.parentTask && t.budget !== null) {
-        const ids = this.children.get(t.parentTask) ?? new Set<string>()
-        ids.add(t.taskId)
-        this.children.set(t.parentTask, ids)
-        this.update(this.task(t.parentTask))
-      }
+      this.budgets.syncParent(this.task(t.taskId))
     }
     if (e.type === 'usage.granted') {
       const t = this.task(e.payload.taskId)
       t.budget = (t.budget ?? 0) + e.payload.amount
       this.update(t)
-      if (t.parentTask) this.update(this.task(t.parentTask))
+      this.budgets.syncParent(t)
     }
     if (e.type === 'usage.closed') {
       const t = this.task(e.payload.taskId)
@@ -116,16 +109,10 @@ export class Ledger {
       const agent = this.agents.get(t.agentId)
       if (agent) agent.taskIds = agent.taskIds.filter((id) => id !== t.taskId)
       if (e.payload.returned !== null && e.payload.returned > 0) t.remaining = 0
-      if (t.parentTask) {
-        const parent = this.task(t.parentTask)
-        const ids = this.children.get(t.parentTask)
-        ids?.delete(t.taskId)
-        if (!ids?.size) this.children.delete(t.parentTask)
-        this.update(parent)
-      }
+      this.budgets.syncParent(t)
     }
     if ((e.type === 'usage.recorded' || e.type === 'usage.window') && e.payload.taskId) {
-      let t: TaskUsage | undefined = this.accounts.get(e.payload.taskId)
+      let t: TaskAccount | undefined = this.accounts.get(e.payload.taskId)
       if (!t) return
       const direct = this.agents.get(t.agentId)
       if (direct) add(direct.spending, e)
@@ -138,7 +125,7 @@ export class Ledger {
     }
   }
 
-  private update(t: TaskUsage) {
+  private update(t: TaskAccount) {
     const values = t.spending.flatMap((row) =>
       t.unit === 'usd' && row.usd !== null
         ? [row.usd]
@@ -147,16 +134,7 @@ export class Ledger {
           : [],
     )
     t.spent = !values.length ? null : t.unit === 'usd' ? values.reduce((a, b) => a + b, 0) : Math.max(...values)
-    if (t.budget === null) return
-    t.reserved = 0
-    for (const id of this.children.get(t.taskId) ?? []) {
-      const child = this.task(id)
-      t.reserved += Math.max(0, (child.budget ?? 0) - (child.spent ?? 0))
-    }
-    const left = Number((t.budget - (t.spent ?? 0)).toPrecision(14))
-    t.remaining = left - t.reserved
-    t.level =
-      left < -t.budget * 0.05 ? 'overBudget' : left <= 0 ? 'finishNow' : left / t.budget <= 0.2 ? 'warning' : 'normal'
+    this.budgets.update(t)
   }
 
   task(id: string) {
@@ -188,28 +166,19 @@ export class Ledger {
   }
 
   budget(provider: string, preset: Preset | undefined, parentTask: string | null) {
-    const kind = unit(provider)
-    const parent = parentTask ? this.task(parentTask) : null
-    const same = parent && parent.unit === kind && (kind === 'usd' || parent.provider === provider)
-    let budget = preset ? this.policy.settings.presets[kind][preset] : null
-    if (parent) {
-      if (parent.closed || parent.level === 'overBudget') throw new Rejected('usage.heavyActionBlocked')
-      budget = same && parent.remaining !== null ? Math.min(budget ?? parent.remaining, parent.remaining) : null
-    }
-    if (budget !== null && budget <= 0) throw new Rejected('usage.insufficient')
-    return budget
+    return this.budgets.allocate(provider, preset, parentTask, this.policy.settings)
   }
 
   start(agent: Agent, preset: Preset | undefined, parentTask: string | null = null) {
     const taskId = randomUUID()
     const { id: agentId, provider } = agent
-    const budget = this.budget(provider, preset, parentTask)
-    const kind = unit(provider)
+    const allocation = this.budget(provider, preset, parentTask)
     this.events.publish({
       type: 'task.started',
       agentId,
-      payload: { taskId, agentId, provider, parentTask, unit: kind, budget },
+      payload: { taskId, agentId, provider, parentTask, ...allocation },
     })
+    this.notify(this.task(taskId), 0)
     return taskId
   }
 
@@ -240,7 +209,7 @@ export class Ledger {
         payload: {
           agentId: t.agentId,
           taskId,
-          returned: t.parentTask && t.remaining !== null ? Math.max(0, t.remaining) : null,
+          returned: t.parentTask && t.budget !== null && t.remaining !== null ? Math.max(0, t.remaining) : null,
         },
       })
   }
@@ -250,27 +219,28 @@ export class Ledger {
   }
 
   private watch<T>(taskId: string | null, action: () => T) {
-    const before = new Map<TaskUsage, number>()
+    const before = new Map<TaskAccount, number>()
     let current = taskId ? this.task(taskId) : undefined
     while (current) {
       before.set(current, levels.indexOf(current.level))
+      for (const child of this.budgets.sharing(current)) before.set(child, levels.indexOf(child.level))
       current = current.parentTask ? this.task(current.parentTask) : undefined
     }
     const result = action()
-    for (const [t, index] of before) {
-      for (const level of levels.slice(index + 1, levels.indexOf(t.level) + 1)) {
-        const { agentId } = t
-        this.events.publish({
-          type: 'agent.notice',
-          agentId,
-          payload: {
-            agentId,
-            notice: notice('usage.' + level, { remaining: t.remaining!, unit: t.unit!, taskId: t.taskId }),
-          },
-        })
-      }
-    }
+    for (const [t, index] of before) this.notify(t, index)
     return result
+  }
+
+  private notify(task: TaskAccount, previous: number) {
+    const { agentId, taskId, unit, remaining } = task
+    if (!unit || remaining === null) return
+    for (const level of levels.slice(previous + 1, levels.indexOf(task.level) + 1)) {
+      this.events.publish({
+        type: 'agent.notice',
+        agentId,
+        payload: { agentId, notice: notice('usage.' + level, { remaining, unit, taskId }) },
+      })
+    }
   }
 
   windows(taskId: string, provider: string, rows: PlanWindow[], baseline: boolean) {
