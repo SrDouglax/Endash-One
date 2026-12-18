@@ -13,7 +13,7 @@ const change = z.object({
   revision: z.uuid().nullable(),
   timestamp: z.iso.datetime(),
 })
-type Change = z.infer<typeof change>
+export type Change = z.infer<typeof change>
 
 export class Archive {
   private readonly journal: string
@@ -55,6 +55,13 @@ export class Archive {
     const list = this.revisions.get(item.id) ?? []
     list.push(item)
     this.revisions.set(item.id, list)
+  }
+
+  imported(changes: Change[]) {
+    for (const item of changes) this.track(item)
+    this.events.publishMany(
+      changes.map(({ id, revision }) => ({ type: 'memory.changed', payload: { id, revision, action: 'write' } })),
+    )
   }
 
   private file(revision: string) {
@@ -102,7 +109,7 @@ export class Archive {
     const raw = readFileSync(this.file(head.revision), 'utf8')
     const match = /^---\n([\s\S]*?)\n---\n/.exec(raw)
     if (!match) throw new Rejected('memory.invalidMetadata')
-    const meta = parse(match[1]!, { maxAliasCount: 0 })
+    const meta = match[1]!.startsWith('{') ? JSON.parse(match[1]!) : parse(match[1]!, { maxAliasCount: 0 })
     const migrated = meta.version === 1 ? { entities: [], relations: [], importance: 0.5, ...meta, version: 2 } : meta
     return memoryRecord.parse({ ...migrated, id, revision: head.revision, content: raw.slice(match[0].length) })
   }

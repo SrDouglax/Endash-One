@@ -1,3 +1,4 @@
+import { Rejected } from './ai/errors.js'
 import type { Ledger } from './ai/ledger.js'
 import type { EventBus } from './events.js'
 import type { Home } from './home.js'
@@ -16,6 +17,7 @@ export class Services {
   readonly memory: MemoryEngine
   readonly context: ContextManager
   readonly workspaces: Workspaces
+  private readonly imports: Importers
   private readonly hub: Hub
   private readonly feedback: Feedback
   private readonly abort = new AbortController()
@@ -33,7 +35,7 @@ export class Services {
     const memory = (this.memory = new MemoryEngine(home, events, registry, core.credentials, ledger))
     const context = (this.context = new ContextManager(graph, memory, events, catalog))
     this.workspaces = work
-    const imports = new Importers(graph, events, registry, memory, work, home)
+    const imports = (this.imports = new Importers(graph, events, registry, memory, work, home))
     const hub = (this.hub = new Hub(graph, core, registry, events, work.sandbox))
     const feedback = (this.feedback = new Feedback(home, events))
     plugins.registerBuiltin(memory)
@@ -47,7 +49,10 @@ export class Services {
     })
     methods.register('memory.history', ({ id }) => memory.archive.history(id))
     methods.register('memory.undo', ({ id }) => memory.undo(id))
-    methods.register('memory.rebuild', () => memory.rebuild())
+    methods.register('memory.rebuild', () => {
+      if (imports.jobs.running) throw new Rejected('import.busy')
+      return memory.rebuild()
+    })
     methods.register('memory.settings', () => memory.settings)
     methods.register('memory.configure', (params) => {
       memory.configure(params)
@@ -78,6 +83,11 @@ export class Services {
     methods.register('mcp.list', () => hub.list())
     methods.register('mcp.call', (params) => hub.call(params))
     methods.register('mcp.import', (params) => imports.configurations(params))
+    methods.register('imports.active', () => imports.jobs.active())
+    methods.register('imports.cancel', ({ operation }) => {
+      imports.jobs.cancel(operation)
+      return true
+    })
     methods.register('imports.preview', (params) => imports.preview(params))
     methods.register('imports.run', (params) => imports.run(params))
     methods.register('imports.generate', (params) => imports.generate(params))
@@ -95,6 +105,7 @@ export class Services {
 
   async close() {
     this.abort.abort()
+    await this.imports.jobs.close()
     await this.hub.close()
     await this.workspaces.snapshots.clear()
     this.memory.close()

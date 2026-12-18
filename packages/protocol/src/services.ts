@@ -67,6 +67,16 @@ const itemId = z.string().regex(/^[a-f0-9]{64}$/)
 const importItem = obj({ id: itemId, kind: importKind, name: text, scope: z.enum(['home', 'project']) })
 const importSource = obj({ source, agentId: text.optional() })
 const report = obj({ source, version: count, counts: z.record(z.string(), count), imported: count, skipped: count })
+const progress = obj({
+  operation: id,
+  source,
+  agentId: text.optional(),
+  action: z.enum(['preview', 'run', 'mcp']),
+  phase: z.enum(['started', 'running', 'completed', 'cancelled', 'failed', 'timeout']),
+  processed: count,
+  imported: count,
+  skipped: count,
+})
 const server = z.discriminatedUnion('transport', [
   obj({ transport: z.literal('stdio'), command: text, args: z.array(z.string()) }),
   obj({ transport: z.literal('http'), url: z.url() }),
@@ -92,6 +102,7 @@ export const serviceEvents = {
   'mcp.connected': connected,
   'mcp.disconnected': connection,
   'mcp.invoked': connection.extend({ tool: text }),
+  'import.progress': progress,
   'import.completed': report,
   'instructions.generated': agent.extend({ files: z.array(text) }),
   'telemetry.settings': settings,
@@ -136,7 +147,12 @@ export const serviceMethods = {
     params: obj({ source: z.enum(['claude', 'codex']), agentId: text }),
     result: z.array(connection.extend({ server })),
   },
-  'imports.preview': { params: importSource, result: report.extend({ items: z.array(importItem) }) },
+  'imports.active': { params: empty, result: z.array(progress) },
+  'imports.cancel': { params: obj({ operation: id }), result: ok },
+  'imports.preview': {
+    params: importSource.extend({ offset: count.optional() }),
+    result: report.extend({ items: z.array(importItem), totalItems: count, nextOffset: count.nullable() }),
+  },
   'imports.run': {
     params: importSource.extend({ itemIds: z.array(itemId).optional(), kinds: z.array(importKind).optional() }),
     result: report,
@@ -153,6 +169,7 @@ export const serviceMethods = {
 export type MemoryRecord = z.infer<typeof memoryRecord>
 export type Workspace = z.infer<typeof workspace>
 export type Checkpoint = z.infer<typeof checkpoint>
+export type ImportProgress = z.infer<typeof progress>
 export type ImportItem = z.infer<typeof importItem>
 export type ImportSource = z.infer<typeof source>
 export type ServerConfig = z.infer<typeof server>

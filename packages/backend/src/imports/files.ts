@@ -7,7 +7,9 @@ import { z } from 'zod'
 
 export type Candidate = { path: string; kind: ImportItem['kind'] }
 export function safe(path: string) {
-  return !credentialFile(basename(path)) && existsSync(path) && realpathSync(path) === path && lstatSync(path).isFile()
+  if (credentialFile(basename(path)) || !existsSync(path) || realpathSync(path) !== path) return false
+  const info = lstatSync(path)
+  return info.isFile() && info.nlink === 1
 }
 
 function folders(root: string) {
@@ -17,12 +19,19 @@ function folders(root: string) {
   )
 }
 
-export function* inventory(home: string, source: ImportSource, project?: string): Generator<Candidate> {
+export function* inventory(
+  home: string,
+  source: ImportSource,
+  project?: string,
+  watch: (path: string) => void = () => {},
+): Generator<Candidate> {
   const root = join(home, '.' + source)
   function* one(path: string, kind: ImportItem['kind']) {
+    watch(path)
     if (safe(path)) yield { path, kind }
   }
   function* tree(dir: string, kind: ImportItem['kind'], filter: RegExp): Generator<Candidate> {
+    watch(dir)
     for (const entry of folders(dir)) {
       const path = join(dir, entry.name)
       if (entry.isDirectory()) yield* tree(path, kind, filter)
@@ -31,6 +40,7 @@ export function* inventory(home: string, source: ImportSource, project?: string)
   }
   if (source === 't3') {
     const data = join(root, 'userdata')
+    watch(data)
     for (const entry of folders(data)) {
       const match = /^(settings|keybindings|themes?)\.(json|jsonc)$/i.exec(entry.name)
       if (match) {
@@ -48,6 +58,7 @@ export function* inventory(home: string, source: ImportSource, project?: string)
   yield* tree(join(root, 'skills'), 'skill', /^SKILL\.md$/)
   if (source === 'claude') {
     yield* tree(join(root, 'memory'), 'memory', /\.md$/i)
+    watch(join(root, 'projects'))
     for (const dir of folders(join(root, 'projects'))) {
       yield* tree(join(root, 'projects', dir.name, 'memory'), 'memory', /\.md$/i)
     }

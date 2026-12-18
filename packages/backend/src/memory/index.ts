@@ -3,7 +3,7 @@ import { Rejected } from '../ai/errors.js'
 import Database from 'better-sqlite3'
 import * as vec from 'sqlite-vec'
 import { join } from 'node:path'
-import { createHash } from 'node:crypto'
+import { NoteWriter } from './writer.js'
 import type { MemoryRecord, Params } from '@endash/protocol'
 import type { Output } from '@endash/plugin-sdk'
 import type { Home } from '../home.js'
@@ -13,12 +13,7 @@ import { z } from 'zod'
 type Hit = Output<'retriever'>[number]
 type Embedding = Params<'memory.configure'>['embedding']
 
-function digest(content: string) {
-  return createHash('sha256').update(content.trim().replace(/\s+/g, ' ')).digest('hex')
-}
-
-export class MemoryIndex {
-  private readonly db: Database.Database
+export class MemoryIndex extends NoteWriter {
   private embedding: Embedding = null
   private readonly abort = new AbortController()
 
@@ -30,8 +25,8 @@ export class MemoryIndex {
     private readonly vault: CredentialVault,
     private readonly ledger: Ledger,
   ) {
+    super(new Database(join(home.state, 'memory.sqlite')))
     this.timer = setInterval(() => void this.indexNext().catch(() => {}), 5000).unref()
-    this.db = new Database(join(home.state, 'memory.sqlite'))
     this.db.pragma('journal_mode = WAL')
     vec.load(this.db)
     this.db.exec(`
@@ -52,26 +47,6 @@ export class MemoryIndex {
     this.db.transaction(() => {
       this.db.exec('UPDATE notes SET vector=NULL; DELETE FROM metadata')
       this.db.prepare('INSERT INTO metadata VALUES (?)').run(config)
-    })()
-  }
-
-  find(content: string) {
-    return this.db.prepare('SELECT id FROM notes WHERE hash=?').pluck().get(digest(content)) as string | undefined
-  }
-
-  remove(id: string) {
-    for (const table of ['notes', 'words', 'edges']) this.db.prepare('DELETE FROM ' + table + ' WHERE id=?').run(id)
-  }
-
-  put(entry: MemoryRecord) {
-    this.db.transaction(() => {
-      const { id, title, content, entities, relations, revision } = entry
-      this.remove(id)
-      this.db.prepare('INSERT INTO notes(id,hash,revision) VALUES (?,?,?)').run(id, digest(content), revision)
-      this.db.prepare('INSERT INTO words VALUES (?,?,?,?)').run(id, title, content, entities.join(' '))
-      const add = this.db.prepare('INSERT INTO edges VALUES (?,?,?,?)')
-      for (const name of entities) add.run(id, name.toLowerCase(), 'mentions', name.toLowerCase())
-      for (const edge of relations) add.run(id, edge.from.toLowerCase(), edge.type, edge.to.toLowerCase())
     })()
   }
 
@@ -116,9 +91,10 @@ export class MemoryIndex {
     return this.db
       .prepare(
         `
-      WITH related AS (SELECT * FROM edges WHERE instr(?,source)>0 OR instr(?,target)>0 OR relation=?)
-      SELECT e.id, '' AS text, max(CASE WHEN e.id=r.id THEN 1.0 ELSE 0.5 END) AS score
-      FROM edges e JOIN related r ON e.source IN (r.source,r.target) OR e.target IN (r.source,r.target)
+      WITH related AS MATERIALIZED (SELECT id,source,target FROM edges WHERE instr(?,source)>0 OR instr(?,target)>0 OR relation=?),
+      nodes AS (SELECT source AS name FROM related UNION SELECT target FROM related)
+      SELECT e.id, '' AS text, CASE WHEN e.id IN (SELECT id FROM related) THEN 1.0 ELSE 0.5 END AS score
+      FROM edges e WHERE e.source IN (SELECT name FROM nodes) OR e.target IN (SELECT name FROM nodes)
       GROUP BY e.id ORDER BY score DESC LIMIT ?
     `,
       )
