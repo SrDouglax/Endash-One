@@ -52,6 +52,7 @@ Edges between agents are animated. Each action type has its own color, shape, ic
 | Ask the parent | Child to parent |
 | Consult another branch | Across branches |
 
+- The motion of each action is free in shape too. What travels along the edge can bend, wave, pulse, break into dashes or trace the path, not only slide as a dot or a straight segment.
 - The tree shows that an action happened, not its content.
 - At most five colors in the action palette, each action also told apart by shape and icon, never by color alone.
 - The exact colors, shapes and motion are decided in the prototype.
