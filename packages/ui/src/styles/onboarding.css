@@ -27,7 +27,7 @@
 
 .ed-onboarding__body {
   min-width: 0;
-  min-height: min(520px, 62vh);
+  min-height: min(440px, 52vh);
 }
 
 .ed-onboarding__step {
