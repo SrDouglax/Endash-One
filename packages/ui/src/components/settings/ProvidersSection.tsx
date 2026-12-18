@@ -196,7 +196,11 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
     });
     if (entry.keyHint) actions.push({ id: "remove", label: t("providers.action.removeKey"), icon: Trash, tone: "secondary", run: () => void runtime.providers.removeApiKey(entry.id) });
   }
-  if (entry.health === "unreachable" || manualLogin) actions.push({ id: "retry", label: t("providers.action.retry"), icon: RefreshCw, tone: "secondary", run: () => void runtime.providers.detect(entry.id) });
+  if (entry.health === "unreachable" || manualLogin) {
+    const retry = { id: "retry", label: t("providers.action.retry"), icon: RefreshCw, tone: "secondary" as const, run: () => void runtime.providers.detect(entry.id) };
+    if (entry.health === "unreachable") actions.unshift(retry);
+    else actions.push(retry);
+  }
 
   return (
     <li className="ed-provider" data-health={health} aria-busy={busy || undefined}>
