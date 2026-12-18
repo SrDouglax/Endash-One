@@ -1,22 +1,6 @@
-	
+Endash One / Loom
 
-	Interface Sounds (1.0)
-
-	Created/distributed by Kenney (www.kenney.nl)
-	Creation date: 11-02-2020
-
-			------------------------------
-
-	License: (Creative Commons Zero, CC0)
-	http://creativecommons.org/publicdomain/zero/1.0/
-
-	This content is free to use in personal, educational and commercial projects.
-	Support us by crediting Kenney or www.kenney.nl (this is not mandatory)
-
-			------------------------------
-
-	Donate:   http://support.kenney.nl
-	Patreon:  http://patreon.com/kenney/
-
-	Follow on Twitter for updates:
-	http://twitter.com/KenneyNL
+Original sound design for Endash One. The 51 stereo Vorbis files in this
+directory were synthesized from generated excitations, waveguides, modal
+responses and an artificial room. No third-party recordings are included.
+The files are part of Endash One and carry no separate sample license.

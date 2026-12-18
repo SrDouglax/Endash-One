@@ -88,7 +88,7 @@ export class WorkspaceRuntime {
     this.onboarding = new OnboardingController(options.onboarding ?? null, this.view, exclude);
     this.favorites = new FavoriteModels(options.favorites ?? null);
     this.approvals = new ApprovalNotifier(this.workspace, this.view, this.i18n, options.notifier ?? null);
-    this.sounds = new AgentSounds(this.workspace, this.sound, this.motion, this.synth);
+    this.sounds = new AgentSounds(this.workspace, this.sound, this.motion, this.synth, this.view, this.animator);
   }
 
   attach(element: HTMLElement): () => void {
@@ -116,6 +116,8 @@ export class WorkspaceRuntime {
   }
 
   dispose(): void {
+    this.sounds.stop();
+    this.synth.close();
     this.animator.dispose();
     this.controller.dispose();
     this.providers.dispose();
