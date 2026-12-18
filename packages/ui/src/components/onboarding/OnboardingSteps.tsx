@@ -261,6 +261,7 @@ export function ImportStep() {
 
   useStepCommit(async () => {
     cancelled.current = false;
+    setOpen(null);
     setRunning(true);
     try {
       return await importAll();

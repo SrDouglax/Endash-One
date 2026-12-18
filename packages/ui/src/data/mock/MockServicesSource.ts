@@ -52,20 +52,27 @@ const MOCK_IMPORTS: Readonly<Record<ImportSource, Readonly<Record<string, number
 
 const MOCK_PAGE = 24;
 
-const MOCK_TITLES: Readonly<Record<string, readonly string[]>> = {
-  memory: ["Preferências de código", "Convenções do repositório", "Como rodar os testes", "Decisões de arquitetura", "Glossário do produto", "Contatos do time"],
-  skill: ["revisar-pr", "gerar-changelog", "migrar-banco"],
-  configuration: ["config.toml"],
-  session: ["Corrigir login no checkout", "Refatorar o carrinho", "Investigar lentidão na busca", "Atualizar dependências", "Escrever testes do pagamento", "Revisar textos da landing"],
-  events: ["Deploy da API em produção", "Falha no build do app", "Revisão aprovada no checkout", "Migração do banco concluída", "Alerta de uso da Anthropic", "Novo pedido de aprovação"],
+const MOCK_TITLES: Readonly<Record<string, readonly (readonly string[])[]>> = {
+  memory: [["Preferências de código", "Convenções do repositório", "Como rodar os testes", "Decisões de arquitetura", "Glossário do produto", "Contatos do time", "Padrões de commit", "Ambientes de deploy", "Regras de revisão", "Dicas de depuração", "Estilo dos textos", "Limites de custo", "Fluxo de release", "Atalhos do editor"]],
+  skill: [["revisar-pr", "gerar-changelog", "migrar-banco"]],
+  configuration: [["config.toml"]],
+  session: [
+    ["Corrigir", "Refatorar", "Revisar", "Testar", "Documentar", "Otimizar", "Migrar", "Investigar"],
+    ["o login", "o checkout", "a busca", "o carrinho", "a API de pedidos", "o painel admin", "os e-mails", "o upload de fotos"],
+  ],
+  events: [
+    ["Deploy", "Build", "Revisão", "Testes", "Migração", "Alerta de uso", "Rollback", "Pedido de aprovação"],
+    ["da API", "do app", "do checkout", "do banco", "do painel", "da landing", "dos pagamentos", "da busca"],
+  ],
 };
 
 function mockTitle(kind: string, index: number): string {
-  const titles = MOCK_TITLES[kind];
-  if (!titles) return `${kind} ${index + 1}`;
-  const title = titles[index % titles.length] ?? kind;
-  const round = Math.floor(index / titles.length);
-  return round === 0 ? title : `${title} ${round + 1}`;
+  const [first, second] = MOCK_TITLES[kind] ?? [];
+  if (!first) return `${kind} ${index + 1}`;
+  const head = first[index % first.length] ?? kind;
+  if (!second) return head;
+  const tail = second[Math.floor(index / first.length) % second.length] ?? "";
+  return `${head} ${tail}`;
 }
 
 export interface MockServicesOptions {
