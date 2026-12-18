@@ -29,8 +29,10 @@ export class ModelLoop {
   private tools(ctx: Invocation) {
     const available = new Map<string, Entry<'tool'>>()
     const tools: ToolSet = {}
-    if (!ctx.readOnly)
+    if (!ctx.readOnly || ctx.decideBudget)
       for (const entry of this.registry.list('tool')) {
+        const decision = entry.owner === 'endash.tools' && entry.declaration.id === 'budgetdecision'
+        if (decision !== !!ctx.decideBudget) continue
         if (entry.agentId && entry.agentId !== ctx.agent.id) continue
         const name =
           entry.owner === 'endash.tools' || entry.agentId ? entry.declaration.id : entry.id.replaceAll('.', '_')
@@ -56,6 +58,9 @@ export class ModelLoop {
   async run(ctx: Invocation, record: (role: 'assistant' | 'tool', content: string) => void) {
     const { agent, taskId, signal, messages } = ctx
     let previous = 'normal'
+    const task = this.ledger.task(taskId)
+    const owner = task.sharedBudgetTaskId ? this.ledger.task(task.sharedBudgetTaskId) : task
+    let budget = owner.budget
     while (true) {
       await ctx.wait()
       const provider = this.registry.get('provider', agent.provider)
@@ -63,7 +68,11 @@ export class ModelLoop {
       if (ctx.files?.length && provider.owner !== 'endash.providers') throw new Rejected('attachments.unsupported')
       const available = provider.owner === 'endash.providers' ? this.tools(ctx) : new Map<string, Entry<'tool'>>()
       const level = this.ledger.level(taskId)
-      if (level !== 'normal' && level !== previous) {
+      if (!ctx.decideBudget && budget !== owner.budget) {
+        budget = owner.budget
+        messages.push({ role: 'user', content: 'Budget increased. Remaining ' + owner.remaining + ' ' + owner.unit })
+      }
+      if (!ctx.decideBudget && level !== 'normal' && level !== previous) {
         const { remaining, unit } = this.ledger.task(taskId)
         messages.push({
           role: 'user',
@@ -118,10 +127,24 @@ export class ModelLoop {
           this.ledger.record(taskId, agent, usage.data ?? last ?? {}, Math.max(0, Date.now() - started), measured)
       }
       signal.throwIfAborted()
+      if (ctx.decideBudget) {
+        const [call] = answer.calls ?? []
+        const entry = available.get('budgetdecision')
+        if (call?.name === 'budgetdecision' && answer.calls?.length === 1 && entry) {
+          await entry.invoke(call.input, undefined, ctx)
+        }
+        return ''
+      }
+      ctx.nextActions.splice(0, ctx.nextActions.length, ...(answer.calls ?? []).slice(0, 24).map((c) => c.name))
       if (answer.content || answer.calls?.length) record('assistant', answer.content)
-      await ctx.wait()
       if (provider.owner !== 'endash.providers' && answer.calls?.length) throw new Rejected('permissions.denied')
       const calls = answer.calls ?? []
+      const request =
+        level === 'warning' && this.ledger.exhausted(taskId) && available.get('requestbudget')?.owner === 'endash.tools'
+          ? calls.find((call) => call.name === 'requestbudget')
+          : undefined
+      const submitted = request && (await this.execute(ctx, request, available.get(request.name)))
+      await ctx.wait()
       if (!calls.length || ctx.readOnly) return answer.content
       messages.push({
         role: 'assistant',
@@ -139,7 +162,8 @@ export class ModelLoop {
       for (const [index, call] of calls.entries()) {
         await ctx.wait()
         const entry = available.get(call.name)
-        const result = delegates ? delegates[index] : await this.execute(ctx, call, entry)
+        const result =
+          call === request ? submitted : delegates ? delegates[index] : await this.execute(ctx, call, entry)
         record('tool', JSON.stringify({ tool: call.name, result: ctx.sensitiveOutput ? '[redacted]' : result }))
         ctx.sensitiveOutput = false
         if (entry?.owner === 'endash.tools' && call.name === 'finish' && typeof result === 'string') {
@@ -154,6 +178,7 @@ export class ModelLoop {
         })
       }
       messages.push({ role: 'tool', content: results })
+      ctx.nextActions.length = 0
       ctx.refresh()
     }
   }

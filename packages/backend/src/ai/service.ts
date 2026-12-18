@@ -172,7 +172,7 @@ export class AIService {
     methods.register('usage.task', ({ taskId }) => ledger.task(taskId))
     methods.register('limits.get', () => limit.settings)
     methods.register('limits.set', (input) => limit.configure(input))
-    methods.register('usage.grant', ({ taskId, amount, unit }) => ledger.grant(taskId, amount, unit))
+    methods.register('usage.grant', ({ taskId, amount, unit }) => runtime.decisions.grant(taskId, amount, unit))
     methods.register('usage.confirm', () => limit.confirm())
   }
 }

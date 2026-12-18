@@ -1,5 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import type { Agent, BackendEvent, PlanWindow, Preset, Spending, TaskAccount, UsageStatus } from '@endash/protocol'
+import type {
+  Agent,
+  BackendEvent,
+  PlanWindow,
+  PendingDecision,
+  Preset,
+  Spending,
+  TaskAccount,
+  UsageStatus,
+} from '@endash/protocol'
 import type { EventBus } from '../events.js'
 import type { UsagePolicy } from '../core/limit.js'
 import { TaskBudgets } from './budgets.js'
@@ -32,6 +41,7 @@ function add(list: Spending[], event: Activity) {
 }
 
 export class Ledger {
+  private readonly pending = new Map<string, PendingDecision>()
   private readonly accounts = new Map<string, TaskAccount>()
   private readonly budgets = new TaskBudgets((id) => this.task(id))
   private readonly agents = new Map<string, UsageStatus['agents'][number]>()
@@ -59,6 +69,8 @@ export class Ledger {
   }
 
   private apply(e: BackendEvent) {
+    if (e.type === 'usage.decisionPending') this.pending.set(e.payload.taskId, e.payload)
+    if (e.type === 'usage.decided' || e.type === 'usage.closed') this.pending.delete(e.payload.taskId)
     if (e.type === 'agent.deleted') this.agents.delete(e.payload.agentId)
     if (e.type === 'usage.window') {
       const { provider, window } = e.payload
@@ -96,12 +108,13 @@ export class Ledger {
     }
     if (e.type === 'usage.granted') {
       const t = this.task(e.payload.taskId)
-      t.budget = (t.budget ?? 0) + e.payload.amount
+      t.budget = Number(((t.budget ?? 0) + e.payload.amount).toPrecision(14))
       this.update(t)
       this.budgets.syncParent(t)
     }
     if (e.type === 'usage.closed') {
       const t = this.task(e.payload.taskId)
+      this.budgets.review(t, false)
       t.closed = true
       this.open.delete(t.taskId)
       this.recent.push(t.taskId)
@@ -134,6 +147,7 @@ export class Ledger {
           : [],
     )
     t.spent = !values.length ? null : t.unit === 'usd' ? values.reduce((a, b) => a + b, 0) : Math.max(...values)
+    if (t.spent !== null) t.spent = Number(t.spent.toPrecision(14))
     this.budgets.update(t)
   }
 
@@ -158,6 +172,7 @@ export class Ledger {
     }))
     return {
       ...state,
+      pendingDecisions: [...this.pending.values()],
       limits: this.policy.settings,
       providers,
       agents,
@@ -178,25 +193,49 @@ export class Ledger {
       agentId,
       payload: { taskId, agentId, provider, parentTask, ...allocation },
     })
+    this.budgets.review(this.task(taskId), true)
     this.notify(this.task(taskId), 0)
     return taskId
+  }
+
+  exhausted(taskId: string) {
+    return this.budgets.exhausted(this.task(taskId))
+  }
+
+  finish(taskId: string) {
+    this.watch(taskId, () => this.budgets.review(this.task(taskId), false))
+  }
+
+  available(t: TaskAccount) {
+    if (!t.unit || !t.provider || !t.parentTask || t.budget === null || t.closed) return 0
+    const parent = this.task(t.parentTask)
+    if (parent.closed) return 0
+    return Math.max(
+      0,
+      Number(
+        Math.min(
+          parent.remaining ?? 0,
+          this.policy.settings.presets[t.unit].large - t.budget,
+          this.policy.available(t.provider, t.unit),
+        ).toPrecision(14),
+      ),
+    )
   }
 
   grant(taskId: string, amount: number, kind: 'usd' | 'percent', parent?: string) {
     const t = this.task(taskId)
     if (t.closed || t.unit !== kind || t.budget === null || (parent && t.parentTask !== parent))
       throw new Rejected('usage.invalidGrant')
-    if (t.parentTask && (this.task(t.parentTask).remaining ?? 0) < amount) throw new Rejected('usage.insufficient')
-    if (
-      (parent && t.budget + amount > this.policy.settings.presets[kind].large) ||
-      (kind === 'percent' && t.budget + amount > 100)
-    )
+    if (t.parentTask && Number((this.task(t.parentTask).remaining ?? 0).toPrecision(14)) < amount)
+      throw new Rejected('usage.insufficient')
+    if ((parent && amount > this.available(t)) || (kind === 'percent' && t.budget + amount > 100))
       throw new Rejected('usage.invalidGrant')
     this.events.publish({
       type: 'usage.granted',
       agentId: t.agentId,
       payload: { taskId, agentId: t.agentId, amount, unit: kind },
     })
+    if (t.budget > (t.spent ?? 0)) this.budgets.review(t, true)
     return t
   }
 

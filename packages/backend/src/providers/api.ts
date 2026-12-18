@@ -32,6 +32,7 @@ export class ApiProvider {
       model: this.model(apiKey, ctx.agent.model, baseURL),
       messages: ctx.messages,
       tools: ctx.tools,
+      toolChoice: ctx.decideBudget ? { type: 'tool', toolName: 'budgetdecision' } : undefined,
       abortSignal: ctx.signal,
       maxRetries: 0,
     })

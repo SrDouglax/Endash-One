@@ -13,7 +13,10 @@ const presets = (number: z.ZodNumber) =>
   obj({ small: number, medium: number, large: number }).refine((p) => p.small <= p.medium && p.medium <= p.large)
 const pricing = obj({ input: value, output: value, cached: value })
 const plan = obj({ provider: id, window: id, percent: percentage })
+export const defaultDecisionTimeoutMs = 30000
+const decisionTimeoutMs = z.int().min(100).max(300000)
 const limits = obj({
+  decisionTimeoutMs,
   revision: count,
   usd: obj({ day: amount.nullable(), month: amount.nullable() }),
   plans: z
@@ -96,7 +99,35 @@ const meter = obj({
   state: z.enum(['normal', 'warning', 'paused', 'confirmed']),
 })
 const state = obj({ paused: z.boolean(), meters: z.array(meter) })
+const reference = local.extend({ requestId: id, parentId: id, parentTask: id })
+export const budgetRequest = obj({
+  reason: z.string().trim().min(1).max(400),
+  remainingWork: z.string().trim().min(1).max(800),
+})
+const pending = reference.extend({
+  task: z.string(),
+  completed: z.string(),
+  remainingWork: z.string(),
+  request: budgetRequest.nullable(),
+  provider: id,
+  unit,
+  budget: amount,
+  spent: value,
+  available: value,
+  deadline: z.iso.datetime(),
+})
+const decision = reference.extend({
+  actor: z.enum(['parent', 'user', 'system']),
+  decision: z.enum(['grant', 'finish', 'cancel']),
+  amount: amount.optional(),
+  unit,
+  cause: z.enum(['answer', 'timeout', 'unavailable', 'insufficient', 'stopped']),
+})
+export type PendingDecision = z.infer<typeof pending>
+export type BudgetDecision = z.infer<typeof decision>
+export type BudgetRequest = z.infer<typeof budgetRequest>
 export const usageStatus = state.extend({
+  pendingDecisions: z.array(pending),
   limits,
   providers: z.array(provider),
   agents: z.array(agent),
@@ -122,7 +153,11 @@ export const usageEvents = {
   'usage.window': obj({ provider: id, window: reading, taskId: id.nullable(), points: value.nullable() }),
   'usage.closed': local.extend({ returned: value.nullable() }),
   'usage.granted': local.extend({ amount, unit }),
-  'usage.limits': limits,
+  'usage.requested': reference.extend({ request: budgetRequest }),
+  'usage.decisionPending': pending,
+  'usage.decided': decision,
+  'usage.timeout': reference,
+  'usage.limits': limits.extend({ decisionTimeoutMs: decisionTimeoutMs.default(defaultDecisionTimeoutMs) }),
   'usage.warning': alert,
   'usage.paused': alert,
   'usage.confirmed': obj({ meters: z.array(meter) }),

@@ -5,6 +5,7 @@ import { Rejected } from './errors.js'
 type Allocation = Pick<TaskAccount, 'unit' | 'budget' | 'budgetMode' | 'sharedBudgetTaskId'>
 
 export class TaskBudgets {
+  private readonly reviewable = new Set<string>()
   private readonly dependents = new Map<string, Set<TaskAccount>>()
 
   constructor(private readonly task: (id: string) => TaskAccount) {}
@@ -50,6 +51,16 @@ export class TaskBudgets {
     this.update(owner)
   }
 
+  review(task: TaskAccount, enabled: boolean) {
+    if (enabled && task.parentTask && task.budget !== null) this.reviewable.add(task.taskId)
+    else this.reviewable.delete(task.taskId)
+    this.update(task)
+  }
+
+  exhausted(task: TaskAccount) {
+    return this.reviewable.has(task.taskId) && (task.spent ?? 0) >= (task.budget ?? Infinity)
+  }
+
   update(task: TaskAccount) {
     if (task.budget === null) return
     task.reserved = 0
@@ -59,8 +70,9 @@ export class TaskBudgets {
     }
     const left = Number((task.budget - (task.spent ?? 0)).toPrecision(14))
     task.remaining = left - task.reserved
-    task.level =
-      left < -task.budget * 0.05
+    task.level = this.exhausted(task)
+      ? 'warning'
+      : left < -task.budget * 0.05
         ? 'overBudget'
         : left <= 0
           ? 'finishNow'

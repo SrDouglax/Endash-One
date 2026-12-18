@@ -1,5 +1,5 @@
 import type { Services } from '../services.js'
-import { budgetPreset, memoryInput, serviceMethods } from '@endash/protocol'
+import { budgetRequest, budgetPreset, memoryInput, serviceMethods } from '@endash/protocol'
 import { readFileSync, lstatSync, openSync, closeSync, constants, fstatSync, realpathSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { z } from 'zod'
@@ -16,6 +16,14 @@ import { Shell } from './shell.js'
 
 const text = z.string().min(1)
 const schemas = {
+  requestBudget: budgetRequest,
+  budgetDecision: z
+    .strictObject({
+      requestId: text,
+      decision: z.enum(['grant', 'finish']),
+      amount: z.number().positive().optional(),
+    })
+    .refine((v) => (v.decision === 'grant') === (v.amount !== undefined)),
   grant: z.strictObject({ childId: text, amount: z.number().positive(), unit: z.enum(['usd', 'percent']) }),
   skills: z.strictObject({}),
   skill: z.strictObject({ id: text }),
@@ -51,6 +59,8 @@ const schemas = {
 }
 type Tool = keyof typeof schemas
 const descriptions: Record<Tool, string> = {
+  requestBudget: 'At the warning, ask your parent for more with a short reason and remaining work.',
+  budgetDecision: 'Grant an amount in the child unit or choose finish without an amount.',
   grant: 'Grant more budget to an active direct child in its existing unit, within your available budget.',
   skills: 'List available skills and descriptions. Load only the skill relevant to this task.',
   skill: 'Read one skill by id and apply its guidance subject to your permissions.',
@@ -113,12 +123,18 @@ export class BuiltinTools implements TrustedPlugin {
         declaration,
         parameters: schemas[name],
         invoke: async (input, _, ctx) => {
-          if (!ctx || ctx.readOnly) throw new Rejected('permissions.denied')
+          if (name === 'budgetDecision' && ctx?.decideBudget) {
+            const { requestId, decision, amount } = schemas.budgetDecision.parse(input)
+            return ctx.decideBudget(requestId, decision, amount)
+          }
+          if (!ctx || ctx.readOnly || name === 'budgetDecision') throw new Rejected('permissions.denied')
           if (ctx.overBudget() && ['write', 'edit', 'shell', 'delegate'].includes(name))
             throw new Rejected('usage.heavyActionBlocked')
           const data = schemas[name].parse(input)
           const { memory, context } = this.services
           switch (name) {
+            case 'requestBudget':
+              return ctx.requestBudget(budgetRequest.parse(input))
             case 'grant':
               return ctx.grant(String(input.childId), Number(input.amount), input.unit as 'usd' | 'percent')
             case 'skills':

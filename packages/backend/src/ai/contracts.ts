@@ -1,7 +1,7 @@
 import type { Upload } from '../store/composer.js'
 import type { ModelMessage, ToolSet } from 'ai'
 import type { Json, Output } from '@endash/plugin-sdk'
-import type { Agent, PermissionRequest, PlanWindow } from '@endash/protocol'
+import type { Agent, BudgetRequest, PermissionRequest, PlanWindow } from '@endash/protocol'
 
 export type Answer = Output<'provider'>
 export interface Invocation {
@@ -12,6 +12,10 @@ export interface Invocation {
   files?: Upload[]
   tools: ToolSet
   readOnly: boolean
+  nextActions: string[]
+  mediatedBudget: boolean
+  requestBudget(input: BudgetRequest): Json
+  decideBudget?(requestId: string, decision: 'grant' | 'finish', amount?: number): boolean
   grant(childId: string, amount: number, unit: 'usd' | 'percent'): Json
   reportWindows?(rows: PlanWindow[], baseline?: boolean): void
   overBudget(): boolean

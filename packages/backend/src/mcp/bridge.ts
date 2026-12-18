@@ -9,7 +9,7 @@ import type { Invocation } from '../ai/contracts.js'
 import type { Extensions } from '../extensions/registry.js'
 import { Rejected } from '../ai/errors.js'
 
-export async function bridge(ctx: Invocation, registry: Extensions, workspaceTools=false) {
+export async function bridge(ctx: Invocation, registry: Extensions, workspaceTools = false) {
   const token = randomBytes(32).toString('hex')
   const server = createServer(async (req, res) => {
     const expected = Buffer.from('Bearer ' + token)
@@ -29,21 +29,24 @@ export async function bridge(ctx: Invocation, registry: Extensions, workspaceToo
         .list('tool')
         .filter(
           (entry) =>
-            !ctx.readOnly &&
             entry.owner === 'endash.tools' &&
-            [
-              ...(workspaceTools ? ['read','write','edit','shell'] : []),
-              'remember',
-              'search',
-              'recall',
-              'forget',
-              'delegate',
-              'askparent',
-              'compact',
-              'skills',
-              'skill',
-              'grant',
-            ].includes(entry.declaration.id),
+            (ctx.decideBudget
+              ? entry.declaration.id === 'budgetdecision'
+              : !ctx.readOnly &&
+                [
+                  ...(workspaceTools ? ['read', 'write', 'edit', 'shell'] : []),
+                  'remember',
+                  'search',
+                  'recall',
+                  'forget',
+                  'delegate',
+                  'askparent',
+                  'compact',
+                  'skills',
+                  'skill',
+                  'grant',
+                  'requestbudget',
+                ].includes(entry.declaration.id)),
         )
     mcp.setRequestHandler(ListToolsRequestSchema, async () => ({
       tools: tools().map((t) => ({

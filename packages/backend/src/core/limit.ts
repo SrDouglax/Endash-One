@@ -80,6 +80,23 @@ export class UsagePolicy {
     return this.settings
   }
 
+  available(provider: string, unit: 'usd' | 'percent') {
+    const { paused, meters } = this.evaluate()
+    if (paused) return 0
+    const remaining = meters
+      .filter((m) => m.unit === unit && (!m.provider || m.provider === provider) && m.state !== 'confirmed')
+      .map((m) => m.limit - (m.used - m.through))
+    if (unit === 'usd') {
+      for (const limit of Object.values(this.settings.usd)) if (limit !== null) remaining.push(limit)
+    } else {
+      for (const rule of this.settings.plans) {
+        if (rule.provider === provider && !meters.some((m) => m.provider === provider && m.window === rule.window))
+          remaining.push(rule.percent)
+      }
+    }
+    return Math.max(0, Math.min(...remaining))
+  }
+
   confirm() {
     this.evaluate()
     if (!this.paused) throw new Rejected('usage.notPaused')

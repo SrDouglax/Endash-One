@@ -18,7 +18,13 @@ class ClaudePermissions {
   ) {}
 
   check(id: string, name: string, input: unknown) {
-    if (this.closed || this.ctx.signal.aborted || this.ctx.readOnly || !id) return Promise.resolve(false)
+    if (
+      this.closed ||
+      this.ctx.signal.aborted ||
+      (this.ctx.readOnly && !(this.ctx.decideBudget && name === 'mcp__endash__budgetdecision')) ||
+      !id
+    )
+      return Promise.resolve(false)
     const identity = JSON.stringify([name, input])
     const prior = this.decisions.get(id)
     if (prior) return prior.identity === identity ? prior.result : Promise.resolve(false)
