@@ -116,6 +116,10 @@ The line is free to change shape, but it is always one single continuous line, l
 - Motion never blocks interaction and can be interrupted at any time.
 - Built with the Motion library.
 
+- Every action answers with deliberate motion: presses, toggles, selections, opening and closing, adding and removing, state changes and transitions between screens. Nothing appears or disappears without a transition.
+- The onboarding is a brand moment and gets the most care: a choreographed entrance of the logo and title, steps that hand over to each other with shared elements instead of a plain swap, controls that settle with a small spring, and a finish that flows into the canvas and the main agent.
+- Motion is never decoration for its own sake, never linear, animates transform and opacity, and is reduced to simple fades when the system asks for reduced motion.
+
 ## Accessibility
 
 - A reduced motion mode, which also follows the system setting and replaces motion with simple fades.
