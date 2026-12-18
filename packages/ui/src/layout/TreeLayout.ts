@@ -189,16 +189,17 @@ export class TreeLayout {
       for (const child of block.children) place(child.block, left + child.dx, top + child.dy, block.arrangement);
     };
 
-    let rootCursor = 0;
+    let rootRight: number | null = null;
     for (const root of graph.roots()) {
       const block = measure(root, 0, false);
       const pin = pinned[root];
       if (pin) {
-        place(block, pin.x - block.nodeDx, pin.y, null);
-      } else {
-        place(block, rootCursor, 0, null);
-        rootCursor += block.width + this.metrics.rootGap;
+        place(block, pin.x - block.nodeDx, root === graph.mainAgentId ? pin.y - block.size.height : pin.y, null);
+        continue;
       }
+      const left: number = rootRight === null ? -block.nodeDx : rootRight + this.metrics.rootGap;
+      place(block, left, -block.size.height, null);
+      rootRight = left + block.width;
     }
 
     for (const id of graph.depthFirst()) {

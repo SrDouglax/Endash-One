@@ -46,7 +46,7 @@ export interface ViewState {
   readonly inboxOpen: boolean;
   readonly settings: SettingsSection | null;
   readonly highlightedAgentId: AgentId | null;
-  readonly revealRequest: { readonly agentId: AgentId; readonly nonce: number } | null;
+  readonly revealRequest: { readonly agentId: AgentId; readonly nonce: number; readonly center: boolean } | null;
   readonly branchModes: Readonly<Record<AgentId, BranchMode>>;
   readonly pinned: Readonly<Record<AgentId, Point>>;
   readonly pulses: readonly Pulse[];
@@ -124,14 +124,14 @@ export class ViewStore {
     this.api.setState({ branchModes });
   }
 
-  reveal(agentId: AgentId): void {
-    this.api.setState({ revealRequest: { agentId, nonce: (this.state.revealRequest?.nonce ?? 0) + 1 } });
+  reveal(agentId: AgentId, center = true): void {
+    this.api.setState({ revealRequest: { agentId, center, nonce: (this.state.revealRequest?.nonce ?? 0) + 1 } });
   }
 
   requestReveal(agentId: AgentId, ancestors: readonly AgentId[]): void {
     const branchModes = { ...this.state.branchModes };
     for (const ancestor of ancestors) delete branchModes[ancestor];
-    this.api.setState({ branchModes, revealRequest: { agentId, nonce: (this.state.revealRequest?.nonce ?? 0) + 1 } });
+    this.api.setState({ branchModes, revealRequest: { agentId, center: true, nonce: (this.state.revealRequest?.nonce ?? 0) + 1 } });
   }
 
   branchMode(agentId: AgentId): BranchMode {

@@ -565,35 +565,38 @@
 }
 
 .ed-status {
-  position: relative;
   display: inline-block;
   flex: none;
-  width: 20px;
-  height: 3px;
+  width: 24px;
+  height: 12px;
+  overflow: visible;
   color: var(--ed-color-state-idle);
 }
 
 .ed-status--sm {
-  width: 14px;
-  height: 2px;
+  width: 16px;
+  height: 8px;
 }
 
 .ed-status--lg {
   width: 40px;
-  height: 4px;
+  height: 20px;
 }
 
-.ed-status__bar,
-.ed-status__echo {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--ed-radius-full);
-  background: currentColor;
-  transform-origin: left center;
+.ed-status__path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.ed-status__echo {
-  opacity: 0;
+.ed-status--sm .ed-status__path {
+  stroke-width: 3;
+}
+
+.ed-status--lg .ed-status__path {
+  stroke-width: 2;
 }
 
 .ed-status[data-state="thinking"],

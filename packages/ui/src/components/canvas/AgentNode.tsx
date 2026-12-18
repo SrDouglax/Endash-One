@@ -2,6 +2,7 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { ChevronDown, ChevronUp, Folder, Square } from "lucide-react";
 import { motion } from "motion/react";
 import { memo, type KeyboardEvent } from "react";
+import { useBottomAnchor } from "./useBottomAnchor";
 import type { Agent, AgentId } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
@@ -262,7 +263,8 @@ function CompactNodeView({ data }: NodeProps<CompactFlowNode>) {
   );
 }
 
-function MainNodeView({ data }: NodeProps<MainFlowNode>) {
+function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
+  const anchorRef = useBottomAnchor<HTMLDivElement>(positionAbsoluteY);
   const agent = useAgent(data.agentId);
   const { t, text, format } = useI18n();
   const runtime = useRuntime();
@@ -276,6 +278,7 @@ function MainNodeView({ data }: NodeProps<MainFlowNode>) {
   const harnessMark = agent.harness ? HARNESS_MARKS[agent.harness.id] : null;
   return (
     <motion.div
+      ref={anchorRef}
       className="ed-node ed-node--main"
       data-agent-id={agent.id}
       data-state={agent.state}

@@ -41,32 +41,23 @@
 
 .ed-edge--consult .ed-edge__line {
   stroke: var(--ed-color-edge-consult);
-  stroke-dasharray: 4 5;
+  stroke-width: 1.25;
 }
 
-.ed-edge__end {
-  fill: var(--ed-color-edge-consult);
-}
-
-.ed-pulse__trace {
+.ed-edge__measure {
   fill: none;
+  stroke: none;
+  pointer-events: none;
+}
+
+.ed-edge__badge circle {
+  stroke: var(--ed-color-canvas);
   stroke-width: 2;
-  stroke-linecap: round;
 }
 
-.ed-pulse__ring {
-  fill: var(--ed-color-surface);
-  stroke-width: 2.5;
-}
-
-.ed-pulse__icon {
+.ed-edge__badge-icon {
   color: var(--ed-color-surface);
   stroke: var(--ed-color-surface);
-}
-
-.ed-pulse[data-kind="consult"] .ed-pulse__icon {
-  color: var(--ed-color-action-consult);
-  stroke: var(--ed-color-action-consult);
 }
 
 .ed-zoom {

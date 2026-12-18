@@ -8,7 +8,7 @@ import {
   type OnConnectEnd,
 } from "@xyflow/react";
 import { Maximize, Minus, Plus, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import type { AgentId } from "../../data/types";
 import type { LayoutResult, Size } from "../../layout/TreeLayout";
 import { TreeNavigator, type NavigationKey } from "../../layout/TreeNavigator";
@@ -16,7 +16,7 @@ import { useI18n, useMotionSnapshot, useRuntime, useThemeSnapshot, useView, useW
 import { AgentGraph } from "../../state/AgentGraph";
 import type { Point, Pulse } from "../../state/ViewStore";
 import { Button, IconButton } from "../common/Button";
-import type { PulseView } from "./ActionPulse";
+import type { PulseView } from "./RopeAnimator";
 import { ConsultEdge, TreeEdge, type ConsultFlowEdge, type TreeFlowEdge } from "./AgentEdges";
 import { AgentNode, CompactNode, MainNode, type AgentFlowNode, type CompactFlowNode, type MainFlowNode } from "./AgentNode";
 import { CanvasContext, type CanvasApi } from "./CanvasContext";
@@ -40,11 +40,11 @@ function pulseRoutes(pulses: readonly Pulse[], layout: LayoutResult, graph: Agen
     const to = layout.anchor(pulse.to);
     if (!from || !to || from === to) continue;
     if (pulse.kind === "consult") {
-      push(`consult:${[from, to].sort().join(":")}`, { id: pulse.id, kind: pulse.kind, reverse: from > to });
+      push(`consult:${[from, to].sort().join(":")}`, { id: pulse.id, kind: pulse.kind, reverse: from > to, startedAt: pulse.startedAt });
       continue;
     }
-    if (graph.parent(to) === from) push(`tree:${to}`, { id: pulse.id, kind: pulse.kind, reverse: false });
-    else if (graph.parent(from) === to) push(`tree:${from}`, { id: pulse.id, kind: pulse.kind, reverse: true });
+    if (graph.parent(to) === from) push(`tree:${to}`, { id: pulse.id, kind: pulse.kind, reverse: false, startedAt: pulse.startedAt });
+    else if (graph.parent(from) === to) push(`tree:${from}`, { id: pulse.id, kind: pulse.kind, reverse: true, startedAt: pulse.startedAt });
   }
   return routes;
 }
@@ -83,13 +83,29 @@ export function AgentCanvas() {
     [runtime, graph, branchModes, pinned, sizes],
   );
 
-  useEffect(() => {
+  const sizesRef = useRef(sizes);
+  sizesRef.current = sizes;
+  const mainHeight = useRef<number | null>(null);
+  const pinFor = useCallback(
+    (id: AgentId, position: Point): Point => {
+      if (id !== mainAgentId) return position;
+      return { x: position.x, y: position.y + (sizesRef.current.get(id)?.height ?? 0) };
+    },
+    [mainAgentId],
+  );
+
+  useLayoutEffect(() => {
     const targets = new Map<AgentId, Point>();
     for (const [id, box] of layout.boxes) targets.set(id, { x: box.x, y: box.y });
     const immediate = new Set(firstMeasure.current);
     firstMeasure.current.clear();
+    const main = mainAgentId ? layout.boxes.get(mainAgentId) : undefined;
+    if (main && mainHeight.current !== main.height) {
+      immediate.add(main.id);
+      mainHeight.current = main.height;
+    }
     runtime.animator.update(targets, { animate: !reduced, immediate });
-  }, [runtime, layout, reduced]);
+  }, [runtime, layout, reduced, mainAgentId]);
 
   const frame = useSyncExternalStore(runtime.animator.subscribe, runtime.animator.getSnapshot);
 
@@ -154,7 +170,7 @@ export function AgentCanvas() {
     if (!layout.boxes.has(revealRequest.agentId)) return;
     handledReveal.current = revealRequest.nonce;
     const box = layout.boxes.get(revealRequest.agentId);
-    if (box) {
+    if (box && revealRequest.center) {
       const viewport = flow.getViewport();
       void flow.setCenter(box.x + box.width / 2, box.y + box.height / 2, {
         zoom: viewport.zoom,
@@ -260,7 +276,7 @@ export function AgentCanvas() {
             setDragging((current) => new Map(current).set(change.id, position));
           } else {
             runtime.animator.place(change.id, position);
-            runtime.view.pin(change.id, position);
+            runtime.view.pin(change.id, pinFor(change.id, position));
             setDragging((current) => {
               const next = new Map(current);
               next.delete(change.id);
@@ -284,16 +300,16 @@ export function AgentCanvas() {
         });
       }
     },
-    [runtime],
+    [runtime, pinFor],
   );
 
   const onNodeDragStop = useCallback(
     (_event: unknown, node: FlowNode) => {
-      runtime.view.pin(node.id, node.position);
+      runtime.view.pin(node.id, pinFor(node.id, node.position));
       runtime.animator.place(node.id, node.position);
       setDragging(new Map());
     },
-    [runtime],
+    [runtime, pinFor],
   );
 
   const onNodeClick = useCallback(

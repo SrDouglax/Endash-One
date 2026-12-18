@@ -71,7 +71,7 @@ export class WorkspaceController {
   async createAgent(input: CreateAgentInput): Promise<AgentId | null> {
     try {
       const id = await this.source.createAgent(input);
-      this.view.reveal(id);
+      this.view.reveal(id, false);
       this.view.toast(this.i18n.t("toast.created", { name: input.name }));
       return id;
     } catch (error) {

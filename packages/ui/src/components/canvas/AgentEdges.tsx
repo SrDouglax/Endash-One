@@ -1,6 +1,7 @@
 import { useInternalNode, type Edge, type EdgeProps, type InternalNode } from "@xyflow/react";
-import { memo, useRef } from "react";
-import { ActionPulse, type PulseView } from "./ActionPulse";
+import { memo } from "react";
+import type { PulseView } from "./RopeAnimator";
+import { RopeEdge } from "./RopeEdge";
 
 export type TreeEdgeShape = "fan" | "below" | "right";
 
@@ -12,6 +13,7 @@ export interface AgentEdgeData extends Record<string, unknown> {
 export type TreeFlowEdge = Edge<AgentEdgeData, "tree">;
 export type ConsultFlowEdge = Edge<AgentEdgeData, "consult">;
 
+const NO_PULSES: readonly PulseView[] = [];
 const HEADER_Y = 22;
 const RADIUS = 8;
 
@@ -43,18 +45,12 @@ function rightPath(parent: Box, child: Box): string {
 }
 
 function TreeEdgeView({ source, target, data }: EdgeProps<TreeFlowEdge>) {
-  const pathRef = useRef<SVGPathElement>(null);
   const parent = boxOf(useInternalNode(source));
   const child = boxOf(useInternalNode(target));
   if (!parent || !child) return null;
   const shape = data?.shape ?? "fan";
   const path = shape === "below" ? belowPath(parent, child) : shape === "right" ? rightPath(parent, child) : fanPath(parent, child);
-  return (
-    <g className="ed-edge ed-edge--tree" data-shape={shape}>
-      <path ref={pathRef} d={path} className="ed-edge__line" />
-      {data?.pulses.map((pulse) => <ActionPulse key={pulse.id} pulse={pulse} path={path} pathRef={pathRef} />)}
-    </g>
-  );
+  return <RopeEdge className="ed-edge ed-edge--tree" shape={shape} path={path} pulses={data?.pulses ?? NO_PULSES} />;
 }
 
 interface Box {
@@ -94,7 +90,6 @@ function sidePoints(a: Box, b: Box) {
 }
 
 function ConsultEdgeView({ source, target, data }: EdgeProps<ConsultFlowEdge>) {
-  const pathRef = useRef<SVGPathElement>(null);
   const a = boxOf(useInternalNode(source));
   const b = boxOf(useInternalNode(target));
   if (!a || !b) return null;
@@ -103,14 +98,7 @@ function ConsultEdgeView({ source, target, data }: EdgeProps<ConsultFlowEdge>) {
   const path = horizontal
     ? `M ${start.x} ${start.y} C ${start.x + reach * direction} ${start.y - 36}, ${end.x - reach * direction} ${end.y - 36}, ${end.x} ${end.y}`
     : `M ${start.x} ${start.y} C ${start.x + 48} ${start.y + reach * direction}, ${end.x + 48} ${end.y - reach * direction}, ${end.x} ${end.y}`;
-  return (
-    <g className="ed-edge ed-edge--consult">
-      <path ref={pathRef} d={path} className="ed-edge__line" />
-      <circle cx={start.x} cy={start.y} r={2.5} className="ed-edge__end" />
-      <circle cx={end.x} cy={end.y} r={2.5} className="ed-edge__end" />
-      {data?.pulses.map((pulse) => <ActionPulse key={pulse.id} pulse={pulse} path={path} pathRef={pathRef} />)}
-    </g>
-  );
+  return <RopeEdge className="ed-edge ed-edge--consult" path={path} pulses={data?.pulses ?? NO_PULSES} />;
 }
 
 export const TreeEdge = memo(TreeEdgeView);
