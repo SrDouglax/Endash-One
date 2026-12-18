@@ -186,6 +186,7 @@ export interface ServicesSource {
   getPolicy(): Promise<Policy>;
   setPolicy(policy: Policy): Promise<void>;
   setAgentMode(agentId: AgentId, mode: PermissionMode): Promise<void>;
+  setAgentModel(agentId: AgentId, modelId: string): Promise<void>;
   creditStatus(): Promise<CreditStatus>;
   configureCredits(settings: CreditSettingsDraft): Promise<void>;
   resumeCredits(): Promise<void>;

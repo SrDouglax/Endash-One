@@ -1,6 +1,8 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import type { ConnectionState } from "../data/ConnectionMonitor";
+import type { WindowFrame, WindowFrameState } from "../data/WindowFrame";
+import type { OnboardingState } from "../state/OnboardingController";
 import type { I18nSnapshot } from "../i18n/I18n";
 import type { ProviderState } from "../state/ProviderStore";
 import type { ViewState } from "../state/ViewStore";
@@ -50,4 +52,12 @@ export function useConnectionState(): ConnectionState {
 
 export function useProviders<T>(selector: (state: ProviderState) => T): T {
   return useStore(useRuntime().providerStore.api, selector);
+}
+
+export function useWindowState(frame: WindowFrame): WindowFrameState {
+  return useSyncExternalStore(frame.subscribe, frame.getSnapshot);
+}
+
+export function useOnboarding<T>(selector: (state: OnboardingState) => T): T {
+  return useStore(useRuntime().onboarding.api, selector);
 }

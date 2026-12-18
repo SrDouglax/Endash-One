@@ -253,6 +253,7 @@ export const es = {
     deleted: { one: "{count} agente eliminado", other: "{count} agentes eliminados" },
   },
   settings: {
+    setupAgain: "Repetir la configuración inicial",
     section: {
       providers: "Proveedores",
       models: "Modelos",
@@ -591,6 +592,48 @@ export const es = {
       connected: "Se conectó {name}",
     },
     imports: {
+      kind: {
+        memory: {
+          one: "{count} recuerdo",
+          other: "{count} recuerdos",
+        },
+        skill: {
+          one: "{count} habilidad",
+          other: "{count} habilidades",
+        },
+        instructions: {
+          one: "{count} archivo de instrucciones",
+          other: "{count} archivos de instrucciones",
+        },
+        configuration: {
+          one: "{count} archivo de configuración",
+          other: "{count} archivos de configuración",
+        },
+        settings: {
+          one: "{count} archivo de ajustes",
+          other: "{count} archivos de ajustes",
+        },
+        theme: {
+          one: "{count} tema",
+          other: "{count} temas",
+        },
+        session: {
+          one: "{count} sesión",
+          other: "{count} sesiones",
+        },
+        database: {
+          one: "{count} base de datos",
+          other: "{count} bases de datos",
+        },
+        events: {
+          one: "{count} evento",
+          other: "{count} eventos",
+        },
+        other: {
+          one: "{count} archivo más",
+          other: "{count} archivos más",
+        },
+      },
       title: "Importar",
       detail: "Trae recuerdos, habilidades y servidores de otras herramientas. Primero revisa, luego importa.",
       source: "Desde",
@@ -873,6 +916,50 @@ export const es = {
       editNotUnique: "El texto a reemplazar aparece más de una vez",
       invalidFile: "Ese archivo no se puede editar",
       unavailable: "Esa herramienta no está disponible",
+    },
+  },
+  window: {
+    controls: "Controles de la ventana",
+    minimize: "Minimizar",
+    maximize: "Maximizar",
+    restore: "Restaurar",
+    close: "Cerrar ventana",
+  },
+  onboarding: {
+    progress: "Paso {step} de {total}",
+    later: "Terminar más tarde",
+    back: "Atrás",
+    skip: "Omitir",
+    continue: "Continuar",
+    finish: "Empezar a usar Endash One",
+    welcome: {
+      title: "Te damos la bienvenida a Endash One",
+      lead: "Un agente principal con el que hablas y un árbol de subagentes que trabajan para él en tu equipo.",
+    },
+    providers: {
+      title: "Conecta un proveedor",
+      lead: "Los agentes usan las herramientas y claves que ya tienes. Deja al menos uno listo.",
+      needOne: "Deja un proveedor listo para continuar, u omite este paso.",
+    },
+    model: {
+      title: "Elige el modelo del agente principal",
+      lead: "Es el modelo que usa el agente principal cuando hablas con él. Puedes cambiarlo después.",
+      label: "Modelo de {name}",
+      none: "Aún no hay ningún proveedor listo. Vuelve atrás para preparar uno, u omite este paso.",
+    },
+    permissions: {
+      title: "Elige qué pueden hacer los agentes",
+      lead: "Cuánto puede hacer el agente principal sin preguntarte. Los subagentes nunca tienen más que su padre.",
+      recommended: "Recomendado",
+    },
+    import: {
+      title: "Trae lo que ya tienes",
+      lead: "Recuerdos, habilidades y ajustes de las herramientas que ya usas. Elige de dónde traerlos.",
+      nothing: "No se encontró nada",
+    },
+    privacy: {
+      title: "Ayuda a mejorar Endash One",
+      lead: "Comparte recuentos de uso anónimos. Ningún mensaje, archivo ni nombre sale de tu equipo.",
     },
   },
 } satisfies CatalogShape<EnglishMessages>;

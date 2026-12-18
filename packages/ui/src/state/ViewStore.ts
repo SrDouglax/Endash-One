@@ -67,6 +67,7 @@ export interface ViewState {
   readonly departing: Readonly<Record<AgentId, Agent>>;
   readonly panelFilter: PanelFilter;
   readonly announcement: { readonly id: number; readonly text: string } | null;
+  readonly composerFocus: number;
 }
 
 const INITIAL_VIEW: ViewState = {
@@ -86,6 +87,7 @@ const INITIAL_VIEW: ViewState = {
   departing: {},
   panelFilter: "all",
   announcement: null,
+  composerFocus: 0,
 };
 
 export class ViewStore {
@@ -116,6 +118,10 @@ export class ViewStore {
 
   setInboxOpen(open: boolean): void {
     this.api.setState({ inboxOpen: open, ...(open ? {} : { highlightedAgentId: null }) });
+  }
+
+  focusComposer(): void {
+    this.api.setState({ composerFocus: this.state.composerFocus + 1, selectedAgentId: null });
   }
 
   openSettings(section: SettingsSection | null): void {

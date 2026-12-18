@@ -25,6 +25,8 @@ import type {
 } from "../ServicesSource";
 import type { AgentId, CreditWindow, PermissionMode } from "../types";
 import type { BackendConnection, BackendEventEnvelope } from "./BackendConnection";
+import { WorkspaceCommandError } from "../AgentWorkspaceSource";
+import { ModelDirectory } from "./ModelDirectory";
 import { BACKEND_MODES } from "./ProtocolWorkspaceSource";
 
 const TOPICS: Readonly<Record<string, ServicesTopic>> = {
@@ -262,6 +264,12 @@ export class ProtocolServicesSource implements ServicesSource {
 
   async setAgentMode(agentId: AgentId, mode: PermissionMode): Promise<void> {
     await this.connection.call("permissions.mode", { agentId, mode: BACKEND_MODES[mode] });
+  }
+
+  async setAgentModel(agentId: AgentId, modelId: string): Promise<void> {
+    const selection = ModelDirectory.split(modelId);
+    if (!selection) throw new WorkspaceCommandError({ key: "core.commandError.noModels" });
+    await this.connection.call("agents.update", { agentId, provider: selection.provider, model: selection.model });
   }
 
   async creditStatus(): Promise<CreditStatus> {

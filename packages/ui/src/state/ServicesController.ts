@@ -64,6 +64,15 @@ export class ServicesController {
     }
   }
 
+  async quiet<T>(task: (source: ServicesSource) => Promise<T>): Promise<T | null> {
+    if (!this.source) return null;
+    try {
+      return await task(this.source);
+    } catch {
+      return null;
+    }
+  }
+
   async attempt(task: (source: ServicesSource) => Promise<unknown>, success?: string): Promise<boolean> {
     if (!this.source) return false;
     try {

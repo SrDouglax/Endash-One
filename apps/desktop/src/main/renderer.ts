@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { BrowserWindow, ipcMain, net, protocol, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, ipcMain, nativeTheme, net, protocol, type IpcMainInvokeEvent } from 'electron'
 import type { Connection } from '@endash/protocol'
 
 const development = import.meta.env.DEV && process.env.ELECTRON_RENDERER_URL
@@ -31,6 +31,11 @@ export function createWindow(connection: Connection) {
 
   const window = new BrowserWindow({
     title: 'Endash One',
+    icon: join(import.meta.dirname, '../../resources/icon.png'),
+    frame: false,
+    minWidth: 480,
+    minHeight: 400,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#0f1011' : '#f6f6f4',
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -59,6 +64,40 @@ export function createWindow(connection: Connection) {
     const encoded = scaled.toPNG().toString('base64')
     if (encoded.length > 8_000_000) throw new Error('Screenshot too large')
     return encoded
+  })
+  let changedAt = 0
+  const state = () => ({ maximized: window.isMaximized() || window.isFullScreen(), focused: window.isFocused() })
+  const publish = () => {
+    if (!window.isDestroyed()) window.webContents.send('window.state', state())
+  }
+  const changed = () => {
+    changedAt = Date.now()
+    publish()
+  }
+  window.on('maximize', changed)
+  window.on('unmaximize', changed)
+  window.on('enter-full-screen', changed)
+  window.on('leave-full-screen', changed)
+  window.on('focus', publish)
+  window.on('blur', publish)
+  ipcMain.handle('window.state', event => {
+    trusted(event)
+    return state()
+  })
+  ipcMain.handle('window.minimize', event => {
+    trusted(event)
+    window.minimize()
+  })
+  ipcMain.handle('window.toggleMaximize', event => {
+    trusted(event)
+    if (Date.now() - changedAt < 400) return
+    if (window.isFullScreen()) window.setFullScreen(false)
+    else if (window.isMaximized()) window.unmaximize()
+    else window.maximize()
+  })
+  ipcMain.handle('window.close', event => {
+    trusted(event)
+    window.close()
   })
   void window.loadURL(page)
   return window

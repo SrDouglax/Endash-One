@@ -1,4 +1,4 @@
-import { Boxes, Brain, Cable, FolderInput, GitBranch, History, Lock, PlugZap, Puzzle, ShieldCheck, X } from "lucide-react";
+import { Boxes, Brain, Cable, Compass, FolderInput, GitBranch, History, Lock, PlugZap, Puzzle, ShieldCheck, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useI18n, useRuntime, useView } from "../../runtime/context";
 import type { SettingsSection } from "../../state/ViewStore";
@@ -83,6 +83,10 @@ export function SettingsDialog() {
               );
             })}
           </div>
+          <button type="button" className="ed-settings__tab ed-settings__setup" onClick={() => runtime.onboarding.reopen()}>
+            <Compass aria-hidden="true" />
+            {t("settings.setupAgain")}
+          </button>
         </nav>
         <div id="ed-settings-panel" role="tabpanel" aria-labelledby={`ed-settings-tab-${active?.id ?? "providers"}`} className="ed-settings__panel">
           {section !== null && active ? <div key={active.id}>{active.view()}</div> : null}

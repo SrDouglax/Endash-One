@@ -1,5 +1,6 @@
 import { Download, Eye } from "lucide-react";
 import { useState } from "react";
+import { importKind } from "../../../data/importKinds";
 import type { ImportReport, ImportSource } from "../../../data/ServicesSource";
 import type { AgentId } from "../../../data/types";
 import { useI18n, useRuntime } from "../../../runtime/context";
@@ -11,7 +12,7 @@ const SOURCES: readonly ImportSource[] = ["claude", "codex", "t3"];
 
 export function ImportsSection() {
   const runtime = useRuntime();
-  const { t, format } = useI18n();
+  const { t } = useI18n();
   const [source, setSource] = useState<ImportSource>("claude");
   const [agentId, setAgentId] = useState<AgentId | null>(null);
   const [preview, setPreview] = useState<ImportReport | null>(null);
@@ -79,14 +80,13 @@ export function ImportsSection() {
           {counts.length === 0 ? (
             <p className="ed-settings__empty">{t("services.imports.nothing")}</p>
           ) : (
-            <dl className="ed-facts">
+            <ul className="ed-facts">
               {counts.map(([kind, count]) => (
-                <div key={kind} className="ed-facts__item">
-                  <dt>{kind}</dt>
-                  <dd>{format.number(count)}</dd>
-                </div>
+                <li key={kind} className="ed-facts__item">
+                  {t(`services.imports.kind.${importKind(kind)}`, { count })}
+                </li>
               ))}
-            </dl>
+            </ul>
           )}
         </Group>
       ) : null}

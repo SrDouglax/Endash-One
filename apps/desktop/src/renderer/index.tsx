@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { EndashWorkspace, I18n, ProtocolBackend, WorkspaceRuntime } from '@endash/ui'
+import { EndashWorkspace, I18n, LocalOnboardingProgress, ProtocolBackend, WorkspaceRuntime } from '@endash/ui'
+import { ElectronWindowFrame } from './ElectronWindowFrame.js'
 import type { Bridge } from '../preload/index.js'
 import './style.css'
 
@@ -17,12 +18,15 @@ class DesktopApp {
       ? this.i18n.t('agentLabel.main')
       : this.i18n.t('agentLabel.numbered', { index }),
   })
+  private readonly frame = new ElectronWindowFrame(window.endash)
   readonly runtime = new WorkspaceRuntime({
     source: this.backend.workspace,
     providers: this.backend.providers,
     services: this.backend.services,
     connection: this.backend.connection,
     capture: () => window.endash.capture(),
+    window: this.frame,
+    onboarding: new LocalOnboardingProgress(),
     i18n: this.i18n,
   })
 
@@ -38,6 +42,7 @@ class DesktopApp {
   private dispose() {
     this.runtime.dispose()
     this.backend.dispose()
+    this.frame.dispose()
   }
 }
 

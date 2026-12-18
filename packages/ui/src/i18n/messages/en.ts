@@ -250,6 +250,7 @@ export const en = {
     deleted: { one: "{count} agent removed", other: "{count} agents removed" },
   },
   settings: {
+    setupAgain: "Run setup again",
     section: {
       providers: "Providers",
       models: "Models",
@@ -588,6 +589,48 @@ export const en = {
       connected: "Connected {name}",
     },
     imports: {
+      kind: {
+        memory: {
+          one: "{count} memory",
+          other: "{count} memories",
+        },
+        skill: {
+          one: "{count} skill",
+          other: "{count} skills",
+        },
+        instructions: {
+          one: "{count} instruction file",
+          other: "{count} instruction files",
+        },
+        configuration: {
+          one: "{count} configuration file",
+          other: "{count} configuration files",
+        },
+        settings: {
+          one: "{count} settings file",
+          other: "{count} settings files",
+        },
+        theme: {
+          one: "{count} theme",
+          other: "{count} themes",
+        },
+        session: {
+          one: "{count} session",
+          other: "{count} sessions",
+        },
+        database: {
+          one: "{count} database",
+          other: "{count} databases",
+        },
+        events: {
+          one: "{count} event",
+          other: "{count} events",
+        },
+        other: {
+          one: "{count} other file",
+          other: "{count} other files",
+        },
+      },
       title: "Import",
       detail: "Bring memories, skills and servers from other tools. Preview first, then import.",
       source: "From",
@@ -870,6 +913,50 @@ export const en = {
       editNotUnique: "The text to replace appears more than once",
       invalidFile: "That file cannot be edited",
       unavailable: "That tool is unavailable",
+    },
+  },
+  window: {
+    controls: "Window controls",
+    minimize: "Minimize",
+    maximize: "Maximize",
+    restore: "Restore",
+    close: "Close window",
+  },
+  onboarding: {
+    progress: "Step {step} of {total}",
+    later: "Finish later",
+    back: "Back",
+    skip: "Skip",
+    continue: "Continue",
+    finish: "Start using Endash One",
+    welcome: {
+      title: "Welcome to Endash One",
+      lead: "One main agent you talk to, with a tree of subagents working for it on your computer.",
+    },
+    providers: {
+      title: "Connect a provider",
+      lead: "Agents run on the tools and keys you already have. Get at least one ready.",
+      needOne: "Get one provider ready to continue, or skip this step.",
+    },
+    model: {
+      title: "Pick the main agent's model",
+      lead: "This is the model the main agent uses when you talk to it. You can change it later.",
+      label: "Model for {name}",
+      none: "No provider is ready yet. Go back and get one ready, or skip this step.",
+    },
+    permissions: {
+      title: "Choose what agents may do",
+      lead: "How much the main agent can do without asking you. Subagents never get more than their parent.",
+      recommended: "Recommended",
+    },
+    import: {
+      title: "Bring in what you have",
+      lead: "Memories, skills and settings from tools you already use. Pick where to bring them from.",
+      nothing: "Nothing found",
+    },
+    privacy: {
+      title: "Help improve Endash One",
+      lead: "Share anonymous usage counts. No prompts, files or names ever leave your computer.",
     },
   },
 };

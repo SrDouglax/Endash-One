@@ -708,3 +708,17 @@
     padding: var(--ed-space-4);
   }
 }
+
+.ed-settings__setup {
+  margin-top: var(--ed-space-2);
+  border-top: 1px solid var(--ed-color-border);
+  border-radius: 0;
+  padding-top: var(--ed-space-2);
+  min-height: 40px;
+}
+
+.ed-facts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

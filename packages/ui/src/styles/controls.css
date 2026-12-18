@@ -626,3 +626,13 @@
   flex: none;
   color: var(--ed-color-text-muted);
 }
+
+.ed-logo {
+  display: block;
+  overflow: visible;
+}
+
+.ed-logo__dash {
+  transform-box: fill-box;
+  transform-origin: center;
+}

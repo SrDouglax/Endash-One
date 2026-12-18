@@ -1,7 +1,7 @@
 import { ReactFlowProvider } from "@xyflow/react";
 import { MotionConfig } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { RuntimeContext, useI18n, useMotionSnapshot, useRuntime, useView, useWorkspace } from "../runtime/context";
+import { RuntimeContext, useI18n, useMotionSnapshot, useOnboarding, useRuntime, useView, useWorkspace } from "../runtime/context";
 import type { WorkspaceRuntime } from "../runtime/WorkspaceRuntime";
 import { AgentCanvas } from "./canvas/AgentCanvas";
 import { DeleteDialog } from "./chrome/DeleteDialog";
@@ -9,6 +9,7 @@ import { TopBar } from "./chrome/TopBar";
 import { Button } from "./common/Button";
 import { LiveRegion } from "./common/LiveRegion";
 import { Toasts } from "./common/Toasts";
+import { Onboarding } from "./onboarding/Onboarding";
 import { AgentPanel } from "./panel/AgentPanel";
 import { StatusLine } from "./status/StatusLine";
 
@@ -38,14 +39,21 @@ export function EndashWorkspace({ runtime, className }: EndashWorkspaceProps) {
 function WorkspaceShell() {
   const { reduced } = useMotionSnapshot();
   const status = useWorkspace((state) => state.status);
+  const onboarding = useOnboarding((state) => state.open);
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "never"}>
       <ReactFlowProvider>
         <div className="ed-shell">
           <TopBar />
           <main className="ed-stage">
-            {status === "ready" ? <AgentCanvas /> : <StageState failed={status === "failed"} />}
-            <AgentPanel />
+            {onboarding ? (
+              <Onboarding />
+            ) : (
+              <>
+                {status === "ready" ? <AgentCanvas /> : <StageState failed={status === "failed"} />}
+                <AgentPanel />
+              </>
+            )}
           </main>
         </div>
         <DeferredSettings />

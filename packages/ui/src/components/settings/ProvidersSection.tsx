@@ -41,8 +41,6 @@ export function ProvidersSection() {
   const { t } = useI18n();
   const providers = useProviders((state) => state.providers);
   const status = useProviders((state) => state.status);
-  const [confirming, setConfirming] = useState<Confirmation | null>(null);
-  const [keyFor, setKeyFor] = useState<string | null>(null);
   const checking = providers.some((entry) => entry.operation === "detecting");
 
   return (
@@ -56,13 +54,27 @@ export function ProvidersSection() {
         </Button>
       </header>
       {status === "loading" ? <p className="ed-settings__note">{t("providers.health.checking")}</p> : null}
+      <ProviderGroups />
+    </section>
+  );
+}
+
+export function ProviderGroups({ headingLevel = 4 }: { readonly headingLevel?: 3 | 4 }) {
+  const { t } = useI18n();
+  const providers = useProviders((state) => state.providers);
+  const [confirming, setConfirming] = useState<Confirmation | null>(null);
+  const [keyFor, setKeyFor] = useState<string | null>(null);
+  const Heading = headingLevel === 3 ? "h3" : "h4";
+
+  return (
+    <>
       {GROUPS.map((group) => {
         const entries = providers.filter((entry) => entry.kind === group);
         if (entries.length === 0) return null;
         return (
           <div key={group} className="ed-providers__group">
             <div className="ed-providers__group-head">
-              <h4 className="ed-providers__group-title">{t(`providers.group.${group}`)}</h4>
+              <Heading className="ed-providers__group-title">{t(`providers.group.${group}`)}</Heading>
               <p className="ed-providers__group-detail">{t(`providers.groupDetail.${group}`)}</p>
             </div>
             <ul className="ed-providers__list">
@@ -80,7 +92,7 @@ export function ProvidersSection() {
         );
       })}
       <ConfirmOperation confirmation={confirming} onClose={() => setConfirming(null)} />
-    </section>
+    </>
   );
 }
 

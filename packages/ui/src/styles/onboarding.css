@@ -1,0 +1,221 @@
+.ed-onboarding {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--ed-color-canvas);
+}
+
+.ed-onboarding__frame {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--ed-space-6);
+  width: min(100%, 640px);
+  min-height: 100%;
+  margin: 0 auto;
+  padding: var(--ed-space-6) var(--ed-space-6) var(--ed-space-5);
+}
+
+.ed-onboarding__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-3);
+}
+
+.ed-onboarding__rail {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ed-onboarding__slot {
+  width: 20px;
+  height: 3px;
+  border-radius: var(--ed-radius-full);
+  background: var(--ed-color-border-strong);
+}
+
+.ed-onboarding__dash {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 20px;
+  height: 3px;
+  border-radius: var(--ed-radius-full);
+  background: var(--ed-color-text);
+  transform-origin: center;
+}
+
+.ed-onboarding__body {
+  min-width: 0;
+}
+
+.ed-onboarding__step {
+  display: grid;
+  align-content: start;
+  gap: var(--ed-space-5);
+}
+
+.ed-onboarding__head {
+  display: grid;
+  gap: var(--ed-space-2);
+}
+
+.ed-onboarding__title {
+  font-size: calc(var(--ed-type-size-heading) * 1.5);
+  font-weight: var(--ed-type-weight-strong);
+  letter-spacing: var(--ed-type-tracking-title);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.ed-onboarding__title:focus {
+  outline: none;
+}
+
+.ed-onboarding__lead {
+  max-width: 52ch;
+  color: var(--ed-color-text-muted);
+  font-size: var(--ed-type-size-title);
+  line-height: var(--ed-type-line-body);
+  text-wrap: pretty;
+}
+
+.ed-onboarding__content {
+  display: grid;
+  gap: var(--ed-space-4);
+  min-width: 0;
+}
+
+.ed-onboarding__logo {
+  color: var(--ed-color-text);
+}
+
+.ed-onboarding__fieldset {
+  display: grid;
+  gap: var(--ed-space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ed-onboarding__footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ed-space-3);
+  padding-top: var(--ed-space-3);
+  border-top: 1px solid var(--ed-color-border);
+  background: var(--ed-color-canvas);
+}
+
+.ed-onboarding__back[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+}
+
+.ed-onboarding__hint {
+  flex: 1 1 200px;
+  color: var(--ed-color-text-subtle);
+  font-size: var(--ed-type-size-small);
+}
+
+.ed-onboarding__actions {
+  display: flex;
+  gap: var(--ed-space-2);
+  margin-left: auto;
+}
+
+.ed-modes {
+  display: grid;
+  gap: var(--ed-space-2);
+}
+
+.ed-mode {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ed-space-3);
+  padding: var(--ed-space-3) var(--ed-space-4);
+  border: 1px solid var(--ed-color-border);
+  border-radius: var(--ed-radius-lg);
+  cursor: pointer;
+}
+
+.ed-mode:has(input:checked) {
+  border-color: var(--ed-color-focus);
+}
+
+.ed-mode[data-risk]:has(input:checked) {
+  border-color: var(--ed-color-danger-text);
+}
+
+.ed-mode:has(input:focus-visible) {
+  outline: 2px solid var(--ed-color-focus);
+  outline-offset: 1px;
+}
+
+.ed-mode input,
+.ed-check input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--ed-color-focus);
+}
+
+.ed-mode__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ed-mode__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ed-space-2);
+  font-weight: var(--ed-type-weight-medium);
+}
+
+.ed-mode__detail {
+  color: var(--ed-color-text-muted);
+  font-size: var(--ed-type-size-small);
+  text-wrap: pretty;
+}
+
+.ed-check {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--ed-space-3);
+  min-width: 0;
+  cursor: pointer;
+}
+
+.ed-callout--danger {
+  justify-content: flex-start;
+  background: var(--ed-color-danger-surface);
+  color: var(--ed-color-danger-text);
+}
+
+.ed-callout .lucide {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 560px) {
+  .ed-onboarding__frame {
+    padding: var(--ed-space-4);
+  }
+}
+
+.ed-onboarding__head .ed-onboarding__logo {
+  margin-bottom: var(--ed-space-4);
+}

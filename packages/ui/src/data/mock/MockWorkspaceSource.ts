@@ -16,6 +16,7 @@ import type {
   CreditBalance,
   LocalizedText,
   ModelOption,
+  PermissionMode,
   WorkspaceSnapshot,
 } from "../types";
 import { AgentGraph } from "../../state/AgentGraph";
@@ -144,6 +145,20 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
       }),
     });
     return id;
+  }
+
+  updateAgent(agentId: AgentId, change: { readonly modelId?: string; readonly permissionMode?: PermissionMode }): void {
+    const agent = this.agent(agentId);
+    if (!agent) return;
+    const option = change.modelId ? this.model(change.modelId) : null;
+    this.emit({
+      type: "agentUpdated",
+      agent: {
+        ...agent,
+        ...(option ? { model: option.model, harness: option.harness } : {}),
+        ...(change.permissionMode ? { permissionMode: change.permissionMode } : {}),
+      },
+    });
   }
 
   async connect(input: ConnectInput): Promise<void> {

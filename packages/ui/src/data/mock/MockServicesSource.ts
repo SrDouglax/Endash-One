@@ -28,9 +28,16 @@ import { MockClock } from "./MockClock";
 
 const HOUR = 3_600_000;
 
+const MOCK_IMPORTS: Readonly<Record<ImportSource, Readonly<Record<string, number>>>> = {
+  claude: { instructions: 1, memory: 14, skill: 3 },
+  codex: { instructions: 1, configuration: 1, memory: 4, session: 22 },
+  t3: {},
+};
+
 export interface MockServicesOptions {
   readonly clock?: MockClock;
   readonly onAgentMode?: (agentId: AgentId, mode: PermissionMode) => void;
+  readonly onAgentModel?: (agentId: AgentId, modelId: string) => void;
 }
 
 export class MockServicesSource implements ServicesSource {
@@ -187,11 +194,14 @@ export class MockServicesSource implements ServicesSource {
   }
 
   previewImport(source: ImportSource): Promise<ImportReport> {
-    return this.later(() => ({ source, counts: { memories: 14, skills: 3, servers: 2 }, imported: 0, skipped: 0 }), 500);
+    return this.later(() => ({ source, counts: MOCK_IMPORTS[source], imported: 0, skipped: 0 }), 500);
   }
 
   runImport(source: ImportSource): Promise<ImportReport> {
-    return this.later(() => ({ source, counts: { memories: 14, skills: 3, servers: 2 }, imported: 17, skipped: 2 }), 900);
+    return this.later(() => {
+      const total = Object.values(MOCK_IMPORTS[source]).reduce((sum, count) => sum + count, 0);
+      return { source, counts: MOCK_IMPORTS[source], imported: Math.max(0, total - 2), skipped: Math.min(2, total) };
+    }, 900);
   }
 
   listPlugins(): Promise<readonly PluginItem[]> {
@@ -285,6 +295,10 @@ export class MockServicesSource implements ServicesSource {
       this.options.onAgentMode?.(agentId, mode);
       this.changed("policy");
     });
+  }
+
+  setAgentModel(agentId: AgentId, modelId: string): Promise<void> {
+    return this.later(() => this.options.onAgentModel?.(agentId, modelId));
   }
 
   creditStatus(): Promise<CreditStatus> {

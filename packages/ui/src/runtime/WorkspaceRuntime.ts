@@ -1,11 +1,14 @@
 import { cubicBezier } from "motion";
 import type { AgentWorkspaceSource } from "../data/AgentWorkspaceSource";
 import type { ConnectionMonitor } from "../data/ConnectionMonitor";
+import type { OnboardingProgressStore, OnboardingStep } from "../data/OnboardingProgress";
+import type { WindowFrame } from "../data/WindowFrame";
 import type { ProviderSource } from "../data/ProviderSource";
 import type { ServicesSource } from "../data/ServicesSource";
 import { I18n } from "../i18n/I18n";
 import { LayoutAnimator } from "../layout/LayoutAnimator";
 import { defaultLayoutMetrics, TreeLayout, type LayoutMetrics } from "../layout/TreeLayout";
+import { OnboardingController } from "../state/OnboardingController";
 import { ProviderController } from "../state/ProviderController";
 import { ProviderStore } from "../state/ProviderStore";
 import { ServicesController, type ScreenCapture } from "../state/ServicesController";
@@ -21,6 +24,8 @@ export interface WorkspaceRuntimeOptions {
   readonly services?: ServicesSource;
   readonly connection?: ConnectionMonitor;
   readonly capture?: ScreenCapture;
+  readonly window?: WindowFrame;
+  readonly onboarding?: OnboardingProgressStore;
   readonly i18n?: I18n;
   readonly theme?: ThemeController;
   readonly motion?: MotionPreference;
@@ -38,6 +43,8 @@ export class WorkspaceRuntime {
   readonly providers: ProviderController;
   readonly services: ServicesController;
   readonly connection: ConnectionMonitor | null;
+  readonly window: WindowFrame | null;
+  readonly onboarding: OnboardingController;
   readonly layout: TreeLayout;
   readonly animator: LayoutAnimator;
   readonly metrics: LayoutMetrics;
@@ -57,6 +64,11 @@ export class WorkspaceRuntime {
     this.providers = new ProviderController(options.providers ?? null, this.providerStore, this.view, this.i18n);
     this.services = new ServicesController(options.services ?? null, this.view, this.i18n, this.theme, options.capture ?? null);
     this.connection = options.connection ?? null;
+    this.window = options.window ?? null;
+    const exclude: OnboardingStep[] = [];
+    if (!options.providers) exclude.push("providers");
+    if (!options.services) exclude.push("permissions", "import", "privacy");
+    this.onboarding = new OnboardingController(options.onboarding ?? null, this.view, exclude);
   }
 
   attach(element: HTMLElement): () => void {
@@ -66,6 +78,7 @@ export class WorkspaceRuntime {
     void this.controller.start();
     void this.providers.start();
     this.services.start();
+    void this.onboarding.start();
     return () => {
       this.controller.stop();
       this.providers.stop();

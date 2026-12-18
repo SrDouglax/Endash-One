@@ -1,9 +1,9 @@
 import { ArrowUp, File, Image, Paperclip, Square, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { AttachmentDraft } from "../../data/AgentWorkspaceSource";
 import type { AgentId } from "../../data/types";
-import { useI18n, useRuntime, useThemeSnapshot, useWorkspace } from "../../runtime/context";
+import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import { IconButton } from "../common/Button";
 
@@ -30,6 +30,21 @@ export function Composer({ agentId, variant }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
+  const focusRequest = useView((state) => (variant === "node" ? state.composerFocus : 0));
+
+  useEffect(() => {
+    if (focusRequest === 0) return;
+    let frame = 0;
+    let tries = 0;
+    const attempt = () => {
+      const element = textareaRef.current;
+      element?.focus({ preventScroll: true });
+      if ((element && document.activeElement === element) || ++tries > 60) return;
+      frame = requestAnimationFrame(attempt);
+    };
+    attempt();
+    return () => cancelAnimationFrame(frame);
+  }, [focusRequest]);
 
   useLayoutEffect(() => {
     const element = textareaRef.current;

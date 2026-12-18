@@ -3,8 +3,10 @@ import { createRoot } from "react-dom/client";
 import {
   EndashWorkspace,
   I18n,
+  LocalOnboardingProgress,
   MockProviderSource,
   MockServicesSource,
+  MockWindowFrame,
   MockWorkspaceSource,
   ProtocolBackend,
   WorkspaceRuntime,
@@ -18,6 +20,9 @@ const speed = Number(params.get("speed") ?? "1") || 1;
 const i18n = new I18n();
 const backendUrl = params.get("backend");
 const token = params.get("token");
+const frame = params.has("frame") ? new MockWindowFrame() : undefined;
+const onboarding = new LocalOnboardingProgress(backendUrl ? "endash.onboarding" : "endash.playground.onboarding");
+if (params.get("onboarding") === "reset") void onboarding.reset();
 
 function createRuntime(): WorkspaceRuntime {
   if (backendUrl && token) {
@@ -30,12 +35,25 @@ function createRuntime(): WorkspaceRuntime {
       providers: backend.providers,
       services: backend.services,
       connection: backend.connection,
+      window: frame,
+      onboarding,
       i18n,
     });
   }
   const providers = new MockProviderSource({ speed });
   const source = new MockWorkspaceSource({ speed, resolveModel: (modelId) => providers.modelOption(modelId) });
-  return new WorkspaceRuntime({ source, providers, services: new MockServicesSource(), i18n });
+  const services = new MockServicesSource({
+    onAgentMode: (agentId, permissionMode) => source.updateAgent(agentId, { permissionMode }),
+    onAgentModel: (agentId, modelId) => source.updateAgent(agentId, { modelId }),
+  });
+  return new WorkspaceRuntime({
+    source,
+    providers,
+    services,
+    window: frame,
+    onboarding: params.has("onboarding") ? onboarding : undefined,
+    i18n,
+  });
 }
 
 const runtime = createRuntime();

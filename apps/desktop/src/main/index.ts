@@ -1,16 +1,10 @@
+import { join } from 'node:path'
 import { app, Menu, Tray, nativeImage, type BrowserWindow } from 'electron'
 import { SystemKeyring, UtilityBackend, type BackendProcess } from './backend.js'
 import { createWindow, origin } from './renderer.js'
 
 function trayIcon() {
-  const pixels = Buffer.alloc(32 * 32 * 4)
-  for (let y = 4; y < 28; y++) {
-    for (let x = 4; x < 28; x++) {
-      const dash = y >= 14 && y < 18 && x >= 8 && x < 24
-      pixels.writeUInt32LE(dash ? 0xffffffff : 0xff202020, (y * 32 + x) * 4)
-    }
-  }
-  return nativeImage.createFromBitmap(pixels, { width: 32, height: 32 })
+  return nativeImage.createFromPath(join(import.meta.dirname, '../../resources/tray.png'))
 }
 
 class Desktop {
