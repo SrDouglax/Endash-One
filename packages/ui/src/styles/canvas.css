@@ -305,9 +305,11 @@
 .ed-picker__thumb {
   position: absolute;
   top: 0;
-  right: 2px;
+  right: 3px;
+  z-index: 2;
   width: 4px;
-  background: var(--ed-color-border-strong);
+  background: var(--ed-color-control-stroke);
+  box-shadow: 0 0 0 1px var(--ed-color-surface-sunken);
   pointer-events: none;
 }
 
@@ -321,6 +323,7 @@
   z-index: 1;
   display: flex;
   align-items: flex-end;
+  gap: var(--ed-space-2);
   height: 30px;
   padding: 0 var(--ed-space-3) var(--ed-space-1);
   background: var(--ed-color-surface-sunken);
@@ -392,8 +395,8 @@
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--ed-color-text-muted);
-  opacity: 0;
+  color: var(--ed-color-text-subtle);
+  opacity: 0.45;
   transform: translateY(-50%);
   cursor: pointer;
 }
@@ -425,4 +428,9 @@
 .ed-picker__empty {
   padding: var(--ed-space-4) var(--ed-space-3);
   color: var(--ed-color-text-subtle);
+}
+
+.ed-picker__note {
+  color: var(--ed-color-text-subtle);
+  font-weight: var(--ed-type-weight-regular, 400);
 }

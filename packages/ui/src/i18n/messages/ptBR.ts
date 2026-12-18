@@ -322,7 +322,7 @@ export const ptBR = {
       compatible: "Compatível com OpenAI",
       acp: "Agente ACP",
     },
-    versionUpdate: "Versão {version} · nova {latest}",
+    versionUpdate: "Versão {version} · disponível {latest}",
     programForm: {
       save: "Salvar programa",
       argRule: "Cada argumento pode usar letras, números, pontos, hífens e sublinhados.",

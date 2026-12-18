@@ -18,6 +18,7 @@ interface ModelGroup {
   readonly key: string;
   readonly name: string;
   readonly mark: BrandMark;
+  readonly included: boolean;
   readonly models: readonly PickerModel[];
 }
 
@@ -34,6 +35,10 @@ function offsetIn(list: HTMLElement, element: HTMLElement): number {
   return element.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
 }
 
+function isIncluded(model: PickerModel): boolean {
+  return Boolean(model.harness) || model.inputPerMillion === null || model.outputPerMillion === null;
+}
+
 function markOf(model: PickerModel): BrandMark {
   return (model.harness ? HARNESS_MARKS[model.harness.id] : null) ?? PROVIDER_MARKS[model.provider];
 }
@@ -46,7 +51,7 @@ function groupModels(models: readonly PickerModel[]): readonly ModelGroup[] {
     if (list) list.push(model);
     else groups.set(name, [model]);
   }
-  return [...groups].map(([name, list]) => ({ key: name, name, mark: markOf(list[0] as PickerModel), models: list }));
+  return [...groups].map(([name, list]) => ({ key: name, name, mark: markOf(list[0] as PickerModel), included: list.every(isIncluded), models: list }));
 }
 
 export function ModelPicker({ label, hideLabel = false, tall = false, models, value, onChange }: ModelPickerProps) {
@@ -82,7 +87,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
     if (overflow <= 1) {
       setThumb(null);
     } else {
-      const size = Math.max(24, (list.clientHeight / list.scrollHeight) * list.clientHeight);
+      const size = Math.max(28, (list.clientHeight / list.scrollHeight) * list.clientHeight);
       setThumb({ top: (list.scrollTop / overflow) * (list.clientHeight - size), height: size });
     }
     if (!grouped) return;
@@ -192,14 +197,14 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
       ? t("models.included")
       : t("models.picker.price", { input: format.usd(model.inputPerMillion), output: format.usd(model.outputPerMillion) });
 
-  const option = (model: PickerModel) => {
+  const option = (model: PickerModel, group?: ModelGroup) => {
     const index = filtered.indexOf(model);
     const selected = model.id === value;
     const favorite = favorites.includes(model.id);
     const meta = [
       grouped ? null : model.harness ? t("harness.via", { name: model.harness.name }) : model.source,
       model.contextTokens ? t("models.contextTokens", { size: format.compact(model.contextTokens) }) : null,
-      price(model),
+      group?.included ? null : price(model),
     ]
       .filter(Boolean)
       .join(" · ");
@@ -216,7 +221,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onChange(model.id)}
         >
-          <BrandIcon mark={markOf(model)} size={16} />
+          {group ? null : <BrandIcon mark={markOf(model)} size={16} />}
           <span className="ed-picker__main">
             <span className="ed-picker__name">{model.name}</span>
             {meta ? <span className="ed-picker__meta">{meta}</span> : null}
@@ -316,12 +321,13 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
                   <div key={group.key} role="group" aria-labelledby={`${listId}-group-${position}`} className="ed-picker__group" data-key={group.key}>
                     <p id={`${listId}-group-${position}`} className="ed-picker__heading" data-row="">
                       {group.name}
+                      {group.included ? <span className="ed-picker__note">{t("models.included")}</span> : null}
                     </p>
-                    {group.models.map(option)}
+                    {group.models.map((model) => option(model, group))}
                   </div>
                 ))
               ) : (
-                filtered.map(option)
+                filtered.map((model) => option(model))
               )}
             </div>
             {thumb ? <span className="ed-picker__thumb" aria-hidden="true" style={{ height: thumb.height, transform: `translateY(${thumb.top}px)` }} /> : null}

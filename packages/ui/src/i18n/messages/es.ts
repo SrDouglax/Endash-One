@@ -322,7 +322,7 @@ export const es = {
       compatible: "Compatible con OpenAI",
       acp: "Agente ACP",
     },
-    versionUpdate: "Versión {version} · nueva {latest}",
+    versionUpdate: "Versión {version} · disponible {latest}",
     programForm: {
       save: "Guardar programa",
       argRule: "Cada argumento puede usar letras, números, puntos, guiones y guiones bajos.",

@@ -319,7 +319,7 @@ export const en = {
       compatible: "OpenAI compatible",
       acp: "ACP agent",
     },
-    versionUpdate: "Version {version} · new {latest}",
+    versionUpdate: "Version {version} · {latest} available",
     programForm: {
       save: "Save program",
       argRule: "Each argument may use letters, numbers, dots, hyphens and underscores.",

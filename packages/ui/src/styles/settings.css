@@ -637,7 +637,7 @@
   flex: none;
   width: 36px;
   height: 20px;
-  border: 1.5px solid var(--ed-color-text-muted);
+  border: 1.5px solid var(--ed-color-control-stroke);
   border-radius: 0;
   background: transparent;
   transition: background-color var(--ed-duration-micro) var(--ed-ease-out);
@@ -650,7 +650,7 @@
   width: 12px;
   height: 12px;
   border-radius: 0;
-  background: var(--ed-color-text-muted);
+  background: var(--ed-color-control-stroke);
   transition: transform var(--ed-duration-micro) var(--ed-ease-out);
 }
 
@@ -777,4 +777,8 @@
   margin-left: var(--ed-space-2);
   color: var(--ed-color-text-muted);
   font-weight: var(--ed-type-weight-regular, 400);
+}
+
+.ed-providers__group + .ed-providers__group {
+  margin-top: var(--ed-space-4);
 }

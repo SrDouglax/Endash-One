@@ -10,6 +10,7 @@ export interface ColorTokens {
   readonly surfacePressed: string;
   readonly border: string;
   readonly borderStrong: string;
+  readonly controlStroke: string;
   readonly text: string;
   readonly textMuted: string;
   readonly textSubtle: string;
@@ -180,6 +181,7 @@ export const lightTheme: ThemeTokens = {
     surfacePressed: "#e4e4e4",
     border: "#e2e2e2",
     borderStrong: "#a3a3a3",
+    controlStroke: "#767676",
     text: "#0a0a0a",
     textMuted: "#454545",
     textSubtle: "#666666",
@@ -235,6 +237,7 @@ export const darkTheme: ThemeTokens = {
     surfacePressed: "#262626",
     border: "#2a2a2a",
     borderStrong: "#474747",
+    controlStroke: "#8a8a8a",
     text: "#f5f5f5",
     textMuted: "#c2c2c2",
     textSubtle: "#9a9a9a",

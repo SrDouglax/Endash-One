@@ -352,7 +352,7 @@ export const ru = {
       compatible: "Совместимый с OpenAI",
       acp: "Агент ACP",
     },
-    versionUpdate: "Версия {version} · новая {latest}",
+    versionUpdate: "Версия {version} · доступна {latest}",
     programForm: {
       save: "Сохранить программу",
       argRule: "В аргументах можно использовать буквы, цифры, точки, дефисы и подчёркивания.",
