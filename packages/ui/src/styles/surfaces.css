@@ -397,7 +397,8 @@ button.ed-approval__name:hover span {
 
 .ed-panel .ed-composer,
 .ed-panel .ed-button--secondary,
-.ed-panel .ed-attachment {
+.ed-panel .ed-attachment,
+.ed-panel .ed-segmented {
   background: var(--ed-color-sidebar-field);
 }
 

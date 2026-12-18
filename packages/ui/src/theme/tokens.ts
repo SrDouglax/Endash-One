@@ -194,7 +194,7 @@ export const lightTheme: ThemeTokens = {
     inverse: "#0a0a0a",
     block: "#0a0a0a",
     card: "#f2f2f2",
-    sidebar: "#f5f5f5",
+    sidebar: "#eeeeee",
     sidebarField: "#ffffff",
     textOnBlock: "#ffffff",
     focus: "#666666",
