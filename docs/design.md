@@ -80,7 +80,7 @@ Edges between agents are animated. Each action type has its own color, shape, ic
 
 ## The status line
 
-The en dash is the logo and also the status indicator. Instead of three dots, the single line animates in a specific way for each state.
+The logo is a solid O with the en dash cut out of it, its ends cut on a diagonal ([brand/logo.svg](brand/logo.svg)). It is used for the app icon, the header and anywhere the brand appears. The dash on its own is the status indicator. Instead of three dots, the single line animates in a specific way for each state.
 
 | State | Meaning |
 |---|---|

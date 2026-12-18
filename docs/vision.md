@@ -326,7 +326,7 @@ The name is Endash One, provisional until a trademark check.
 - **Endash** is the en dash, the short dash of punctuation. It is a simple, minimal mark from everyday grammar, and it nods to AI, since dashes are the punctuation AI text is known for.
 - **One** stands for the single main agent you talk to.
 
-The en dash is the visual identity, a minimal mark that works as the logo.
+The logo is a solid O, for One, with an en dash cut out of it as negative space. The dash has its ends cut on a diagonal, so it reads as a typographic mark and not a plain bar. See [brand/logo.svg](brand/logo.svg).
 
 The same single line is also the status indicator. Instead of three dots for "thinking", the line animates in different, specific ways depending on what the agent is doing, so each state has its own motion. The starting states are idle, thinking, using a tool, waiting for you, delegating, finishing, done, error and over budget, with each animation defined in the prototype.
 
