@@ -1,3 +1,4 @@
+import type { AppUpdates } from "../data/AppUpdates";
 import { SoundSynth } from "../audio/SoundSynth";
 import { AgentSounds } from "../state/AgentSounds";
 import { SoundPreference } from "../theme/SoundPreference";
@@ -32,6 +33,7 @@ export interface WorkspaceRuntimeOptions {
   readonly connection?: ConnectionMonitor;
   readonly capture?: ScreenCapture;
   readonly window?: WindowFrame;
+  readonly updates?: AppUpdates;
   readonly notifier?: SystemNotifier;
   readonly onboarding?: OnboardingProgressStore;
   readonly favorites?: FavoriteModelsStore;
@@ -57,6 +59,7 @@ export class WorkspaceRuntime {
   readonly services: ServicesController;
   readonly connection: ConnectionMonitor | null;
   readonly window: WindowFrame | null;
+  readonly updates: AppUpdates | null;
   readonly onboarding: OnboardingController;
   readonly favorites: FavoriteModels;
   readonly approvals: ApprovalNotifier;
@@ -82,6 +85,7 @@ export class WorkspaceRuntime {
     this.services = new ServicesController(options.services ?? null, this.view, this.i18n, this.theme, options.capture ?? null);
     this.connection = options.connection ?? null;
     this.window = options.window ?? null;
+    this.updates = options.updates ?? null;
     const exclude: OnboardingStep[] = [];
     if (!options.providers) exclude.push("providers");
     if (!options.services) exclude.push("permissions", "import", "privacy");

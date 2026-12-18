@@ -1,0 +1,29 @@
+appId: one.endash.desktop
+productName: Endash One
+executableName: endash-one
+directories:
+  output: release
+  buildResources: resources
+files:
+  - out/**
+  - resources/**
+  - package.json
+  - "!**/node_modules/@anthropic-ai/claude-agent-sdk-*/**"
+  - "!**/node_modules/better-sqlite3/{deps,src}/**"
+  - "!**/node_modules/better-sqlite3/prebuilds/{darwin,win32,linuxmusl}-*"
+  - "!**/node_modules/**/*.{map,d.ts,d.mts,d.cts,md}"
+asar: false
+npmRebuild: false
+linux:
+  target:
+    - AppImage
+  category: Development
+  syncDesktopName: true
+  icon: resources/icons
+  synopsis: A canvas for teams of AI agents
+  artifactName: Endash-One-${version}-${arch}.${ext}
+publish:
+  provider: github
+  owner: SrDouglax
+  repo: Endash-One
+  releaseType: release

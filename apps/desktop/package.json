@@ -1,6 +1,6 @@
 {
   "name": "@endash/desktop",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "productName": "Endash One",
@@ -8,22 +8,30 @@
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "package": "electron-vite build && electron-builder --linux --publish never",
+    "release": "electron-vite build && electron-builder --linux --publish always"
   },
   "dependencies": {
     "@endash/backend": "workspace:*",
-    "@endash/protocol": "workspace:*",
-    "@endash/ui": "workspace:*",
-    "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "electron-updater": "6.8.11"
   },
   "devDependencies": {
+    "@endash/protocol": "workspace:*",
+    "@endash/ui": "workspace:*",
     "@types/node": "^24",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "6.3.1",
     "electron": "45.8.1",
+    "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "vite": "8.4.4"
-  }
+  },
+  "description": "A canvas for teams of AI agents",
+  "author": "MrDouglax",
+  "homepage": "https://github.com/SrDouglax/Endash-One",
+  "desktopName": "endash-one.desktop"
 }

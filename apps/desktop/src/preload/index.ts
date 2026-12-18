@@ -18,6 +18,21 @@ export interface Bridge {
   notify(notice: SystemNotice): Promise<void>
   dismissNotification(id: string): Promise<void>
   onNotificationActivate(listener: (id: string) => void): () => void
+  updateState(): Promise<UpdateState>
+  onUpdateState(listener: (state: UpdateState) => void): () => void
+  restartToUpdate(): Promise<void>
+}
+
+export type UpdateState =
+  | { readonly status: 'idle' }
+  | { readonly status: 'ready'; readonly version: string }
+
+function updateState(value: unknown): UpdateState | null {
+  if (typeof value !== 'object' || value === null) return null
+  const { status, version } = value as Record<string, unknown>
+  if (status === 'idle') return { status }
+  if (status === 'ready' && typeof version === 'string') return { status, version }
+  return null
 }
 
 export interface SystemNotice {
@@ -56,5 +71,17 @@ const bridge: Bridge = {
       ipcRenderer.removeListener('notification.activate', receive)
     }
   },
+  updateState: async () => updateState(await ipcRenderer.invoke('update.state')) ?? { status: 'idle' },
+  onUpdateState: listener => {
+    const receive = (_event: unknown, value: unknown) => {
+      const state = updateState(value)
+      if (state) listener(state)
+    }
+    ipcRenderer.on('update.state', receive)
+    return () => {
+      ipcRenderer.removeListener('update.state', receive)
+    }
+  },
+  restartToUpdate: () => ipcRenderer.invoke('update.restart'),
 }
 contextBridge.exposeInMainWorld('endash', bridge)

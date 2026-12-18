@@ -12,10 +12,17 @@ import {
   WorkspaceRuntime,
 } from "../src";
 import { SoundPreference } from "../src/theme/SoundPreference";
+import type { AppUpdates } from "../src/data/AppUpdates";
 import { StatusGallery } from "./StatusGallery";
 import "./playground.css";
 
 const params = new URLSearchParams(window.location.search);
+const READY_STATE = { status: "ready", version: "0.2.0" } as const;
+const READY_UPDATE: AppUpdates = {
+  getSnapshot: () => READY_STATE,
+  subscribe: () => () => undefined,
+  restart: () => window.location.reload(),
+};
 const speed = Number(params.get("speed") ?? "1") || 1;
 
 const i18n = new I18n();
@@ -55,6 +62,7 @@ function createRuntime(): WorkspaceRuntime {
     providers,
     services,
     window: frame,
+    updates: params.has("update") ? READY_UPDATE : undefined,
     onboarding: params.has("onboarding") ? onboarding : undefined,
     sound: new SoundPreference(params.get("sound") === "on" ? "on" : "off"),
     i18n,

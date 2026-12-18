@@ -238,6 +238,10 @@ export const es = {
     decision: { approved: "Aprobada", denied: "Rechazada", expired: "Caducada" },
   },
   topBar: {
+    update: "Reiniciar para actualizar",
+    updateReady: "Actualización lista",
+    updateHint: "La versión {version} está lista. Endash One se reinicia y tus agentes e historial se conservan.",
+    updateBusy: "La versión {version} está lista. Podrás reiniciar cuando ningún agente esté trabajando, o se instala al salir.",
     languageEmpty: "Ningún idioma coincide",
     languageSearch: "Buscar idiomas",
     stopAll: "Detener todo",

@@ -238,6 +238,10 @@ export const ptBR = {
     decision: { approved: "Aprovado", denied: "Negado", expired: "Expirado" },
   },
   topBar: {
+    update: "Reiniciar para atualizar",
+    updateReady: "Atualização pronta",
+    updateHint: "A versão {version} está pronta. O Endash One reinicia e seus agentes e histórico continuam.",
+    updateBusy: "A versão {version} está pronta. Dá para reiniciar quando nenhum agente estiver trabalhando, ou ela é instalada quando você sair.",
     languageEmpty: "Nenhum idioma encontrado",
     languageSearch: "Buscar idiomas",
     stopAll: "Parar tudo",

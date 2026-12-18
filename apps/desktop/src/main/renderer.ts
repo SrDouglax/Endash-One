@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, ipcMain, nativeTheme, net, Notification, protocol, shell, type IpcMainInvokeEvent } from 'electron'
 import type { Connection } from '@endash/protocol'
+import type { UpdateState } from './updater.js'
 
 const development = import.meta.env.DEV && process.env.ELECTRON_RENDERER_URL
 export const origin = development ? new URL(development).origin : 'endash://desktop'
@@ -18,6 +19,8 @@ export interface WindowHooks {
   connection(): Connection
   locale(code: string): void
   recover(reason: 'load' | 'crash'): Promise<boolean>
+  update(): UpdateState
+  restartToUpdate(): void
 }
 
 const RELOAD_WINDOW = 60000
@@ -69,6 +72,14 @@ export function createWindow(hooks: WindowHooks) {
   ipcMain.handle('backend.connection', event => {
     trusted(event)
     return hooks.connection()
+  })
+  ipcMain.handle('update.state', event => {
+    trusted(event)
+    return hooks.update()
+  })
+  ipcMain.handle('update.restart', event => {
+    trusted(event)
+    hooks.restartToUpdate()
   })
   let capturing = false
   ipcMain.handle('window.capture', async event => {

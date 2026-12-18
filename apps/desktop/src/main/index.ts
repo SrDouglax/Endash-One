@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import { app, dialog, Menu, Tray, nativeImage, type BrowserWindow } from 'electron'
 import { BackendSupervisor, SystemKeyring } from './backend.js'
 import { createWindow, origin } from './renderer.js'
+import { AppUpdater } from './updater.js'
 
 interface Labels {
   open: string
@@ -69,6 +70,9 @@ class Desktop {
   private quitting = false
   private locale = initialLocale()
   private readonly backend: BackendSupervisor
+  private readonly updater = new AppUpdater(state => {
+    if (this.window && !this.window.isDestroyed()) this.window.webContents.send('update.state', state)
+  })
 
   constructor() {
     this.backend = new BackendSupervisor(origin, new SystemKeyring(), {
@@ -97,6 +101,7 @@ class Desktop {
       void this.backend.stop().catch(error => console.error('Backend shutdown failed', error)).finally(() => {
         clearTimeout(deadline)
         this.tray?.destroy()
+        this.updater.finish()
         app.exit()
       })
     })
@@ -113,7 +118,12 @@ class Desktop {
       connection: () => this.backend.active ?? connection,
       locale: code => this.setLocale(code),
       recover: reason => this.ask(reason === 'load' ? this.labels.loadFailed : this.labels.crashed),
+      update: () => this.updater.state,
+      restartToUpdate: () => {
+        if (this.updater.requestRestart()) app.quit()
+      },
     })
+    this.updater.start()
     this.window.on('close', event => {
       if (this.quitting) return
       event.preventDefault()

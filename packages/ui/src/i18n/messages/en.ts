@@ -235,6 +235,10 @@ export const en = {
     decision: { approved: "Approved", denied: "Denied", expired: "Expired" },
   },
   topBar: {
+    update: "Restart to update",
+    updateReady: "Update ready",
+    updateHint: "Version {version} is ready. Endash One restarts and your agents and history stay.",
+    updateBusy: "Version {version} is ready. You can restart once no agent is working, or it installs when you quit.",
     languageEmpty: "No language matches",
     languageSearch: "Search languages",
     stopAll: "Stop all",

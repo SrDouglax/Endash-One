@@ -109,6 +109,34 @@
   color: var(--ed-color-text-subtle);
 }
 
+.ed-topbar__update {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ed-topbar__update {
+  color: var(--ed-color-success-text);
+  font-size: var(--ed-type-size-body);
+  font-weight: var(--ed-type-weight-medium);
+  white-space: nowrap;
+}
+
+.ed-topbar__update[data-waiting] {
+  color: var(--ed-color-text-muted);
+  cursor: default;
+}
+
+.ed-topbar__update[data-waiting]:focus-visible {
+  outline: 2px solid var(--ed-color-focus);
+  outline-offset: 4px;
+}
+
+.ed-topbar__update svg {
+  width: 16px;
+  height: 16px;
+}
+
 .ed-permission {
   display: inline-flex;
   align-items: center;

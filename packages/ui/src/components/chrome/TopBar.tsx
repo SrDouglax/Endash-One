@@ -1,4 +1,4 @@
-import { Bug, Settings, Settings2, ShieldCheck, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { Bug, CircleArrowUp, Settings, Settings2, ShieldCheck, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { useConnectionState, useI18n, useMotionSnapshot, useOnboarding, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
@@ -55,6 +55,7 @@ function TopBarTools() {
       <ConnectionChip />
       <UsageFigures />
       <PermissionChip />
+      <UpdateAction />
       <button
         type="button"
         className="ed-topbar__text-action"
@@ -70,6 +71,37 @@ function TopBarTools() {
       <IconButton icon={Settings} label={t("settings.open")} onClick={() => runtime.view.openSettings("providers")} />
       <DisplaySettings />
     </div>
+  );
+}
+
+const IDLE_UPDATE = { status: "idle" } as const;
+const NO_SUBSCRIPTION = () => () => undefined;
+
+function UpdateAction() {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const updates = runtime.updates;
+  const state = useSyncExternalStore(updates?.subscribe ?? NO_SUBSCRIPTION, updates?.getSnapshot ?? (() => IDLE_UPDATE));
+  const running = useWorkspace((current) => AgentGraph.of(current).activeAgents().length);
+  if (!updates || state.status !== "ready") return null;
+  if (running > 0) {
+    return (
+      <span className="ed-topbar__update" data-waiting="" role="status" tabIndex={0} title={t("topBar.updateBusy", { version: state.version })}>
+        <CircleArrowUp aria-hidden="true" />
+        {t("topBar.updateReady")}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      className="ed-topbar__text-action ed-topbar__update"
+      title={t("topBar.updateHint", { version: state.version })}
+      onClick={() => updates.restart()}
+    >
+      <CircleArrowUp aria-hidden="true" />
+      {t("topBar.update")}
+    </button>
   );
 }
 

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { EndashWorkspace, I18n, ProtocolBackend, WorkspaceRuntime } from '@endash/ui'
+import { ElectronAppUpdates } from './ElectronAppUpdates.js'
 import { ElectronSystemNotifier } from './ElectronSystemNotifier.js'
 import { ElectronWindowFrame } from './ElectronWindowFrame.js'
 import type { Bridge } from '../preload/index.js'
@@ -20,6 +21,7 @@ class DesktopApp {
       : this.i18n.t('agentLabel.numbered', { index }),
   })
   private readonly frame = new ElectronWindowFrame(window.endash)
+  private readonly updates = new ElectronAppUpdates(window.endash)
   readonly runtime = new WorkspaceRuntime({
     source: this.backend.workspace,
     providers: this.backend.providers,
@@ -27,6 +29,7 @@ class DesktopApp {
     connection: this.backend.connection,
     capture: () => window.endash.capture(),
     window: this.frame,
+    updates: this.updates,
     notifier: new ElectronSystemNotifier(window.endash),
     onboarding: this.backend.preferences,
     favorites: this.backend.preferences,
@@ -65,6 +68,7 @@ class DesktopApp {
     this.runtime.dispose()
     this.backend.dispose()
     this.frame.dispose()
+    this.updates.dispose()
   }
 }
 

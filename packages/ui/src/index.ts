@@ -38,6 +38,7 @@ export { ProtocolServicesSource } from "./data/protocol/ProtocolServicesSource";
 export { ProtocolWorkspaceSource, type AgentLabeler, type ProtocolWorkspaceOptions } from "./data/protocol/ProtocolWorkspaceSource";
 export type { ScreenCapture } from "./state/ServicesController";
 export type { WindowFrame, WindowFrameState } from "./data/WindowFrame";
+export type { AppUpdates, AppUpdateState } from "./data/AppUpdates";
 export { MockWindowFrame } from "./data/mock/MockWindowFrame";
 export type { SystemNotice, SystemNotifier } from "./data/SystemNotifier";
 export { ONBOARDING_STEPS, type OnboardingProgress, type OnboardingProgressStore, type OnboardingStep } from "./data/OnboardingProgress";

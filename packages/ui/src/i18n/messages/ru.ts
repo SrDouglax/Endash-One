@@ -260,6 +260,10 @@ export const ru = {
     decision: { approved: "Одобрено", denied: "Отклонено", expired: "Истекло" },
   },
   topBar: {
+    update: "Перезапустить и обновить",
+    updateReady: "Обновление готово",
+    updateHint: "Версия {version} готова. Endash One перезапустится, агенты и история сохранятся.",
+    updateBusy: "Версия {version} готова. Перезапустить можно, когда ни один агент не работает, иначе она установится при выходе.",
     languageEmpty: "Языки не найдены",
     languageSearch: "Поиск языка",
     stopAll: "Остановить всех",
