@@ -122,16 +122,6 @@
   white-space: nowrap;
 }
 
-.ed-topbar__update[data-waiting] {
-  color: var(--ed-color-text-muted);
-  cursor: default;
-}
-
-.ed-topbar__update[data-waiting]:focus-visible {
-  outline: 2px solid var(--ed-color-focus);
-  outline-offset: 4px;
-}
-
 .ed-topbar__update svg {
   width: 16px;
   height: 16px;

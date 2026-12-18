@@ -88,16 +88,7 @@ function UpdateAction() {
   const { t } = useI18n();
   const updates = runtime.updates;
   const state = useSyncExternalStore(updates?.subscribe ?? NO_SUBSCRIPTION, updates?.getSnapshot ?? (() => IDLE_UPDATE));
-  const running = useWorkspace((current) => AgentGraph.of(current).activeAgents().length);
   if (!updates || state.status !== "ready") return null;
-  if (running > 0) {
-    return (
-      <span className="ed-topbar__update" data-waiting="" role="status" tabIndex={0} title={t("topBar.updateBusy", { version: state.version })}>
-        <CircleArrowUp aria-hidden="true" />
-        {t("topBar.updateReady")}
-      </span>
-    );
-  }
   return (
     <button
       type="button"

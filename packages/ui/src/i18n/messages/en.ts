@@ -236,9 +236,7 @@ export const en = {
   },
   topBar: {
     update: "Restart to update",
-    updateReady: "Update ready",
-    updateHint: "Version {version} is ready. Endash One restarts and your agents and history stay.",
-    updateBusy: "Version {version} is ready. You can restart once no agent is working, or it installs when you quit.",
+    updateHint: "Version {version} is ready. Endash One restarts on its own after a minute without use, and agents that were working pick up where they stopped.",
     languageEmpty: "No language matches",
     languageSearch: "Search languages",
     stopAll: "Stop all",
@@ -999,6 +997,7 @@ export const en = {
       },
     },
     agent: {
+      resumed: "Endash One restarted to update, and this agent picked up where it stopped.",
       childRetained: "The subagent keeps the full result",
       busy: "The agent is busy",
       contextRequired: "Context is required",

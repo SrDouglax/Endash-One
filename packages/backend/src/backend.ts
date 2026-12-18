@@ -1,4 +1,5 @@
 import { AIService } from './ai/service.js'
+import { ResumeList } from './ai/resume.js'
 import type { ProtectedCore } from './core/index.js'
 import type { Encryption } from './core/vault.js'
 import { PersistentEventBus, type EventBus } from './events.js'
@@ -27,6 +28,7 @@ export class LocalBackend implements Backend {
     private readonly events: EventBus,
     private readonly server: ProtocolServer,
     private readonly log: Logger,
+    private readonly resume: ResumeList,
   ) {}
 
   get core() { return this.ai.core }
@@ -59,7 +61,19 @@ export class LocalBackend implements Backend {
       await extensions.plugins.start()
       const url = await server.listen(options)
       log.info('Backend started', { url })
-      return new LocalBackend(url, ai, extensions, store, events, server, log)
+      const resume = new ResumeList(home)
+      const interrupted = resume.take()
+      if (process.env[ResumeList.FLAG] === '1') {
+        delete process.env[ResumeList.FLAG]
+        for (const agentId of interrupted) {
+          try {
+            ai.runtime.resume(agentId)
+          } catch {
+            log.error('Cannot resume agent after update')
+          }
+        }
+      }
+      return new LocalBackend(url, ai, extensions, store, events, server, log, resume)
     } catch (error) {
       await extensions.close()
       await server.close()
@@ -76,6 +90,7 @@ export class LocalBackend implements Backend {
   private async shutdown() {
     try {
       this.ai.core.limit.close()
+      this.resume.save(this.ai.runtime.working())
       await this.ai.runtime.stopAll('shutdown')
       await this.ai.services.close()
       this.ai.setup.close()

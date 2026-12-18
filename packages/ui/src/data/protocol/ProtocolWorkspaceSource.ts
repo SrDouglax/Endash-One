@@ -677,7 +677,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
         return;
       }
       case "agent.message":
-        this.message(event.payload, at);
+        this.message(event.payload, at, live);
         return;
       case "agent.delta": {
         const task = this.tasks.get(event.payload.taskId);
@@ -890,8 +890,10 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       content: string;
       exchangeId?: string | undefined;
       attachments?: readonly BackendAttachment[] | undefined;
+      notice?: Parameters<typeof ModelDirectory.notice>[0] | undefined;
     },
     at: number,
+    live: boolean,
   ): void {
     if (payload.role === "tool") return;
     const asker = payload.exchangeId ? this.exchanges.get(payload.exchangeId) : undefined;
@@ -912,6 +914,11 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
           : { type: "messageSent", from: { kind: "agent", id: query.to }, to: { kind: "agent", id: task.agentId }, text: content, attachments: [] },
         at,
       );
+      return;
+    }
+    if (payload.role === "user" && payload.notice?.key === "agent.resumed") {
+      this.flush(task, at);
+      if (live) this.emit({ type: "noticeRaised", agentId: payload.agentId, tone: "info", message: ModelDirectory.notice(payload.notice) }, at);
       return;
     }
     if (payload.role === "user") {

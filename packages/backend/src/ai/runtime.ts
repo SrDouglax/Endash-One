@@ -18,8 +18,12 @@ import type { ModelLoop } from './loop.js'
 import type { Invocation } from './contracts.js'
 import { failure, notice, Rejected } from './errors.js'
 
+const RESUME_PROMPT =
+  'Endash One restarted to install an update and stopped your previous turn before it finished. Check what was already done and continue the task where it stopped.'
+
 interface Turn {
   message: string
+  root: boolean
   actions: string[]
   agentId: string
   taskId: string
@@ -39,6 +43,7 @@ interface Start {
   exchangeId?: string
   files?: Invocation['files']
   draftRevision?: number
+  notice?: AgentMessage['notice']
 }
 
 export class Runtime {
@@ -91,6 +96,7 @@ export class Runtime {
     const turn: Turn = {
       agentId,
       taskId,
+      root: !parent && !options.question,
       message: options.message,
       actions: [],
       controller,
@@ -115,6 +121,15 @@ export class Runtime {
       preset: input.preset ?? actor.profile?.preset,
     })
     return { taskId, agentId }
+  }
+
+  working(): string[] {
+    return [...this.turns.values()].filter((turn) => turn.root).map((turn) => turn.agentId)
+  }
+
+  resume(agentId: string) {
+    const actor = this.graph.get(agentId)
+    this.start({ actor, message: RESUME_PROMPT, preset: actor.profile?.preset, notice: notice('agent.resumed') })
   }
 
   delegate(input: Params<'agents.delegate'>, parent?: Turn) {
@@ -204,7 +219,7 @@ export class Runtime {
     parent?.controller.signal.addEventListener('abort', interrupt, { once: true })
     try {
       const attachments = options.files?.length ? options.files.map(({ data, ...metadata }) => metadata) : undefined
-      const payload: AgentMessage = { ...local, role: 'user', content: message, attachments }
+      const payload: AgentMessage = { ...local, role: 'user', content: message, attachments, notice: options.notice }
       if (options.draftRevision === undefined) this.record(payload)
       else this.preferences.sent({ type: 'agent.message', agentId, payload }, agentId, options.draftRevision)
       this.graph.status(agentId, 'thinking')

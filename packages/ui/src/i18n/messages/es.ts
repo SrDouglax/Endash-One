@@ -239,9 +239,7 @@ export const es = {
   },
   topBar: {
     update: "Reiniciar para actualizar",
-    updateReady: "Actualización lista",
-    updateHint: "La versión {version} está lista. Endash One se reinicia y tus agentes e historial se conservan.",
-    updateBusy: "La versión {version} está lista. Podrás reiniciar cuando ningún agente esté trabajando, o se instala al salir.",
+    updateHint: "La versión {version} está lista. Endash One se reinicia solo tras un minuto sin uso, y los agentes que estaban trabajando siguen donde se quedaron.",
     languageEmpty: "Ningún idioma coincide",
     languageSearch: "Buscar idiomas",
     stopAll: "Detener todo",
@@ -1002,6 +1000,7 @@ export const es = {
       },
     },
     agent: {
+      resumed: "Endash One se reinició para actualizarse y este agente siguió donde se había quedado.",
       childRetained: "El subagente conserva el resultado completo",
       busy: "El agente está ocupado",
       contextRequired: "Se necesita contexto",

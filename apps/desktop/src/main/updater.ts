@@ -1,3 +1,5 @@
+import { spawn } from 'node:child_process'
+import { homedir } from 'node:os'
 import { app } from 'electron'
 import electronUpdater from 'electron-updater'
 
@@ -7,6 +9,7 @@ export type UpdateState =
 
 const FIRST_CHECK = 15_000
 const CHECK_EVERY = 4 * 60 * 60 * 1000
+const WAIT_AND_OPEN = 'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; shift; exec "$@"'
 
 export class AppUpdater {
   private ready: string | null = null
@@ -59,6 +62,18 @@ export class AppUpdater {
       console.error('Update install failed', error)
       return
     }
-    if (this.relaunch && this.destination) app.relaunch({ execPath: this.destination, args: process.argv.slice(1) })
+    if (this.relaunch && this.destination) this.reopen(this.destination)
+  }
+
+  private reopen(path: string) {
+    const env: NodeJS.ProcessEnv = { ...process.env, ENDASH_RESUME_AGENTS: '1' }
+    for (const key of ['APPDIR', 'APPIMAGE', 'ARGV0', 'OWD', 'APPIMAGE_SILENT_INSTALL', 'APPIMAGE_EXIT_AFTER_INSTALL']) delete env[key]
+    const child = spawn('/bin/sh', ['-c', WAIT_AND_OPEN, 'endash-reopen', String(process.pid), path, ...process.argv.slice(1)], {
+      detached: true,
+      cwd: homedir(),
+      stdio: 'ignore',
+      env,
+    })
+    child.unref()
   }
 }
