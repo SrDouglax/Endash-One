@@ -3,8 +3,10 @@ import { notice, Rejected } from '../ai/errors.js'
 import type { EventBus } from '../events.js'
 
 export class CreditPolicy {
+  static readonly defaultLimit: CreditSettings['limit'] = { window: 'day', credits: 1000 }
+  configured = false
   settings: CreditSettings = {
-    limit: { window: 'day', credits: 1000 },
+    limit: CreditPolicy.defaultLimit,
     presets: { small: 10, medium: 50, large: 200 },
     prices: {
       'gpt-4.1-mini': { input: 0.4, cached: 0.1, output: 1.6 },
@@ -36,6 +38,7 @@ export class CreditPolicy {
           this.warned = false
         }
         this.settings = e.payload
+        this.configured = true
       }
       if (e.type === 'credits.charged' || e.type === 'credits.embedding') {
         for (const length of [7, 10]) {

@@ -1,3 +1,4 @@
+import { ProviderGuarantees } from './guarantees.js'
 import { BinaryPins } from './setup/pins.js'
 import type { Workspaces } from '../workspace/index.js'
 import { isAbsolute, relative, resolve } from 'node:path'
@@ -18,7 +19,6 @@ import { claude } from './claude.js'
 import { codex } from './codex.js'
 import { acp } from './acp.js'
 
-const adapters = { claude, codex, acp }
 const models = {
   openai: ['gpt-4.1-mini', 'gpt-5'],
   anthropic: ['claude-sonnet-4-5'],
@@ -87,13 +87,16 @@ export class Providers implements TrustedPlugin {
             const path = this.binary(name)
             if (!path) throw new Rejected('providers.notInstalled', { provider: name })
             const prompt = input.messages.map((m) => JSON.stringify(m)).join('\n')
+            const nativeCodexWrites = name === 'codex' && !ctx.readOnly && this.workspaces.nativeCodexWrites(ctx.agent)
             const run = async (folder: string) => {
               const sandbox = await this.workspaces.sandbox.command(ctx.agent, folder, {
                 worker: path,
                 credentials: true,
                 network: true,
                 readOnly:
-                  ctx.readOnly || name === 'codex' || (name !== 'claude' && ['read', 'ask'].includes(ctx.agent.mode)),
+                  ctx.readOnly ||
+                  (name === 'codex' && !nativeCodexWrites) ||
+                  (name !== 'claude' && ['read', 'ask'].includes(ctx.agent.mode)),
               })
               ctx.signal.throwIfAborted()
               const scoped = {
@@ -101,6 +104,7 @@ export class Providers implements TrustedPlugin {
                 agent: { ...ctx.agent, folder },
                 authorize: ((action, target, scope) => {
                   if (action === 'read' || action === 'write') {
+                    if (resolve(folder, target).split('/').includes('.git')) return Promise.resolve(false)
                     const path = canonical(resolve(folder, target))
                     if (!within(folder, path)) return Promise.resolve(false)
                     target = resolve(ctx.agent.folder, relative(folder, path))
@@ -111,14 +115,22 @@ export class Providers implements TrustedPlugin {
               if (name === 'opencode') return acp(scoped, prompt, path, sandbox, ['acp'])
               if (name === 'gemini') return acp(scoped, prompt, path, sandbox, ['--acp'])
               if (name === 'acp') return acp(scoped, prompt, path, sandbox, this.configs.get(id)?.args)
-              const connection = await bridge(scoped, registry)
+              const mediated = name === 'codex' && !nativeCodexWrites
+              const connection = await bridge(mediated ? ctx : scoped, registry, mediated)
               try {
-                return await adapters[name](scoped, prompt, path, sandbox, connection)
+                if (name === 'claude')
+                  return await claude(scoped, prompt, path, sandbox, connection, () =>
+                    this.workspaces.beginWrite(ctx.agent, ctx.taskId, folder),
+                  )
+                return await codex(scoped, prompt, path, sandbox, connection, nativeCodexWrites)
               } finally {
                 connection.close()
               }
             }
-            if (ctx.readOnly || name === 'codex') return run(ctx.agent.folder)
+            if (ctx.readOnly) return run(ctx.agent.folder)
+            if (name === 'claude' || (name === 'codex' && !nativeCodexWrites)) {
+              return run(this.workspaces.map(ctx.agent, ctx.taskId, ctx.agent.folder, true))
+            }
             return this.workspaces.external(ctx.agent, ctx.taskId, ctx.agent.folder, run)
           }
           const key = await this.vault.get(id)
@@ -135,7 +147,7 @@ export class Providers implements TrustedPlugin {
       const name = declaration.id
       const harness = entry.owner === owner && (name === 'acp' || isHarness(name))
       const limitations = harness ? ['externalTools', 'externalContext', 'reportedUsage'] : []
-      if (harness && name === 'codex') limitations.push('readOnlySandbox', 'noConsultation')
+      if (harness && name === 'codex') limitations.push('restrictedTools', 'noConsultation')
       if (harness && name === 'claude') limitations.push('restrictedTools')
       if (harness && ['opencode', 'gemini', 'acp'].includes(name))
         limitations.push('externalPermissions', 'noConsultation', 'noDelegation')
@@ -146,6 +158,7 @@ export class Providers implements TrustedPlugin {
         kind: harness ? 'harness' : entry.owner === owner ? 'api' : 'plugin',
         detected: !harness || !!this.binary(name),
         hasKey: this.vault.has(id),
+        enforceableModes: ProviderGuarantees.modes(id),
         limitations: limitations.map((key) => notice('providers.' + key)),
       }
     })

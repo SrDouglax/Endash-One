@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import type { ProviderHealth, SetupEvent } from '@endash/protocol'
 import { Rejected } from '../../ai/errors.js'
-import type { Inbox } from '../../core/permissions.js'
+import type { Inbox } from '../../core/inbox.js'
 import type { EventBus } from '../../events.js'
 import { environment, harnesses, isHarness, locate, prefix, type Harness } from './harnesses.js'
 

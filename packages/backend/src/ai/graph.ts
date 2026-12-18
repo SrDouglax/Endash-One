@@ -4,17 +4,14 @@ import { homedir } from 'node:os'
 import { relative, resolve } from 'node:path'
 import type { Agent, AgentMessage, AgentStatus, Params } from '@endash/protocol'
 import type { EventBus } from '../events.js'
+import { modes, ProviderGuarantees } from '../providers/guarantees.js'
 import { notice, Rejected } from './errors.js'
 
-export const modes = ['ask', 'read', 'folder', 'full'] as const
+export { modes }
 export function within(folder: string, target: string) {
   const path = relative(folder, target)
   return path !== '..' && !path.startsWith('../')
 }
-
-const apiProviders = new Set(
-  ['openai', 'anthropic', 'google', 'openrouter', 'compatible'].map((name) => 'endash.providers.' + name),
-)
 
 export class Graph {
   readonly agents = new Map<string, Agent>()
@@ -131,7 +128,8 @@ export class Graph {
   }
 
   providerAllowed(agent: Agent) {
-    if (agent.parent && !apiProviders.has(agent.provider)) throw new Rejected('permissions.parentCap')
+    if (agent.parent && !ProviderGuarantees.permits(agent, this.get(agent.parent)))
+      throw new Rejected('permissions.parentCap')
   }
 
   private validate(agent: Agent, parent?: Agent, checkProvider = true) {

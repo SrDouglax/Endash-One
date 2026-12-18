@@ -1,12 +1,10 @@
-import { sanitized } from '../events.js'
-import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
-import type { Approval, PermissionRequest, Policy, Notice } from '@endash/protocol'
+import type { PermissionRequest, Policy } from '@endash/protocol'
 import type { Graph } from '../ai/graph.js'
 import { within } from '../ai/graph.js'
-import { notice, Rejected } from '../ai/errors.js'
+import { Rejected } from '../ai/errors.js'
 import type { Home } from '../home.js'
 import type { EventBus } from '../events.js'
 
@@ -194,56 +192,5 @@ export class PermissionEngine {
     if (agent.mode === 'folder' && !layer && action !== 'network' && within(agent.folder, path)) return 'allow'
     if (agent.mode === 'read' && action === 'read') return 'allow'
     return 'ask'
-  }
-}
-
-export class Inbox {
-  private readonly requests = new Map<string, { approval: Approval; settle(value: boolean): void }>()
-
-  constructor(private readonly events: EventBus) {
-    const interrupted = new Map<string, string>()
-    const unsubscribe = events.subscribe(0, (event) => {
-      if (event.type === 'approval.requested') interrupted.set(event.payload.id, event.payload.agentId)
-      if (event.type === 'approval.resolved') interrupted.delete(event.payload.id)
-    })
-    unsubscribe()
-    for (const [id, agentId] of interrupted) {
-      events.publish({ type: 'approval.resolved', agentId, payload: { id, allowed: false } })
-    }
-  }
-
-  pending() {
-    return [...this.requests.values()].map((item) => item.approval)
-  }
-
-  ask(request: PermissionRequest, signal: AbortSignal, label?: Notice): Promise<boolean> {
-    signal.throwIfAborted()
-    const id = randomUUID()
-    const key = request.action === 'network' && request.network ? 'approval.shellNetwork' : 'approval.' + request.action
-    const params = { target: request.target, ...(request.cwd ? { cwd: request.cwd } : {}) }
-    const approval = sanitized({
-      type: 'approval.requested' as const,
-      payload: { ...request, id, notice: label ?? notice(key, params) },
-    }).payload
-    return new Promise((resolve) => {
-      const abort = () => this.resolve(id, false)
-      this.requests.set(id, {
-        approval,
-        settle: (value) => {
-          signal.removeEventListener('abort', abort)
-          resolve(value)
-        },
-      })
-      signal.addEventListener('abort', abort, { once: true })
-      this.events.publish({ type: 'approval.requested', agentId: request.agentId, payload: approval })
-    })
-  }
-
-  resolve(id: string, allowed: boolean) {
-    const entry = this.requests.get(id)
-    if (!entry) throw new Rejected('approval.expired')
-    this.requests.delete(id)
-    this.events.publish({ type: 'approval.resolved', agentId: entry.approval.agentId, payload: { id, allowed } })
-    entry.settle(allowed)
   }
 }

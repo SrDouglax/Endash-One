@@ -2,7 +2,7 @@ import type { Catalog } from '../providers/setup/catalog.js'
 import { randomUUID } from 'node:crypto'
 import type { Agent, Balance, Preset, Usage } from '@endash/protocol'
 import type { EventBus } from '../events.js'
-import type { CreditPolicy } from '../core/limit.js'
+import { CreditPolicy } from '../core/limit.js'
 import { notice, Rejected } from './errors.js'
 
 export class Ledger {
@@ -66,7 +66,14 @@ export class Ledger {
   status() {
     this.policy.evaluate()
     const { settings, spent, paused } = this.policy
-    return { settings, spent, paused, balances: [...this.accounts.values()] }
+    return {
+      settings,
+      spent,
+      paused,
+      defaultLimit: CreditPolicy.defaultLimit,
+      configured: this.policy.configured,
+      balances: [...this.accounts.values()],
+    }
   }
 
   start(agentId: string, preset: Preset, parentTask: string | null = null) {

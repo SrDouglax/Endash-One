@@ -9,7 +9,7 @@ import type { Invocation } from '../ai/contracts.js'
 import type { Extensions } from '../extensions/registry.js'
 import { Rejected } from '../ai/errors.js'
 
-export async function bridge(ctx: Invocation, registry: Extensions) {
+export async function bridge(ctx: Invocation, registry: Extensions, workspaceTools=false) {
   const token = randomBytes(32).toString('hex')
   const server = createServer(async (req, res) => {
     const expected = Buffer.from('Bearer ' + token)
@@ -32,6 +32,7 @@ export async function bridge(ctx: Invocation, registry: Extensions) {
             !ctx.readOnly &&
             entry.owner === 'endash.tools' &&
             [
+              ...(workspaceTools ? ['read','write','edit','shell'] : []),
               'remember',
               'search',
               'recall',

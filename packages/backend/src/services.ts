@@ -77,8 +77,8 @@ export class Services {
     methods.register('mcp.list', () => hub.list())
     methods.register('mcp.call', (params) => hub.call(params))
     methods.register('mcp.import', (params) => imports.configurations(params))
-    methods.register('imports.preview', (params) => imports.run(params, true))
-    methods.register('imports.run', (params) => imports.run(params, false))
+    methods.register('imports.preview', (params) => imports.preview(params))
+    methods.register('imports.run', (params) => imports.run(params))
     methods.register('imports.generate', (params) => imports.generate(params))
     methods.register('telemetry.status', () => feedback.status())
     methods.register('telemetry.configure', (params) => {

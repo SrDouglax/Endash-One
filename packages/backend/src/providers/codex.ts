@@ -28,8 +28,24 @@ export async function codex(
   path: string,
   sandbox: string[],
   mcp: { url: string; token: string },
+  nativeWrites: boolean,
 ): Promise<Answer> {
-  const child = worker(sandbox, path, ['app-server', '--stdio'], { ENDASH_MCP_TOKEN: mcp.token })
+  const folder = ctx.agent.folder
+  const full = ctx.agent.mode === 'full'
+  const writable = nativeWrites && (full || ctx.agent.mode === 'folder')
+  const access = { type: 'restricted', includePlatformDefaults: true, readableRoots: [folder] }
+  const sandboxPolicy = writable
+    ? {
+        type: 'workspaceWrite',
+        writableRoots: [folder],
+        readOnlyAccess: access,
+        networkAccess: full,
+        excludeTmpdirEnvVar: true,
+        excludeSlashTmp: true,
+      }
+    : { type: 'readOnly', access, networkAccess: false }
+  const approvalPolicy = full ? 'never' : 'on-request'
+  const child = worker(sandbox, path, ['app-server'], { ENDASH_MCP_TOKEN: mcp.token })
   const send = (message: object) => child.stdin.write(JSON.stringify(message) + '\n')
   const lines = createInterface({ input: child.stdout })
   const answer: Answer = { content: '' }
@@ -50,10 +66,13 @@ export async function codex(
         if (method === 'item/commandExecution/requestApproval') {
           const command = params.command
           const allowed =
+            writable &&
             !ctx.readOnly &&
+            params.cwd === folder &&
+            !params.additionalPermissions &&
             typeof command === 'string' &&
             /^(pwd|ls|git status)$/.test(command) &&
-            (await ctx.authorize('execute', command))
+            (await ctx.authorize('execute', command, { cwd: folder }))
           send({ id, result: { decision: allowed ? 'accept' : 'decline' } })
         } else if (method === 'item/fileChange/requestApproval') {
           send({ id, result: { decision: 'decline' } })
@@ -67,10 +86,12 @@ export async function codex(
             model: ctx.agent.model,
             cwd: ctx.agent.folder,
             ephemeral: true,
-            sandbox: 'read-only',
-            approvalPolicy: 'on-request',
+            sandbox: writable ? 'workspace-write' : 'read-only',
+            approvalPolicy,
             config: {
               web_search: 'disabled',
+              features: { shell_tool: writable },
+              projects: { [folder]: { trust_level: 'untrusted' } },
               mcp_servers: {
                 endash: {
                   url: mcp.url,
@@ -86,7 +107,12 @@ export async function codex(
         send({
           id: 3,
           method: 'turn/start',
-          params: { threadId, input: [{ type: 'text', text: prompt, text_elements: [] }] },
+          params: {
+            threadId,
+            sandboxPolicy,
+            approvalPolicy,
+            input: [{ type: 'text', text: prompt, text_elements: [] }],
+          },
         })
       } else if (id === 3) {
         turnId = z.object({ turn: z.object({ id: z.string() }) }).parse(result).turn.id

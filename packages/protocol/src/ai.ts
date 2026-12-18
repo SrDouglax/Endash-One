@@ -41,6 +41,29 @@ const message = local.extend({
 })
 const request = target.extend({ action, target: text, cwd: text.optional(), network: z.boolean().optional() })
 const approval = request.extend({ id, notice })
+const resolution = z.enum(['approved', 'denied', 'expired'])
+const resolvedApproval = obj({
+  id,
+  agentId: id,
+  kind: z.enum(['readSensitive', 'writeFile', 'runCommand', 'network', 'mergeWork']),
+  subject: text,
+  reason: notice,
+  folder: text.nullable(),
+  network: z.boolean().optional(),
+  decision: resolution,
+  requestedAt: z.iso.datetime(),
+  resolvedAt: z.iso.datetime(),
+  sequence: count,
+})
+const preferences = obj({
+  locale: z.enum(['system', 'en', 'es', 'ru', 'pt-BR']),
+  theme: z.enum(['system', 'light', 'dark']),
+  motion: z.enum(['system', 'reduced', 'full']),
+  onboarding: obj({
+    step: z.enum(['welcome', 'providers', 'model', 'permissions', 'import', 'privacy']),
+    completed: z.boolean(),
+  }).nullable(),
+})
 const policy = obj({
   sensitive: z.array(text),
   rules: z.array(
@@ -85,8 +108,9 @@ const pricing = obj({
   output: z.number().nonnegative(),
   cached: z.number().nonnegative(),
 })
+const creditLimit = obj({ credits: amount, window: z.enum(['day', 'month', 'session']) }).nullable()
 const settings = obj({
-  limit: obj({ credits: amount, window: z.enum(['day', 'month', 'session']) }).nullable(),
+  limit: creditLimit,
   presets: obj({ small: amount, medium: amount, large: amount }),
   prices: z.record(id, pricing),
 })
@@ -119,11 +143,22 @@ const provider = config.extend({
   hasKey: z.boolean(),
   models: z.array(text),
   limitations: z.array(notice),
+  enforceableModes: z.array(mode),
 })
 const suggestion = target.extend({ content: text })
 const graph = obj({ agents: z.array(agent), links: z.array(link) })
 
+const creditStatus = obj({
+  settings,
+  spent: z.number(),
+  paused: z.boolean(),
+  balances: z.array(balance),
+  defaultLimit: creditLimit,
+  configured: z.boolean(),
+})
+
 export const aiEvents = {
+  'preferences.changed': preferences,
   'agent.created': agent,
   'agent.updated': agent,
   'agent.deleted': target,
@@ -147,7 +182,7 @@ export const aiEvents = {
   'provider.keyChanged': obj({ id, hasKey: z.boolean() }),
   'permissions.changed': policy,
   'approval.requested': approval,
-  'approval.resolved': obj({ id, allowed: z.boolean() }),
+  'approval.resolved': obj({ id, allowed: z.boolean(), decision: resolution.optional() }),
   'credits.settings': settings,
   'credits.charged': charge,
   'credits.granted': local.extend({ credits: amount, parentTask: id.nullable() }),
@@ -159,6 +194,27 @@ export const aiEvents = {
 }
 
 export const aiMethods = {
+  'preferences.get': { params: empty, result: preferences },
+  'preferences.update': { params: preferences.partial(), result: preferences },
+  'workspace.snapshot': {
+    params: empty,
+    result: graph.extend({
+      sequence: count,
+      preferences,
+      approvals: z.array(approval),
+      approvalHistory: z.array(resolvedApproval),
+      credits: creditStatus,
+    }),
+  },
+  'approvals.history': {
+    params: obj({
+      agentId: id.optional(),
+      beforeSequence: count.optional(),
+      limit: z.int().positive().max(1000).optional(),
+    }),
+    result: z.array(resolvedApproval),
+  },
+  'credits.setLimit': { params: obj({ limit: creditLimit }), result: creditStatus },
   'sandbox.status': { params: empty, result: obj({ available: z.boolean() }) },
   'providers.list': { params: empty, result: z.array(provider) },
   'providers.configure': { params: config, result: ok },
@@ -192,7 +248,7 @@ export const aiMethods = {
   'approvals.resolve': { params: obj({ id, allowed: z.boolean() }), result: ok },
   'credits.status': {
     params: empty,
-    result: obj({ settings, spent: z.number(), paused: z.boolean(), balances: z.array(balance) }),
+    result: creditStatus,
   },
   'credits.configure': { params: settings, result: ok },
   'credits.grant': { params: obj({ taskId: id, credits: amount }), result: balance },
@@ -203,6 +259,8 @@ export type Agent = z.infer<typeof agent>
 export type AgentStatus = z.infer<typeof status>
 export type Notice = z.infer<typeof notice>
 export type Policy = z.infer<typeof policy>
+export type ResolvedApproval = z.infer<typeof resolvedApproval>
+export type InterfacePreferences = z.infer<typeof preferences>
 export type Approval = z.infer<typeof approval>
 export type PermissionRequest = z.infer<typeof request>
 export type Usage = z.infer<typeof usage>

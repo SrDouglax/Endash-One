@@ -159,7 +159,7 @@ export class Probe {
   }
 
   async codex(id: string, path: string) {
-    const child = this.child(path, ['app-server', '--stdio', '-c', 'check_for_update_on_startup=false'])
+    const child = this.child(path, ['app-server', '-c', 'check_for_update_on_startup=false'])
     const lines = createInterface({ input: child.stdout })
     const send = (packet: object) => child.stdin.write(JSON.stringify(packet) + '\n')
     const models: CatalogModel[] = []

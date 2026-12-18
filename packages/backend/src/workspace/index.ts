@@ -169,15 +169,38 @@ export class Workspaces {
 
   async external<T>(agent: Agent, taskId: string, original: string, run: (folder: string) => Promise<T>) {
     const folder = this.map(agent, taskId, original, true)
-    return this.checkpoints.exclusive(folder, async () => {
-      const capture = new Capture(this.home, this.core.permissions, agent, folder, this.snapshots)
+    const finish = await this.beginWrite(agent, taskId, folder)
+    try {
+      return await run(folder)
+    } finally {
+      await finish()
+    }
+  }
+
+  nativeCodexWrites(agent: Agent) {
+    return (
+      (agent.mode === 'folder' || agent.mode === 'full') &&
+      this.core.permissions.policy.rules.length === 0 &&
+      !!this.repositories.root(agent.folder)
+    )
+  }
+
+  async beginWrite(agent: Agent, taskId: string, folder: string) {
+    const release = await this.checkpoints.acquire(folder)
+    const capture = new Capture(this.home, this.core.permissions, agent, folder, this.snapshots)
+    try {
       await capture.begin()
+    } catch (error) {
+      release()
+      throw error
+    }
+    return async () => {
       try {
-        return await run(folder)
-      } finally {
         for await (const change of capture.changes()) this.checkpoints.capture(agent.id, taskId, change)
+      } finally {
+        release()
       }
-    })
+    }
   }
 
   finish(taskId: string) {

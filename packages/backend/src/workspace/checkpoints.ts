@@ -51,7 +51,7 @@ export class Checkpoints {
     }
   }
 
-  async exclusive<T>(folder: string, operation: () => Promise<T>): Promise<T> {
+  async acquire(folder: string) {
     const prior = [...this.writers]
       .filter(([, path]) => within(folder, path) || within(path, folder))
       .map(([promise]) => promise)
@@ -61,11 +61,18 @@ export class Checkpoints {
     })
     this.writers.set(next, folder)
     await Promise.all(prior)
+    return () => {
+      release()
+      this.writers.delete(next)
+    }
+  }
+
+  async exclusive<T>(folder: string, operation: () => Promise<T>): Promise<T> {
+    const release = await this.acquire(folder)
     try {
       return await operation()
     } finally {
       release()
-      this.writers.delete(next)
     }
   }
 

@@ -1,10 +1,12 @@
+import { UserPreferences } from '../preferences.js'
 import { Workspaces } from '../workspace/index.js'
 import { Services } from '../services.js'
 import { ProviderSetup } from '../providers/setup/service.js'
 import { BaseCore } from '../core/index.js'
 import { EncryptedVault, type Encryption } from '../core/vault.js'
 import { CreditPolicy } from '../core/limit.js'
-import { Inbox, PermissionEngine } from '../core/permissions.js'
+import { Inbox } from '../core/inbox.js'
+import { PermissionEngine } from '../core/permissions.js'
 import { sanitized, type EventBus } from '../events.js'
 import type { ExtensionService } from '../extensions/service.js'
 import type { Home } from '../home.js'
@@ -26,6 +28,7 @@ export class AIService {
 
   constructor(home: Home, store: Store, events: EventBus, extensions: ExtensionService, encryption?: Encryption) {
     const { methods, registry, plugins, history } = extensions
+    const preferences = new UserPreferences(events, methods)
     const graph = new Graph(events)
     const limit = new CreditPolicy(events)
     const permissions = new PermissionEngine(graph, home, events)
@@ -129,12 +132,28 @@ export class AIService {
       if (modes.indexOf(input.mode) >= modes.indexOf(graph.get(input.agentId).mode)) runtime.idle(input.agentId)
       return graph.update(input)
     })
+    methods.register('workspace.snapshot', () => {
+      const credits = ledger.status()
+      return {
+        ...graph.list(),
+        credits,
+        sequence: store.state().sequence,
+        preferences: preferences.current,
+        approvals: inbox.pending(),
+        approvalHistory: inbox.history().reverse(),
+      }
+    })
+    methods.register('approvals.history', (input) => inbox.history(input))
     methods.register('approvals.list', () => inbox.pending())
     methods.register('approvals.resolve', ({ id, allowed }) => {
       inbox.resolve(id, allowed)
       return true
     })
     methods.register('credits.status', () => ledger.status())
+    methods.register('credits.setLimit', ({ limit: choice }) => {
+      limit.configure({ ...limit.settings, limit: choice })
+      return ledger.status()
+    })
     methods.register('credits.configure', (settings) => {
       limit.configure(settings)
       return true

@@ -1,7 +1,66 @@
 import { worker } from './worker.js'
-import { query } from '@anthropic-ai/claude-agent-sdk'
+import { query, type HookCallback } from '@anthropic-ai/claude-agent-sdk'
 import type { Answer, Invocation } from '../ai/contracts.js'
 import { Rejected } from '../ai/errors.js'
+
+type BeginWrite = () => Promise<() => Promise<void>>
+
+class ClaudePermissions {
+  private readonly writes = new Map<string, () => Promise<void>>()
+  private readonly decisions = new Map<string, { identity: string; result: Promise<boolean> }>()
+  private closed = false
+
+  constructor(
+    private readonly ctx: Invocation,
+    private readonly begin: BeginWrite,
+  ) {}
+
+  check(id: string, name: string, input: unknown) {
+    if (this.closed || this.ctx.signal.aborted || this.ctx.readOnly || !id) return Promise.resolve(false)
+    const identity = JSON.stringify([name, input])
+    const prior = this.decisions.get(id)
+    if (prior) return prior.identity === identity ? prior.result : Promise.resolve(false)
+    const result = this.authorize(id, name, input).catch(() => false)
+    this.decisions.set(id, { identity, result })
+    return result
+  }
+
+  private async authorize(id: string, name: string, input: unknown) {
+    if (name.startsWith('mcp__endash__')) return true
+    if (!input || typeof input !== 'object') return false
+    const { file_path: path, url } = input as Record<string, unknown>
+    if (name === 'WebFetch') return typeof url === 'string' && this.ctx.authorize('network', url)
+    if (typeof path !== 'string' || !path) return false
+    if (name === 'Read') return this.ctx.authorize('read', path)
+    if (name !== 'Edit' && name !== 'Write') return false
+    if (name === 'Edit' && !(await this.ctx.authorize('read', path))) return false
+    if (!(await this.ctx.authorize('write', path))) return false
+    const finish = await this.begin()
+    if (this.closed || this.ctx.signal.aborted) {
+      await finish()
+      return false
+    }
+    this.writes.set(id, finish)
+    return true
+  }
+
+  readonly after: HookCallback = async (input) => {
+    if (input.hook_event_name === 'PostToolUse' || input.hook_event_name === 'PostToolUseFailure') {
+      this.decisions.delete(input.tool_use_id)
+      const finish = this.writes.get(input.tool_use_id)
+      this.writes.delete(input.tool_use_id)
+      await finish?.()
+    }
+    return {}
+  }
+
+  async close() {
+    this.closed = true
+    await Promise.all([...this.writes.values()].map((finish) => finish()))
+    this.writes.clear()
+    this.decisions.clear()
+  }
+}
 
 export async function claude(
   ctx: Invocation,
@@ -9,7 +68,9 @@ export async function claude(
   path: string,
   sandbox: string[],
   mcp: { url: string; token: string },
+  beginWrite: BeginWrite,
 ): Promise<Answer> {
+  const permissions = new ClaudePermissions(ctx, beginWrite)
   const controller = new AbortController()
   const abort = () => controller.abort()
   ctx.signal.addEventListener('abort', abort, { once: true })
@@ -46,12 +107,7 @@ export async function claude(
               hooks: [
                 async (input) => {
                   if (input.hook_event_name !== 'PreToolUse') return {}
-                  if (input.tool_name.startsWith('mcp__endash__')) return {}
-                  const data = input.tool_input as Record<string, unknown>
-                  const target = data.file_path ?? data.url
-                  const action =
-                    input.tool_name === 'Read' ? 'read' : input.tool_name === 'WebFetch' ? 'network' : 'write'
-                  const allowed = !ctx.readOnly && typeof target === 'string' && (await ctx.authorize(action, target))
+                  const allowed = await permissions.check(input.tool_use_id, input.tool_name, input.tool_input)
                   return {
                     hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: allowed ? 'allow' : 'deny' },
                   }
@@ -59,8 +115,13 @@ export async function claude(
               ],
             },
           ],
+          PostToolUse: [{ hooks: [permissions.after] }],
+          PostToolUseFailure: [{ hooks: [permissions.after] }],
         },
-        canUseTool: async () => ({ behavior: 'deny', message: 'permissions.denied' }),
+        canUseTool: async (name, input, { toolUseID }) =>
+          (await permissions.check(toolUseID, name, input))
+            ? { behavior: 'allow', updatedInput: input }
+            : { behavior: 'deny', message: 'permissions.denied' },
       },
     })
     for await (const part of stream) {
@@ -94,5 +155,6 @@ export async function claude(
   } finally {
     ctx.signal.removeEventListener('abort', abort)
     abort()
+    await permissions.close()
   }
 }
