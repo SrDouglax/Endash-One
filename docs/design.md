@@ -149,3 +149,8 @@ The line is free to change shape, but it is always one single continuous line, l
 - No en dash or em dash anywhere in the interface. Avoid colons.
 - No eyebrow text, the small uppercase label above a title. A section that needs a name gets a real title, or none.
 - Data is always humanized. No raw identifiers or event names on screen.
+
+## Model picker
+
+- One bordered unit: a search row on top, the list of models grouped by provider below, and a narrow rail of official provider icons along the side so you can see every provider without scrolling. Clicking an icon jumps to its group, and the icon of the group in view is marked.
+- Favorites. Each model can be starred. A favorites entry at the top of the rail shows only the starred models, and the picker opens there when you have favorites. Favorites are stored in the backend preferences.
