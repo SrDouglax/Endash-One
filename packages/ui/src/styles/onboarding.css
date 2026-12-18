@@ -9,7 +9,8 @@
 
 .ed-onboarding__frame {
   display: grid;
-  grid-template-rows: auto 1fr auto;
+  grid-template-rows: auto auto auto;
+  align-content: center;
   gap: var(--ed-space-6);
   width: min(100%, 640px);
   min-height: 100%;
@@ -26,6 +27,7 @@
 
 .ed-onboarding__body {
   min-width: 0;
+  min-height: min(520px, 62vh);
 }
 
 .ed-onboarding__step {
