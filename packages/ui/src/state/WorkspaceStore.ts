@@ -101,7 +101,7 @@ export class WorkspaceStore {
       links: [...snapshot.links],
       conversation,
       approvals: [...snapshot.approvals],
-      approvalHistory: WorkspaceStore.historyFrom(conversation),
+      approvalHistory: snapshot.approvalHistory ? WorkspaceStore.mergeHistory([], snapshot.approvalHistory) : WorkspaceStore.historyFrom(conversation),
       permissionMode: snapshot.permissionMode,
       creditLimit: snapshot.creditLimit,
       models: snapshot.models,
@@ -240,6 +240,8 @@ export class WorkspaceStore {
           },
         };
       }
+      case "approvalHistoryLoaded":
+        return { ...state, approvalHistory: WorkspaceStore.mergeHistory(state.approvalHistory, event.entries) };
       case "creditPresetsChanged":
         return { ...state, creditPresets: event.presets };
       case "creditLimitChanged":
@@ -298,6 +300,12 @@ export class WorkspaceStore {
         };
       }
     }
+  }
+
+  private static mergeHistory(current: readonly ResolvedApproval[], entries: readonly ResolvedApproval[]): ResolvedApproval[] {
+    const byId = new Map(current.map((entry) => [entry.id, entry]));
+    for (const entry of entries) byId.set(entry.id, { ...byId.get(entry.id), ...entry });
+    return [...byId.values()].sort((a, b) => a.resolvedAt - b.resolvedAt);
   }
 
   private static historyFrom(conversation: Readonly<Record<AgentId, readonly ConversationItem[]>>): ResolvedApproval[] {

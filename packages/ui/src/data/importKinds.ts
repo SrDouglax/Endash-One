@@ -1,4 +1,15 @@
-export type ImportKind = "memory" | "skill" | "instructions" | "configuration" | "settings" | "theme" | "session" | "database" | "events" | "other";
+export type ImportKind =
+  | "memory"
+  | "skill"
+  | "instructions"
+  | "configuration"
+  | "settings"
+  | "keybindings"
+  | "theme"
+  | "session"
+  | "database"
+  | "events"
+  | "other";
 
 export function importKind(kind: string): ImportKind {
   switch (kind) {
@@ -7,6 +18,7 @@ export function importKind(kind: string): ImportKind {
     case "instructions":
     case "configuration":
     case "settings":
+    case "keybindings":
     case "theme":
     case "session":
     case "database":

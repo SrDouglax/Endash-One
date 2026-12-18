@@ -13,6 +13,7 @@ import type {
 import type { HarnessId } from "../types";
 import type { BackendConnection, BackendEventEnvelope } from "./BackendConnection";
 import { ModelDirectory, type BackendProviderInfo } from "./ModelDirectory";
+import { FROM_BACKEND_MODE } from "./ProtocolWorkspaceSource";
 
 type SetupAction = SetupEvent["action"];
 
@@ -295,6 +296,7 @@ export class ProtocolProviderSource implements ProviderSource {
         executable: local && short === "acp",
       },
       executable: this.executables.get(info.id) ?? null,
+      enforceableModes: info.enforceableModes.map((mode) => FROM_BACKEND_MODE[mode]),
     };
   }
 

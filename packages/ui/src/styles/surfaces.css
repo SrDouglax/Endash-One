@@ -935,3 +935,37 @@ button.ed-approval__name:hover span {
 .ed-details__topup {
   justify-self: start;
 }
+
+.ed-history__more {
+  justify-self: start;
+  margin-top: var(--ed-space-3);
+}
+
+.ed-import-items {
+  display: grid;
+  gap: var(--ed-space-4);
+  max-height: 320px;
+  overflow: auto;
+  padding-right: var(--ed-space-2);
+}
+
+.ed-import-items__group {
+  display: grid;
+  gap: var(--ed-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.ed-import-items__list {
+  display: grid;
+  gap: var(--ed-space-2);
+  margin: 0;
+  padding: 0 0 0 var(--ed-space-5);
+  list-style: none;
+}
+
+.ed-import-items__name {
+  overflow-wrap: anywhere;
+}

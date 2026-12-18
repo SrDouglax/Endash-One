@@ -68,6 +68,21 @@ export class WorkspaceController {
     return this.source.supportsAttachments !== false;
   }
 
+  get pagesApprovalHistory(): boolean {
+    return typeof this.source.loadApprovalHistory === "function";
+  }
+
+  async loadApprovalHistory(agentId: AgentId, before: number | null, limit: number): Promise<number | null> {
+    const load = this.source.loadApprovalHistory?.bind(this.source);
+    if (!load) return 0;
+    try {
+      return (await load(agentId, before, limit)).length;
+    } catch (error) {
+      this.fail(error);
+      return null;
+    }
+  }
+
   async grantCredits(agentId: AgentId, credits: number): Promise<void> {
     const ok = await this.run(() => this.source.grantCredits(agentId, credits));
     if (ok) this.view.toast(this.i18n.t("toast.creditAdded", { credits: this.i18n.getSnapshot().format.credits(credits), name: this.name(agentId) }));

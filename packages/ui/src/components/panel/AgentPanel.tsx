@@ -412,19 +412,44 @@ function DetailsView({ agent }: { readonly agent: Agent }) {
   );
 }
 
+const HISTORY_PAGE = 50;
+
 function ApprovalHistory({ agentId }: { readonly agentId: string }) {
+  const runtime = useRuntime();
   const { t, format } = useI18n();
   const history = useWorkspace((state) => state.approvalHistory);
   const entries = useMemo(() => history.filter((entry) => entry.agentId === agentId).reverse(), [history, agentId]);
+  const pages = runtime.controller.pagesApprovalHistory;
+  const [more, setMore] = useState(pages);
+  const [loading, setLoading] = useState(false);
+  const oldest = entries.reduce<number | null>(
+    (lowest, entry) => (entry.sequence === undefined ? lowest : lowest === null ? entry.sequence : Math.min(lowest, entry.sequence)),
+    null,
+  );
+
+  const load = async (before: number | null) => {
+    setLoading(true);
+    const count = await runtime.controller.loadApprovalHistory(agentId, before, HISTORY_PAGE);
+    setLoading(false);
+    if (count !== null) setMore(count >= HISTORY_PAGE);
+  };
+
+  useEffect(() => {
+    if (!pages) return;
+    setMore(true);
+    void load(null);
+  }, [agentId, pages]);
+
   if (entries.length === 0) {
     return (
       <div className="ed-empty">
-        <p>{t("approvals.historyEmpty")}</p>
-        <p className="ed-empty__detail">{t("approvals.historyDetail")}</p>
+        <p>{loading ? t("approvals.historyLoading") : t("approvals.historyEmpty")}</p>
+        {loading ? null : <p className="ed-empty__detail">{t("approvals.historyDetail")}</p>}
       </div>
     );
   }
   return (
+    <>
     <ol className="ed-history">
       {entries.map((entry) => {
         const Icon = entry.kind ? APPROVAL_KIND_ICONS[entry.kind] : null;
@@ -447,5 +472,11 @@ function ApprovalHistory({ agentId }: { readonly agentId: string }) {
         );
       })}
     </ol>
+    {pages && more && oldest !== null ? (
+      <Button size="sm" tone="ghost" className="ed-history__more" busy={loading} onClick={() => void load(oldest)}>
+        {t("approvals.historyEarlier")}
+      </Button>
+    ) : null}
+    </>
   );
 }

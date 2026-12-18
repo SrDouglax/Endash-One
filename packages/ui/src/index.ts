@@ -41,6 +41,7 @@ export type { WindowFrame, WindowFrameState } from "./data/WindowFrame";
 export { MockWindowFrame } from "./data/mock/MockWindowFrame";
 export type { SystemNotice, SystemNotifier } from "./data/SystemNotifier";
 export { ONBOARDING_STEPS, type OnboardingProgress, type OnboardingProgressStore, type OnboardingStep } from "./data/OnboardingProgress";
-export { LocalOnboardingProgress } from "./data/fallback/LocalOnboardingProgress";
+export { MemoryOnboardingProgress } from "./data/fallback/MemoryOnboardingProgress";
+export { ProtocolPreferences, type PreferenceTargets } from "./data/protocol/ProtocolPreferences";
 export { OnboardingController, type OnboardingState } from "./state/OnboardingController";
 export { BrandLogo } from "./components/brand/BrandLogo";

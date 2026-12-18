@@ -1,4 +1,10 @@
-import type { Agent as BackendAgent, Approval as BackendApproval, BackendEvent, CreditSettings } from "@endash/protocol";
+import type {
+  Agent as BackendAgent,
+  Approval as BackendApproval,
+  BackendEvent,
+  CreditSettings,
+  ResolvedApproval as BackendResolvedApproval,
+} from "@endash/protocol";
 import { AgentGraph } from "../../state/AgentGraph";
 import { WorkspaceStore } from "../../state/WorkspaceStore";
 import {
@@ -22,6 +28,7 @@ import type {
   CreditPreset,
   CreditWindow,
   PermissionMode,
+  ResolvedApproval,
   WorkspaceSnapshot,
 } from "../types";
 import type { BackendConnection, BackendEventEnvelope } from "./BackendConnection";
@@ -56,7 +63,7 @@ export interface ProtocolWorkspaceOptions {
   readonly label?: AgentLabeler;
 }
 
-const MODES: Readonly<Record<BackendAgent["mode"], PermissionMode>> = {
+export const FROM_BACKEND_MODE: Readonly<Record<BackendAgent["mode"], PermissionMode>> = {
   ask: "askEverything",
   read: "readFreely",
   folder: "freeInFolder",
@@ -296,11 +303,10 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     const knownLinks = new Set(this.mirror.state.links.map((link) => ProtocolWorkspaceSource.pair(link.from, link.to)));
     const knownApprovals = new Set(this.mirror.state.approvals.map((approval) => approval.id));
     this.touched.clear();
-    const [graph, approvals, credits] = await Promise.all([
-      this.connection.call("agents.list", {}),
-      this.connection.call("approvals.list", {}),
-      this.connection.call("credits.status", {}),
-    ]);
+    const snapshot = await this.connection.call("workspace.snapshot", {});
+    const graph = snapshot;
+    const approvals = snapshot.approvals;
+    const credits = snapshot.credits;
     const fresh = (key: string) => !this.touched.has(key);
     const listed = new Set(graph.agents.map((agent) => agent.id));
     const gone = Object.keys(this.mirror.state.agents).filter((id) => knownAgents.has(id) && !listed.has(id) && fresh(id));
@@ -347,6 +353,9 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       if (!this.mirror.state.approvals.some((candidate) => candidate.id === approval.id)) {
         this.emit({ type: "approvalRequested", approval: this.toApproval(approval, now) });
       }
+    }
+    if (snapshot.approvalHistory.length > 0) {
+      this.emit({ type: "approvalHistoryLoaded", entries: snapshot.approvalHistory.map((entry) => this.toResolved(entry)) });
     }
     this.applySettings(credits.settings);
     this.emit({ type: "creditPresetsChanged", presets: this.presets });
@@ -607,7 +616,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
         return;
       case "approval.resolved": {
         const mine = this.answered.delete(event.payload.id);
-        const decision = event.payload.allowed ? "approved" : mine ? "denied" : "expired";
+        const decision = event.payload.decision ?? (event.payload.allowed ? "approved" : mine ? "denied" : "expired");
         emit({ type: "approvalResolved", approvalId: event.payload.id, decision });
         return;
       }
@@ -795,7 +804,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       state: backendState(agent.status),
       activity: previous?.activity ?? null,
       credit: previous?.credit ?? { granted: 0, remaining: 0 },
-      permissionMode: MODES[agent.mode],
+      permissionMode: FROM_BACKEND_MODE[agent.mode],
       delegationDepth: agent.depth,
       contextUsage: previous?.contextUsage ?? 0,
       createdAt: previous?.createdAt ?? at,
@@ -813,6 +822,30 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       folder: approval.cwd ?? null,
       network: approval.network,
       at,
+    };
+  }
+
+  async loadApprovalHistory(agentId: AgentId, before: number | null, limit: number): Promise<readonly ResolvedApproval[]> {
+    const entries = await this.connection.call("approvals.history", {
+      agentId,
+      limit,
+      ...(before !== null ? { beforeSequence: before } : {}),
+    });
+    const mapped = entries.map((entry) => this.toResolved(entry));
+    if (mapped.length > 0) this.emit({ type: "approvalHistoryLoaded", entries: mapped });
+    return mapped;
+  }
+
+  private toResolved(entry: BackendResolvedApproval): ResolvedApproval {
+    return {
+      id: entry.id,
+      agentId: entry.agentId,
+      kind: entry.kind,
+      subject: entry.subject,
+      decision: entry.decision,
+      requestedAt: Date.parse(entry.requestedAt),
+      resolvedAt: Date.parse(entry.resolvedAt),
+      sequence: entry.sequence,
     };
   }
 

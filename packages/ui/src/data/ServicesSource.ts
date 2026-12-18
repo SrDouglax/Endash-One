@@ -48,11 +48,19 @@ export interface McpServer {
 
 export type ImportSource = "claude" | "codex" | "t3";
 
+export interface ImportItem {
+  readonly id: string;
+  readonly kind: string;
+  readonly name: string;
+  readonly scope: "home" | "project";
+}
+
 export interface ImportReport {
   readonly source: ImportSource;
   readonly counts: Readonly<Record<string, number>>;
   readonly imported: number;
   readonly skipped: number;
+  readonly items: readonly ImportItem[];
 }
 
 export type PluginStatus = "disabled" | "blocked" | "starting" | "running" | "failed" | "restarting";
@@ -130,6 +138,8 @@ export interface CreditStatus {
   readonly settings: CreditSettingsDraft;
   readonly spent: number;
   readonly paused: boolean;
+  readonly defaultLimit: CreditSettingsDraft["limit"];
+  readonly configured: boolean;
 }
 
 export interface TelemetryStatus {
@@ -173,7 +183,7 @@ export interface ServicesSource {
   connectMcp(agentId: AgentId, name: string, transport: McpTransport): Promise<McpServer>;
   disconnectMcp(agentId: AgentId, name: string): Promise<void>;
   previewImport(source: ImportSource, agentId: AgentId | null): Promise<ImportReport>;
-  runImport(source: ImportSource, agentId: AgentId | null): Promise<ImportReport>;
+  runImport(source: ImportSource, agentId: AgentId | null, itemIds?: readonly string[]): Promise<ImportReport>;
   listPlugins(): Promise<readonly PluginItem[]>;
   setPluginEnabled(id: string, enabled: boolean): Promise<void>;
   reloadPlugin(id: string): Promise<void>;
@@ -194,6 +204,7 @@ export interface ServicesSource {
   setAgentModel(agentId: AgentId, modelId: string): Promise<void>;
   creditStatus(): Promise<CreditStatus>;
   configureCredits(settings: CreditSettingsDraft): Promise<void>;
+  setCreditLimit(limit: CreditSettingsDraft["limit"]): Promise<void>;
   resumeCredits(): Promise<void>;
   telemetry(): Promise<TelemetryStatus>;
   setTelemetry(enabled: boolean): Promise<void>;

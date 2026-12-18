@@ -6,6 +6,7 @@ import type {
   CreditStatus,
   FeatureItem,
   FeedbackBundle,
+  ImportItem,
   ImportReport,
   ImportSource,
   McpServer,
@@ -73,6 +74,8 @@ export class MockServicesSource implements ServicesSource {
     settings: { limit: null, presets: { small: 50, medium: 200, large: 1000 } },
     spent: 3180,
     paused: false,
+    defaultLimit: null,
+    configured: false,
   };
   private telemetryState: TelemetryStatus = { enabled: true, endpoint: null, counts: { sessions: 12, crashes: 0 } };
 
@@ -196,14 +199,27 @@ export class MockServicesSource implements ServicesSource {
   }
 
   previewImport(source: ImportSource): Promise<ImportReport> {
-    return this.later(() => ({ source, counts: MOCK_IMPORTS[source], imported: 0, skipped: 0 }), 500);
+    return this.later(() => ({ source, counts: MOCK_IMPORTS[source], imported: 0, skipped: 0, items: MockServicesSource.items(source) }), 500);
   }
 
-  runImport(source: ImportSource): Promise<ImportReport> {
+  runImport(source: ImportSource, _agentId: AgentId | null, itemIds?: readonly string[]): Promise<ImportReport> {
     return this.later(() => {
-      const total = Object.values(MOCK_IMPORTS[source]).reduce((sum, count) => sum + count, 0);
-      return { source, counts: MOCK_IMPORTS[source], imported: Math.max(0, total - 2), skipped: Math.min(2, total) };
+      const items = MockServicesSource.items(source).filter((item) => !itemIds || itemIds.includes(item.id));
+      const counts: Record<string, number> = {};
+      for (const item of items) counts[item.kind] = (counts[item.kind] ?? 0) + 1;
+      return { source, counts, imported: items.length, skipped: 0, items: [] };
     }, 900);
+  }
+
+  private static items(source: ImportSource): ImportItem[] {
+    return Object.entries(MOCK_IMPORTS[source]).flatMap(([kind, count]) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `${source}-${kind}-${index}`,
+        kind,
+        name: kind === "instructions" ? "CLAUDE.md" : `${kind} ${index + 1}`,
+        scope: index % 2 === 0 ? ("home" as const) : ("project" as const),
+      })),
+    );
   }
 
   listPlugins(): Promise<readonly PluginItem[]> {
@@ -309,7 +325,14 @@ export class MockServicesSource implements ServicesSource {
 
   configureCredits(settings: CreditSettingsDraft): Promise<void> {
     return this.later(() => {
-      this.credits = { ...this.credits, settings };
+      this.credits = { ...this.credits, settings, configured: true };
+      this.changed("credits");
+    });
+  }
+
+  setCreditLimit(limit: CreditSettingsDraft["limit"]): Promise<void> {
+    return this.later(() => {
+      this.credits = { ...this.credits, settings: { ...this.credits.settings, limit }, configured: true };
       this.changed("credits");
     });
   }

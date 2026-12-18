@@ -114,7 +114,10 @@ function CreditGroup() {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
-    await runtime.services.attempt((source) => source.configureCredits(draft), t("services.core.creditsSaved"));
+    await runtime.services.attempt(async (source) => {
+      await source.configureCredits(draft);
+      if (draft.limit === null) await source.setCreditLimit(null);
+    }, t("services.core.creditsSaved"));
     setBusy(false);
   };
 
@@ -132,7 +135,14 @@ function CreditGroup() {
         <Toggle
           checked={limit !== null}
           label={t("services.core.limitToggle")}
-          detail={t("services.core.limitDetail")}
+          detail={
+            !status.data.configured && status.data.defaultLimit
+              ? `${t("services.core.limitDetail")} ${t("services.core.limitDefault", {
+                  credits: format.credits(status.data.defaultLimit.credits),
+                  window: t(`services.core.window.${status.data.defaultLimit.window}`).toLowerCase(),
+                })}`
+              : t("services.core.limitDetail")
+          }
           onChange={(checked) => setDraft({ ...draft, limit: checked ? { credits: 10_000, window: "day" } : null })}
         />
         {limit ? (

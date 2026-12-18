@@ -9,6 +9,7 @@ import { Button } from "../common/Button";
 import { ModelPicker } from "../models/ModelPicker";
 import { catalogToPicker } from "../models/pickerModels";
 import { ProviderGroups } from "../settings/ProvidersSection";
+import { ImportItems } from "../settings/services/ImportItems";
 import { Toggle } from "../settings/services/kit";
 import { useStepCommit } from "./Onboarding";
 
@@ -108,10 +109,7 @@ export function PermissionsStep() {
       if (!ok) return false;
     }
     if (!limited) return true;
-    return runtime.services.attempt(async (source) => {
-      const status = await source.creditStatus();
-      await source.configureCredits({ ...status.settings, limit: { credits, window: period } });
-    });
+    return runtime.services.attempt((source) => source.setCreditLimit({ credits, window: period }));
   });
 
   return (
@@ -183,6 +181,7 @@ export function ImportStep() {
   const { t } = useI18n();
   const [previews, setPreviews] = useState<Readonly<Partial<Record<ImportSource, Preview>>>>({});
   const [chosen, setChosen] = useState<ReadonlySet<ImportSource> | null>(null);
+  const [picks, setPicks] = useState<Readonly<Partial<Record<ImportSource, ReadonlySet<string>>>>>({});
 
   useEffect(() => {
     let live = true;
@@ -207,7 +206,11 @@ export function ImportStep() {
     let imported = 0;
     for (const source of SOURCES) {
       if (!selected.has(source) || !found(source)) continue;
-      const report = await runtime.services.run((services) => services.runImport(source, null));
+      const preview = previews[source];
+      const items = typeof preview === "object" ? preview.items : [];
+      const pick = picks[source];
+      if (pick && pick.size === 0) continue;
+      const report = await runtime.services.run((services) => services.runImport(source, null, items.length > 0 && pick ? [...pick] : undefined));
       if (!report) return false;
       imported += report.imported;
     }
@@ -248,6 +251,16 @@ export function ImportStep() {
                   <span className="ed-row__meta">{summary}</span>
                 </span>
               </label>
+              {typeof preview === "object" && preview.items.length > 0 && selected.has(source) ? (
+                <details className="ed-onboarding__choose">
+                  <summary>{t("onboarding.import.choose")}</summary>
+                  <ImportItems
+                    items={preview.items}
+                    selected={picks[source] ?? new Set(preview.items.map((item) => item.id))}
+                    onChange={(next) => setPicks((current) => ({ ...current, [source]: next }))}
+                  />
+                </details>
+              ) : null}
             </li>
           );
         })}

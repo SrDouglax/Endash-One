@@ -1,5 +1,5 @@
 import type { Unsubscribe } from "./AgentWorkspaceSource";
-import type { HarnessId, LocalizedText, ProviderId } from "./types";
+import type { HarnessId, LocalizedText, PermissionMode, ProviderId } from "./types";
 
 export type ProviderEntryKind = "subscription" | "acp" | "apiKey";
 
@@ -45,6 +45,7 @@ export interface ProviderEntry {
   readonly message: LocalizedText | null;
   readonly capabilities: ProviderCapabilities;
   readonly executable: string | null;
+  readonly enforceableModes?: readonly PermissionMode[];
 }
 
 export type ModelCapability = "tools" | "vision" | "reasoning" | "audio";

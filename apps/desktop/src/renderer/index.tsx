@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { EndashWorkspace, I18n, LocalOnboardingProgress, ProtocolBackend, WorkspaceRuntime } from '@endash/ui'
+import { EndashWorkspace, I18n, ProtocolBackend, WorkspaceRuntime } from '@endash/ui'
 import { ElectronSystemNotifier } from './ElectronSystemNotifier.js'
 import { ElectronWindowFrame } from './ElectronWindowFrame.js'
 import type { Bridge } from '../preload/index.js'
@@ -28,8 +28,14 @@ class DesktopApp {
     capture: () => window.endash.capture(),
     window: this.frame,
     notifier: new ElectronSystemNotifier(window.endash),
-    onboarding: new LocalOnboardingProgress(),
+    onboarding: this.backend.preferences,
     i18n: this.i18n,
+  })
+
+  private readonly detachPreferences = this.backend.preferences.bind({
+    i18n: this.i18n,
+    theme: this.runtime.theme,
+    motion: this.runtime.motion,
   })
 
   private readonly detachLocale = this.i18n.locales.subscribe(() => {
@@ -53,6 +59,7 @@ class DesktopApp {
 
   private dispose() {
     this.detachLocale()
+    this.detachPreferences()
     this.runtime.dispose()
     this.backend.dispose()
     this.frame.dispose()

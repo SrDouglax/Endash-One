@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import type { CatalogModel, ModelCapability } from "../../data/ProviderSource";
-import type { HarnessId, ProviderId } from "../../data/types";
+import type { CatalogModel, ModelCapability, ProviderEntry } from "../../data/ProviderSource";
+import type { HarnessId, PermissionMode, ProviderId } from "../../data/types";
 import { useProviders, useWorkspace } from "../../runtime/context";
 
 export interface PickerModel {
@@ -8,6 +8,7 @@ export interface PickerModel {
   readonly name: string;
   readonly provider: ProviderId;
   readonly harness: { readonly id: HarnessId; readonly name: string } | null;
+  readonly entryId: string | null;
   readonly source: string;
   readonly contextTokens: number | null;
   readonly capabilities: readonly ModelCapability[];
@@ -21,6 +22,7 @@ export function catalogToPicker(model: CatalogModel, sourceName: string): Picker
     name: model.name,
     provider: model.provider,
     harness: model.harness ? { id: model.harness, name: sourceName } : null,
+    entryId: model.entryId,
     source: sourceName,
     contextTokens: model.contextTokens,
     capabilities: model.capabilities,
@@ -35,19 +37,16 @@ export function matchesQuery(model: PickerModel, query: string): boolean {
   return [model.name, model.source, model.provider, model.id].some((value) => value.toLowerCase().includes(needle));
 }
 
-const CHILD_PROVIDERS: ReadonlySet<string> = new Set([
-  "endash.providers.openai",
-  "endash.providers.anthropic",
-  "endash.providers.google",
-  "endash.providers.openrouter",
-  "endash.providers.compatible",
-]);
-
-export function childModels(models: readonly PickerModel[]): readonly PickerModel[] {
+export function childModels(
+  models: readonly PickerModel[],
+  providers: readonly ProviderEntry[],
+  mode: PermissionMode,
+): readonly PickerModel[] {
+  const modes = new Map(providers.map((entry) => [entry.id, entry.enforceableModes]));
   return models.filter((model) => {
-    if (model.harness) return false;
-    const split = model.id.indexOf("::");
-    return split <= 0 || CHILD_PROVIDERS.has(model.id.slice(0, split));
+    const entryId = model.entryId ?? (model.id.includes("::") ? model.id.slice(0, model.id.indexOf("::")) : null);
+    const allowed = entryId ? modes.get(entryId) : undefined;
+    return allowed === undefined || allowed.includes(mode);
   });
 }
 
@@ -68,6 +67,7 @@ export function usePickerModels(): readonly PickerModel[] {
       name: option.model.name,
       provider: option.model.provider,
       harness: option.harness ? { id: option.harness.id, name: option.harness.name } : null,
+      entryId: null,
       source: option.harness?.name ?? option.model.provider,
       contextTokens: null,
       capabilities: [],

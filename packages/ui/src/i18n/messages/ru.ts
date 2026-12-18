@@ -208,6 +208,8 @@ export const ru = {
     denied: "Вы отклонили {subject}",
   },
   approvals: {
+    historyLoading: "Загрузка запросов",
+    historyEarlier: "Показать более ранние запросы",
     withoutNetwork: "Без доступа к сети",
     withNetwork: "С доступом к сети",
     folder: "Папка",
@@ -547,6 +549,7 @@ export const ru = {
     loading: "Загрузка",
     unavailable: "Недоступно без бэкенда",
     core: {
+      limitDefault: "Пока вы не задали лимит, действует лимит по умолчанию {credits} {window}.",
       sandboxUnavailable: "Изоляция недоступна в этой системе, поэтому полный доступ нельзя ограничить. Установите Bubblewrap и разрешите пользовательские пространства имён.",
       fullKeep: "Оставить текущий режим",
       fullConfirm: "Включить полный доступ",
@@ -683,8 +686,14 @@ export const ru = {
       connected: "{name} подключён",
     },
     imports: {
+      selectedOf: "Выбрано {count} из {total}",
+      scope: {
+        project: "Этот проект",
+        home: "Ваша домашняя папка",
+      },
       destination: "Импортированное доступно всем агентам.",
       kind: {
+        keybindings: { one: "{count} файл сочетаний клавиш", few: "{count} файла сочетаний клавиш", many: "{count} файлов сочетаний клавиш", other: "{count} файла сочетаний клавиш" },
         memory: {
           one: "{count} запись памяти",
           few: "{count} записи памяти",
@@ -1054,6 +1063,7 @@ export const ru = {
       sendFailed: "Не удалось отправить отчёт",
     },
     import: {
+      staleSelection: "Доступные элементы изменились. Обновите просмотр и выберите, что импортировать.",
       unavailable: "Там нечего импортировать",
       unsupported: "Эта версия не поддерживается",
     },
@@ -1123,6 +1133,7 @@ export const ru = {
       recommended: "Рекомендуется",
     },
     import: {
+      choose: "Выбрать элементы",
       title: "Перенесите то, что у вас уже есть",
       lead: "Память, навыки и настройки из инструментов, которыми вы пользуетесь. Выберите, откуда перенести.",
       nothing: "Ничего не найдено",

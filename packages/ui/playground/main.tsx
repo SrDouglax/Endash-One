@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   EndashWorkspace,
   I18n,
-  LocalOnboardingProgress,
+  MemoryOnboardingProgress,
   MockProviderSource,
   MockServicesSource,
   MockWindowFrame,
@@ -21,8 +21,7 @@ const i18n = new I18n();
 const backendUrl = params.get("backend");
 const token = params.get("token");
 const frame = params.has("frame") ? new MockWindowFrame() : undefined;
-const onboarding = new LocalOnboardingProgress(backendUrl ? "endash.onboarding" : "endash.playground.onboarding");
-if (params.get("onboarding") === "reset") void onboarding.reset();
+const onboarding = new MemoryOnboardingProgress();
 
 function createRuntime(): WorkspaceRuntime {
   if (backendUrl && token) {
@@ -30,15 +29,18 @@ function createRuntime(): WorkspaceRuntime {
       { url: backendUrl, token },
       { label: (origin, index) => (origin === "main" ? i18n.t("agentLabel.main") : i18n.t("agentLabel.numbered", { index })) },
     );
-    return new WorkspaceRuntime({
+    const runtime = new WorkspaceRuntime({
       source: backend.workspace,
       providers: backend.providers,
       services: backend.services,
       connection: backend.connection,
       window: frame,
-      onboarding,
+      onboarding: backend.preferences,
       i18n,
     });
+    backend.preferences.bind({ i18n, theme: runtime.theme, motion: runtime.motion });
+    i18n.locales.subscribe(() => backend.workspace.relabel());
+    return runtime;
   }
   const providers = new MockProviderSource({ speed });
   const source = new MockWorkspaceSource({ speed, resolveModel: (modelId) => providers.modelOption(modelId) });

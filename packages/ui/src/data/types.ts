@@ -129,6 +129,7 @@ export interface ResolvedApproval {
   readonly decision: ApprovalDecision;
   readonly requestedAt: number | null;
   readonly resolvedAt: number;
+  readonly sequence?: number;
 }
 
 export type CreditWindow = "day" | "month" | "sinceStart";
@@ -162,4 +163,5 @@ export interface WorkspaceSnapshot {
   readonly creditLimit: CreditLimit;
   readonly models: readonly ModelOption[];
   readonly creditPresets: readonly CreditPreset[];
+  readonly approvalHistory?: readonly ResolvedApproval[];
 }

@@ -224,3 +224,16 @@
 .ed-onboarding__head .ed-onboarding__logo {
   margin-bottom: var(--ed-space-4);
 }
+
+.ed-onboarding__choose {
+  display: grid;
+  gap: var(--ed-space-3);
+  margin-top: var(--ed-space-3);
+  padding-left: var(--ed-space-6);
+}
+
+.ed-onboarding__choose > summary {
+  cursor: pointer;
+  color: var(--ed-color-text-muted);
+  font-size: var(--ed-type-size-small);
+}

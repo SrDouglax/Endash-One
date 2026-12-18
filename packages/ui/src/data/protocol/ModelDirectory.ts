@@ -13,6 +13,7 @@ export interface BackendProviderInfo {
   readonly baseURL: string | null;
   readonly models: readonly string[];
   readonly limitations: readonly Notice[];
+  readonly enforceableModes: readonly ("ask" | "read" | "folder" | "full")[];
 }
 
 const HARNESSES: Readonly<Record<string, { readonly id: HarnessId; readonly name: string; readonly provider: ProviderId }>> = {
@@ -220,6 +221,7 @@ export class ModelDirectory {
         baseURL: entry.baseURL ?? null,
         models: entry.models,
         limitations: entry.limitations,
+        enforceableModes: entry.enforceableModes,
       })),
     );
     const models = [...catalog.models];

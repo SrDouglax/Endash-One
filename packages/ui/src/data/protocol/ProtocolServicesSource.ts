@@ -152,11 +152,14 @@ export class ProtocolServicesSource implements ServicesSource {
   }
 
   async previewImport(source: ImportSource, agentId: AgentId | null): Promise<ImportReport> {
-    return this.report(await this.connection.call("imports.preview", { source, ...(agentId ? { agentId } : {}) }));
+    const report = await this.connection.call("imports.preview", { source, ...(agentId ? { agentId } : {}) });
+    return { ...this.report(report), items: report.items };
   }
 
-  async runImport(source: ImportSource, agentId: AgentId | null): Promise<ImportReport> {
-    return this.report(await this.connection.call("imports.run", { source, ...(agentId ? { agentId } : {}) }));
+  async runImport(source: ImportSource, agentId: AgentId | null, itemIds?: readonly string[]): Promise<ImportReport> {
+    return this.report(
+      await this.connection.call("imports.run", { source, ...(agentId ? { agentId } : {}), ...(itemIds ? { itemIds: [...itemIds] } : {}) }),
+    );
   }
 
   async listPlugins(): Promise<readonly PluginItem[]> {
@@ -289,6 +292,8 @@ export class ProtocolServicesSource implements ServicesSource {
       },
       spent: status.spent,
       paused: status.paused,
+      defaultLimit: status.defaultLimit ? { credits: status.defaultLimit.credits, window: TO_WINDOW[status.defaultLimit.window] } : null,
+      configured: status.configured,
     };
   }
 
@@ -297,6 +302,12 @@ export class ProtocolServicesSource implements ServicesSource {
       limit: settings.limit ? { credits: settings.limit.credits, window: FROM_WINDOW[settings.limit.window] } : null,
       presets: { ...settings.presets },
       prices: this.prices,
+    });
+  }
+
+  async setCreditLimit(limit: CreditSettingsDraft["limit"]): Promise<void> {
+    await this.connection.call("credits.setLimit", {
+      limit: limit ? { credits: limit.credits, window: FROM_WINDOW[limit.window] } : null,
     });
   }
 
@@ -335,7 +346,7 @@ export class ProtocolServicesSource implements ServicesSource {
   }
 
   private report(report: { source: ImportSource; counts: Record<string, number>; imported: number; skipped: number }): ImportReport {
-    return { source: report.source, counts: report.counts, imported: report.imported, skipped: report.skipped };
+    return { source: report.source, counts: report.counts, imported: report.imported, skipped: report.skipped, items: [] };
   }
 
   private receive({ event, live }: BackendEventEnvelope): void {

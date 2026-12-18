@@ -13,7 +13,7 @@ import {
 import { motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Agent, CreditPresetId } from "../../data/types";
-import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
+import { useI18n, useProviders, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import type { CanvasMenu as CanvasMenuState } from "../../state/ViewStore";
 import { Button } from "../common/Button";
@@ -190,7 +190,9 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
   const runtime = useRuntime();
   const { t, format } = useI18n();
   const allModels = usePickerModels();
-  const models = useMemo(() => childModels(allModels), [allModels]);
+  const providerEntries = useProviders((state) => state.providers);
+  const parentMode = useWorkspace((state) => state.agents[menu.parentId]?.permissionMode ?? "readFreely");
+  const models = useMemo(() => childModels(allModels, providerEntries, parentMode), [allModels, providerEntries, parentMode]);
   const presets = useWorkspace((state) => state.creditPresets);
   const parent: Agent | undefined = useWorkspace((state) => state.agents[menu.parentId]);
   const [name, setName] = useState("");

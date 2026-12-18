@@ -196,6 +196,8 @@ export const ptBR = {
     denied: "Você negou {subject}",
   },
   approvals: {
+    historyLoading: "Carregando pedidos",
+    historyEarlier: "Mostrar pedidos anteriores",
     withoutNetwork: "Sem acesso à rede",
     withNetwork: "Com acesso à rede",
     folder: "Pasta",
@@ -505,6 +507,7 @@ export const ptBR = {
     loading: "Carregando",
     unavailable: "Indisponível sem o backend",
     core: {
+      limitDefault: "Enquanto você não definir um, o limite padrão é {credits} {window}.",
       sandboxUnavailable: "O isolamento não está disponível neste sistema, então o acesso total não pode ser contido. Instale o Bubblewrap e permita namespaces de usuário para ativá-lo.",
       fullKeep: "Manter o modo atual",
       fullConfirm: "Ativar acesso total",
@@ -637,8 +640,14 @@ export const ptBR = {
       connected: "{name} conectado",
     },
     imports: {
+      selectedOf: "{count} de {total} selecionados",
+      scope: {
+        project: "Este projeto",
+        home: "Sua pasta pessoal",
+      },
       destination: "Todos os agentes compartilham o que foi importado.",
       kind: {
+        keybindings: { one: "{count} arquivo de atalhos", other: "{count} arquivos de atalhos" },
         memory: {
           one: "{count} memória",
           other: "{count} memórias",
@@ -986,6 +995,7 @@ export const ptBR = {
       sendFailed: "Não foi possível enviar o relatório",
     },
     import: {
+      staleSelection: "Os itens disponíveis mudaram. Visualize de novo e escolha o que importar.",
       unavailable: "Nada encontrado para importar de lá",
       unsupported: "Essa versão não é suportada",
     },
@@ -1055,6 +1065,7 @@ export const ptBR = {
       recommended: "Recomendado",
     },
     import: {
+      choose: "Escolher itens",
       title: "Traga o que você já tem",
       lead: "Memórias, habilidades e configurações das ferramentas que você já usa. Escolha de onde trazer.",
       nothing: "Nada encontrado",

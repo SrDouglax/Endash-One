@@ -10,6 +10,7 @@ import type {
   Link,
   LocalizedText,
   Party,
+  ResolvedApproval,
 } from "./types";
 
 interface EventBase {
@@ -101,6 +102,11 @@ export interface ApprovalRequestedEvent extends EventBase {
   readonly approval: ApprovalRequest;
 }
 
+export interface ApprovalHistoryLoadedEvent extends EventBase {
+  readonly type: "approvalHistoryLoaded";
+  readonly entries: readonly ResolvedApproval[];
+}
+
 export interface ApprovalResolvedEvent extends EventBase {
   readonly type: "approvalResolved";
   readonly approvalId: string;
@@ -139,6 +145,7 @@ export type WorkspaceEvent =
   | CreditPresetsChangedEvent
   | ApprovalRequestedEvent
   | ApprovalResolvedEvent
+  | ApprovalHistoryLoadedEvent
   | LinkCreatedEvent
   | NoticeRaisedEvent
   | AgentDeletedEvent;

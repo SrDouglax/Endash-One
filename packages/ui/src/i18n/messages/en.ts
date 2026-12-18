@@ -193,6 +193,8 @@ export const en = {
     denied: "You denied {subject}",
   },
   approvals: {
+    historyLoading: "Loading requests",
+    historyEarlier: "Show earlier requests",
     withoutNetwork: "Without network access",
     withNetwork: "With network access",
     folder: "Folder",
@@ -502,6 +504,7 @@ export const en = {
     loading: "Loading",
     unavailable: "Not available without the backend",
     core: {
+      limitDefault: "Until you set one, the default limit is {credits} {window}.",
       sandboxUnavailable: "Isolation is not available on this system, so full access cannot be contained. Install Bubblewrap and allow user namespaces to enable it.",
       fullKeep: "Keep the current mode",
       fullConfirm: "Turn on full access",
@@ -634,8 +637,14 @@ export const en = {
       connected: "Connected {name}",
     },
     imports: {
+      selectedOf: "{count} of {total} selected",
+      scope: {
+        project: "This project",
+        home: "Your home folder",
+      },
       destination: "Imported items are shared by every agent.",
       kind: {
+        keybindings: { one: "{count} keybindings file", other: "{count} keybindings files" },
         memory: {
           one: "{count} memory",
           other: "{count} memories",
@@ -983,6 +992,7 @@ export const en = {
       sendFailed: "Could not send the report",
     },
     import: {
+      staleSelection: "The available items changed. Preview again and choose what to import.",
       unavailable: "Nothing found to import from there",
       unsupported: "That version is not supported",
     },
@@ -1052,6 +1062,7 @@ export const en = {
       recommended: "Recommended",
     },
     import: {
+      choose: "Choose items",
       title: "Bring in what you have",
       lead: "Memories, skills and settings from tools you already use. Pick where to bring them from.",
       nothing: "Nothing found",

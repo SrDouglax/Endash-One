@@ -196,6 +196,8 @@ export const es = {
     denied: "Rechazaste {subject}",
   },
   approvals: {
+    historyLoading: "Cargando solicitudes",
+    historyEarlier: "Mostrar solicitudes anteriores",
     withoutNetwork: "Sin acceso a la red",
     withNetwork: "Con acceso a la red",
     folder: "Carpeta",
@@ -505,6 +507,7 @@ export const es = {
     loading: "Cargando",
     unavailable: "No disponible sin el backend",
     core: {
+      limitDefault: "Mientras no fijes uno, el límite predeterminado es {credits} {window}.",
       sandboxUnavailable: "El aislamiento no está disponible en este sistema, así que el acceso total no puede contenerse. Instala Bubblewrap y permite los espacios de nombres de usuario para activarlo.",
       fullKeep: "Mantener el modo actual",
       fullConfirm: "Activar acceso total",
@@ -637,8 +640,14 @@ export const es = {
       connected: "Se conectó {name}",
     },
     imports: {
+      selectedOf: "{count} de {total} seleccionados",
+      scope: {
+        project: "Este proyecto",
+        home: "Tu carpeta personal",
+      },
       destination: "Todos los agentes comparten lo importado.",
       kind: {
+        keybindings: { one: "{count} archivo de atajos", other: "{count} archivos de atajos" },
         memory: {
           one: "{count} recuerdo",
           other: "{count} recuerdos",
@@ -986,6 +995,7 @@ export const es = {
       sendFailed: "No se pudo enviar el informe",
     },
     import: {
+      staleSelection: "Los elementos disponibles cambiaron. Vuelve a previsualizar y elige qué importar.",
       unavailable: "No se encontró nada para importar desde ahí",
       unsupported: "Esa versión no es compatible",
     },
@@ -1055,6 +1065,7 @@ export const es = {
       recommended: "Recomendado",
     },
     import: {
+      choose: "Elegir elementos",
       title: "Trae lo que ya tienes",
       lead: "Recuerdos, habilidades y ajustes de las herramientas que ya usas. Elige de dónde traerlos.",
       nothing: "No se encontró nada",
