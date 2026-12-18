@@ -73,7 +73,7 @@ The en dash is the logo and also the status indicator. Instead of three dots, th
 | Error | Something failed |
 | Over budget | Credit ran out |
 
-Each animation is defined in the prototype. Every one starts from the idle line and returns to it.
+The line is free to change shape. It can bend, wave, curl, break into dashes, stretch or shrink, as long as it starts from and returns to the straight idle dash. Each animation is defined in the prototype.
 
 ## Motion
 
