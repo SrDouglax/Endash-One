@@ -8,6 +8,7 @@ export interface PulseView {
   readonly kind: ActionKind;
   readonly reverse: boolean;
   readonly startedAt: number;
+  readonly answer?: boolean;
 }
 
 interface Sample {
@@ -29,6 +30,7 @@ export class RopeAnimator {
   constructor(
     private readonly line: SVGPathElement,
     private readonly measure: SVGPathElement,
+    private readonly badgeOffset = 0,
   ) {}
 
   setBadge(badge: SVGGElement | null): void {
@@ -80,7 +82,7 @@ export class RopeAnimator {
     if (!this.badge || this.samples.length === 0) return;
     const middle = this.samples[Math.floor(this.samples.length / 2)];
     if (!middle) return;
-    this.badge.setAttribute("transform", `translate(${(middle.x + middle.nx * 14).toFixed(1)} ${(middle.y + middle.ny * 14).toFixed(1)})`);
+    this.badge.setAttribute("transform", `translate(${(middle.x + middle.nx * this.badgeOffset).toFixed(1)} ${(middle.y + middle.ny * this.badgeOffset).toFixed(1)})`);
   }
 
   private schedule(): void {

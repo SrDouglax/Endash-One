@@ -26,6 +26,7 @@ export interface Pulse {
   readonly from: AgentId;
   readonly to: AgentId;
   readonly startedAt: number;
+  readonly answer?: boolean;
 }
 
 export type CanvasMenu =
@@ -225,9 +226,9 @@ export class ViewStore {
     this.api.setState({ pendingDelete: agentId, menu: null });
   }
 
-  addPulse(kind: ActionKind, from: AgentId, to: AgentId, lifetimeMs: number): void {
+  addPulse(kind: ActionKind, from: AgentId, to: AgentId, lifetimeMs: number, answer = false): void {
     this.sequence += 1;
-    const pulse: Pulse = { id: `pulse-${this.sequence}`, kind, from, to, startedAt: performance.now() };
+    const pulse: Pulse = { id: `pulse-${this.sequence}`, kind, from, to, startedAt: performance.now(), ...(answer ? { answer } : {}) };
     this.api.setState({ pulses: [...this.state.pulses, pulse] });
     this.schedule(lifetimeMs, () => {
       this.api.setState({ pulses: this.state.pulses.filter((candidate) => candidate.id !== pulse.id) });

@@ -29,6 +29,23 @@ type FlowEdge = TreeFlowEdge | ConsultFlowEdge;
 const nodeTypes = { main: MainNode, agent: AgentNode, compact: CompactNode };
 const edgeTypes = { tree: TreeEdge, consult: ConsultEdge };
 
+function consultRoute(a: NodeBox | undefined, b: NodeBox | undefined, boxes: ReadonlyMap<AgentId, NodeBox>) {
+  if (!a || !b) return { route: "direct" as const };
+  const [left, right] = a.x < b.x ? [a, b] : [b, a];
+  const top = Math.min(a.y, b.y);
+  const bottom = Math.max(a.y + a.height, b.y + b.height);
+  let blocked = false;
+  let below = Infinity;
+  for (const box of boxes.values()) {
+    if (box.id === a.id || box.id === b.id) continue;
+    const across = box.x < right.x + right.width && box.x + box.width > left.x;
+    if (box.x >= left.x + left.width && box.x + box.width <= right.x && box.y < bottom && box.y + box.height > top) blocked = true;
+    else if (across && box.y >= bottom) below = Math.min(below, box.y - bottom);
+  }
+  if (!blocked) return { route: "direct" as const };
+  return { route: "under" as const, drop: Math.max(20, Math.min(32, below * 0.8)) };
+}
+
 function pulseRoutes(pulses: readonly Pulse[], layout: LayoutResult, graph: AgentGraph) {
   const routes = new Map<string, PulseView[]>();
   const push = (edgeId: string, view: PulseView) => {
@@ -41,7 +58,7 @@ function pulseRoutes(pulses: readonly Pulse[], layout: LayoutResult, graph: Agen
     const to = layout.anchor(pulse.to);
     if (!from || !to || from === to) continue;
     if (pulse.kind === "consult") {
-      push(`consult:${[from, to].sort().join(":")}`, { id: pulse.id, kind: pulse.kind, reverse: from > to, startedAt: pulse.startedAt });
+      push(`consult:${[from, to].sort().join(":")}`, { id: pulse.id, kind: pulse.kind, reverse: from > to, startedAt: pulse.startedAt, answer: pulse.answer });
       continue;
     }
     if (graph.parent(to) === from) push(`tree:${to}`, { id: pulse.id, kind: pulse.kind, reverse: false, startedAt: pulse.startedAt });
@@ -352,7 +369,7 @@ export function AgentCanvas() {
         zIndex: 1,
         selectable: false,
         focusable: false,
-        data: { pulses: routes.get(key) ?? [], leaving },
+        data: { pulses: routes.get(key) ?? [], leaving, ...consultRoute(layout.boxes.get(source), layout.boxes.get(target), layout.boxes) },
       });
     }
     return result;
@@ -477,6 +494,7 @@ export function AgentCanvas() {
           edges={edges}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
+          elevateNodesOnSelect={false}
           onNodesChange={onNodesChange}
           onNodeDragStop={onNodeDragStop}
           onNodeClick={onNodeClick}

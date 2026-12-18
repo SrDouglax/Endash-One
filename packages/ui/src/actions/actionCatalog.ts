@@ -97,7 +97,10 @@ export const ACTION_STYLES: Readonly<Record<ActionKind, ActionStyle>> = {
     durationMs: 1500,
     motion: {
       drawn: whole,
-      displacement: (s, t) => 12 * Math.sin(Math.PI * s) * Math.sin(TAU * 1.25 * t) * (1 - t) ** 1.3,
+      displacement: (s, t) => {
+        const crest = -0.15 + 1.3 * easeInOut(t);
+        return 6 * anchored(s) * Math.sin(TAU * 2.5 * (s - crest)) * Math.exp(-(((s - crest) / 0.12) ** 2));
+      },
     },
   },
 };

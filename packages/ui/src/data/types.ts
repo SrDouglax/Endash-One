@@ -130,6 +130,7 @@ export interface ConversationItem {
   readonly text: string;
   readonly attachments: readonly Attachment[];
   readonly at: number;
+  readonly answer?: boolean;
 }
 
 export type ApprovalKind = "writeFile" | "runCommand" | "network" | "readSensitive" | "mergeWork";

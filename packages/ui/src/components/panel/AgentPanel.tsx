@@ -1,8 +1,9 @@
-import { File, MessageSquare, OctagonPause, ShieldCheck, ShieldX, Square, Trash, X, type LucideIcon } from "lucide-react";
+import { File, MessageCircleQuestionMark, MessageSquare, OctagonPause, Reply, ShieldCheck, ShieldX, Square, Trash, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ACTION_STYLES } from "../../actions/actionCatalog";
 import type { Agent, ConversationItem, Party } from "../../data/types";
+import { withAgentNames } from "../../support/AgentNames";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
 import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
@@ -97,11 +98,6 @@ function PanelContent({ agent }: { readonly agent: Agent }) {
           <IconButton ref={closeRef} icon={X} label={t("panel.close")} size="sm" onClick={() => runtime.view.select(null)} />
         </div>
       </header>
-      <div className="ed-panel__status" data-state={agent.state}>
-        <StatusLine state={agent.state} size="md" />
-        <span className="ed-panel__state">{t(`state.${agent.state}`)}</span>
-        {agent.activity ? <span className="ed-panel__activity">{text(agent.activity)}</span> : null}
-      </div>
       {agent.needsModel ? (
         <div className="ed-panel__notice">
           <span>{t("panel.needsModel")}</span>
@@ -185,6 +181,8 @@ function itemVisual(item: ConversationItem): { icon: LucideIcon; color: string |
       return { icon: ShieldCheck, color: "var(--ed-color-state-done)" };
     case "denied":
       return { icon: ShieldX, color: "var(--ed-color-state-error)" };
+    case "consult":
+      return { icon: item.answer ? Reply : MessageCircleQuestionMark, color: ACTION_STYLES.consult.color };
     default:
       return { icon: ACTION_STYLES[item.kind].icon, color: ACTION_STYLES[item.kind].color };
   }
@@ -194,10 +192,13 @@ const PAGE = 200;
 
 function ConversationView({ agent }: { readonly agent: Agent }) {
   const runtime = useRuntime();
-  const { t, format } = useI18n();
+  const { t, format, text } = useI18n();
   const items = useWorkspace((state) => state.conversation[agent.id]);
   const streaming = useWorkspace((state) => state.streaming[agent.id]);
+  const busy = AgentGraph.isBusy(agent);
   const partyName = usePartyName();
+  const agents = useWorkspace((state) => state.agents);
+  const named = (text: string) => withAgentNames(text, agents);
   const listRef = useRef<HTMLOListElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const all = items ?? [];
@@ -313,7 +314,8 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
         return t("conversation.denied", { subject: item.text });
       default: {
         const direction = item.direction === "sent" ? t("conversation.to", { name: counterpart }) : t("conversation.from", { name: counterpart });
-        return `${t(`conversation.kind.${item.kind}`)} ${direction}`;
+        const kind = item.kind === "consult" && item.answer ? t("conversation.kind.consultAnswer") : t(`conversation.kind.${item.kind}`);
+        return `${kind} ${direction}`;
       }
     }
   };
@@ -342,7 +344,7 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
       </time>
     );
 
-  if (all.length === 0 && !older && !streaming) {
+  if (all.length === 0 && !older && !streaming && !busy) {
     return (
       <div className="ed-conversation">
         <p className="ed-empty">{t("panel.empty")}</p>
@@ -360,7 +362,7 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
             return (
               <li key={item.id} className="ed-chat" data-from={mine ? "you" : "agent"}>
                 <span className="ed-visually-hidden">{mine ? t("app.you") : agent.name}</span>
-                {item.text ? mine ? <p className="ed-chat__text">{item.text}</p> : <Markdown text={item.text} className="ed-chat__text" /> : null}
+                {item.text ? mine ? <p className="ed-chat__text">{item.text}</p> : <Markdown text={named(item.text)} className="ed-chat__text" /> : null}
                 {attachments(item)}
                 {time(item, "ed-chat__time", index)}
               </li>
@@ -378,7 +380,7 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
                   <span className="ed-item__title">{title(item)}</span>
                   {time(item, "ed-item__time", index)}
                 </div>
-                {hasBody(item) && item.text ? <Markdown text={item.text} className="ed-item__text" /> : null}
+                {hasBody(item) && item.text ? <Markdown text={named(item.text)} className="ed-item__text" /> : null}
                 {attachments(item)}
               </div>
             </li>
@@ -387,7 +389,20 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
         {streaming ? (
           <li className="ed-chat" data-from="agent" data-streaming="true" aria-live="off">
             <span className="ed-visually-hidden">{agent.name}</span>
-            <Markdown text={streaming} className="ed-chat__text" />
+            <Markdown text={named(streaming)} className="ed-chat__text" />
+          </li>
+        ) : null}
+        {busy ? (
+          <li className="ed-item ed-item--live" data-state={agent.state} aria-live="polite">
+            <span className="ed-item__icon">
+              <StatusLine state={agent.state} size="sm" />
+            </span>
+            <div className="ed-item__content">
+              <div className="ed-item__head">
+                <span className="ed-item__title ed-panel__state">{t(`state.${agent.state}`)}</span>
+                {agent.activity ? <span className="ed-panel__activity">{named(text(agent.activity))}</span> : null}
+              </div>
+            </div>
           </li>
         ) : null}
       </ol>

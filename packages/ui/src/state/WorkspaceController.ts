@@ -206,7 +206,7 @@ export class WorkspaceController {
         this.view.addPulse("askParent", event.from, event.to, pulseLifetime("askParent"));
         return;
       case "consulted":
-        this.view.addPulse("consult", event.from, event.to, pulseLifetime("consult"));
+        this.view.addPulse("consult", event.from, event.to, pulseLifetime("consult"), event.phase === "answer");
         return;
       case "messageSent":
         if (event.from.kind === "agent" && event.to.kind === "agent") {

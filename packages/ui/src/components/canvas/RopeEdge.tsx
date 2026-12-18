@@ -1,3 +1,4 @@
+import { MessageCircleQuestionMark, Reply } from "lucide-react";
 import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { ACTION_STYLES } from "../../actions/actionCatalog";
 import { useMotionSnapshot } from "../../runtime/context";
@@ -11,9 +12,10 @@ export interface RopeEdgeProps {
   readonly draw?: "in" | "out";
   readonly drawDelay?: number;
   readonly leaving?: boolean;
+  readonly badgeOffset?: number;
 }
 
-export function RopeEdge({ path, pulses, className, shape, draw, drawDelay, leaving }: RopeEdgeProps) {
+export function RopeEdge({ path, pulses, className, shape, draw, drawDelay, leaving, badgeOffset }: RopeEdgeProps) {
   const lineRef = useRef<SVGPathElement>(null);
   const measureRef = useRef<SVGPathElement>(null);
   const badgeRef = useRef<SVGGElement>(null);
@@ -25,7 +27,7 @@ export function RopeEdge({ path, pulses, className, shape, draw, drawDelay, leav
     const line = lineRef.current;
     const measure = measureRef.current;
     if (!line || !measure) return;
-    const animator = new RopeAnimator(line, measure);
+    const animator = new RopeAnimator(line, measure, badgeOffset);
     animatorRef.current = animator;
     return () => {
       animator.dispose();
@@ -39,14 +41,14 @@ export function RopeEdge({ path, pulses, className, shape, draw, drawDelay, leav
 
   useLayoutEffect(() => {
     animatorRef.current?.setBadge(badgeRef.current);
-  }, [latest?.kind]);
+  }, [latest?.kind, latest?.answer]);
 
   useLayoutEffect(() => {
     animatorRef.current?.play(pulses, reduced);
   }, [pulses, reduced]);
 
   const style = latest ? ACTION_STYLES[latest.kind] : null;
-  const Icon = style?.icon;
+  const Icon = latest?.kind === "consult" ? (latest.answer ? Reply : MessageCircleQuestionMark) : style?.icon;
 
   return (
     <g

@@ -193,13 +193,12 @@
 }
 
 .ed-node__activity {
-  display: -webkit-box;
   overflow: hidden;
   min-width: 0;
   color: var(--ed-color-text-muted);
   font-size: var(--ed-type-size-small);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ed-node__reply {

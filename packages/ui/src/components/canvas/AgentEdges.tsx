@@ -14,6 +14,8 @@ export interface AgentEdgeData extends Record<string, unknown> {
   readonly draw?: "in" | "out";
   readonly drawDelay?: number;
   readonly leaving?: boolean;
+  readonly route?: "direct" | "under";
+  readonly drop?: number;
 }
 
 export type TreeFlowEdge = Edge<AgentEdgeData, "tree">;
@@ -83,9 +85,12 @@ function sidePoints(a: Box, b: Box) {
   const horizontal = Math.abs(bCenter.x - aCenter.x) > Math.abs(bCenter.y - aCenter.y) * 1.2;
   if (horizontal) {
     const direction = bCenter.x > aCenter.x ? 1 : -1;
+    const top = Math.max(a.y, b.y);
+    const bottom = Math.min(a.y + a.height, b.y + b.height);
+    const shared = bottom - top > 24 ? (top + bottom) / 2 : null;
     return {
-      start: { x: direction > 0 ? a.x + a.width : a.x, y: aCenter.y },
-      end: { x: direction > 0 ? b.x : b.x + b.width, y: bCenter.y },
+      start: { x: direction > 0 ? a.x + a.width : a.x, y: shared ?? aCenter.y },
+      end: { x: direction > 0 ? b.x : b.x + b.width, y: shared ?? bCenter.y },
       horizontal,
       direction,
     };
@@ -103,12 +108,26 @@ function ConsultEdgeView({ source, target, data }: EdgeProps<ConsultFlowEdge>) {
   const a = boxOf(useInternalNode(source));
   const b = boxOf(useInternalNode(target));
   if (!a || !b) return null;
-  const { start, end, horizontal, direction } = sidePoints(a, b);
-  const reach = horizontal ? Math.max(40, Math.abs(end.x - start.x) / 2) : Math.max(40, Math.abs(end.y - start.y) / 2);
-  const path = horizontal
-    ? `M ${start.x} ${start.y} C ${start.x + reach * direction} ${start.y - 36}, ${end.x - reach * direction} ${end.y - 36}, ${end.x} ${end.y}`
-    : `M ${start.x} ${start.y} C ${start.x + 48} ${start.y + reach * direction}, ${end.x + 48} ${end.y - reach * direction}, ${end.x} ${end.y}`;
+  const path = consultPath(a, b, data?.route ?? "direct", data?.drop ?? 24);
   return <RopeEdge className="ed-edge ed-edge--consult" path={path} pulses={data?.pulses ?? NO_PULSES} leaving={data?.leaving} />;
+}
+
+function consultPath(a: Box, b: Box, route: "direct" | "under", drop: number) {
+  const { start, end, horizontal, direction } = sidePoints(a, b);
+  if (horizontal && route === "under") {
+    const bottom = Math.max(a.y + a.height, b.y + b.height);
+    const from = { x: direction > 0 ? a.x + a.width - 20 : a.x + 20, y: a.y + a.height };
+    const to = { x: direction > 0 ? b.x + 20 : b.x + b.width - 20, y: b.y + b.height };
+    const span = Math.abs(to.x - from.x);
+    const depth = bottom + drop / 0.75;
+    return `M ${from.x} ${from.y} C ${from.x + span * 0.2 * direction} ${depth}, ${to.x - span * 0.2 * direction} ${depth}, ${to.x} ${to.y}`;
+  }
+  if (horizontal) {
+    const middle = (start.x + end.x) / 2;
+    return `M ${start.x} ${start.y} C ${middle} ${start.y}, ${middle} ${end.y}, ${end.x} ${end.y}`;
+  }
+  const reach = Math.max(40, Math.abs(end.y - start.y) / 2);
+  return `M ${start.x} ${start.y} C ${start.x} ${start.y + reach * direction}, ${end.x} ${end.y - reach * direction}, ${end.x} ${end.y}`;
 }
 
 export const TreeEdge = memo(TreeEdgeView);

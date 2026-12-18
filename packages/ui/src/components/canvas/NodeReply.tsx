@@ -1,3 +1,4 @@
+import { withAgentNames } from "../../support/AgentNames";
 import type { AgentId, ConversationItem } from "../../data/types";
 import { useLayoutEffect, useRef } from "react";
 import { useWorkspace } from "../../runtime/context";
@@ -16,11 +17,12 @@ export class ReplyText {
 
   static plain(text: string): string {
     return text
-      .replace(/```[\s\S]*?```/g, "")
+      .replace(/```[\s\S]*?(?:```|$)/g, "")
       .replace(/`([^`]*)`/g, "$1")
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
       .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
-      .replace(/(\*\*|__|\*|_|~~)(\S[^*_~]*?)\1/g, "$2")
+      .replace(/(\*\*|\*|~~)(\S[^*_~]*?)\1/g, "$2")
+      .replace(/(?<!\w)(__|_)(\S[^*_~]*?)\1(?!\w)/g, "$2")
       .replace(/[ \t]+/g, " ")
       .replace(/\n\s*\n+/g, "\n")
       .trim()
@@ -31,7 +33,7 @@ export class ReplyText {
 export function useLatestReply(agentId: AgentId): string {
   return useWorkspace((state) => {
     const live = state.streaming[agentId];
-    return live ? ReplyText.plain(live) : ReplyText.latest(state.conversation[agentId]);
+    return withAgentNames(live ? ReplyText.plain(live) : ReplyText.latest(state.conversation[agentId]), state.agents);
   });
 }
 

@@ -91,7 +91,7 @@
 
 .ed-edge--consult .ed-edge__line {
   stroke: var(--ed-color-edge-consult);
-  stroke-width: 1.25;
+  stroke-width: 1.5;
 }
 
 .ed-edge__measure {

@@ -43,6 +43,7 @@ interface ItemDraft {
   readonly counterpart: Party | null;
   readonly text: string;
   readonly attachments?: readonly Attachment[];
+  readonly answer?: boolean;
 }
 
 const EMPTY_STATE: WorkspaceState = {
@@ -190,7 +191,7 @@ export class WorkspaceStore {
         return this.withExchange(state, event, "askParent", event.from, event.to, event.text);
       case "consulted": {
         const withLink = this.ensureLink(state, event.from, event.to);
-        return this.withExchange(withLink, event, "consult", event.from, event.to, event.text);
+        return this.withExchange(withLink, event, "consult", event.from, event.to, event.text, event.phase === "answer");
       }
       case "messageSent": {
         if (event.from.kind === "agent" && state.streaming[event.from.id] !== undefined) {
@@ -307,10 +308,15 @@ export class WorkspaceStore {
         for (const [id, items] of Object.entries(state.conversation)) {
           if (!removed.has(id)) conversation[id] = items;
         }
+        const streaming: Record<AgentId, string> = {};
+        for (const [id, text] of Object.entries(state.streaming)) {
+          if (!removed.has(id)) streaming[id] = text;
+        }
         return {
           ...state,
           agents,
           conversation,
+          streaming,
           agentOrder: state.agentOrder.filter((id) => !removed.has(id)),
           links: state.links.filter((link) => !removed.has(link.from) && !removed.has(link.to)),
           approvals: state.approvals.filter((approval) => !removed.has(approval.agentId)),
@@ -360,10 +366,11 @@ export class WorkspaceStore {
     from: AgentId,
     to: AgentId,
     text: string,
+    answer = false,
   ): WorkspaceState {
     return this.withItems(state, event, [
-      { agentId: from, direction: "sent", kind, counterpart: { kind: "agent", id: to }, text },
-      { agentId: to, direction: "received", kind, counterpart: { kind: "agent", id: from }, text },
+      { agentId: from, direction: "sent", kind, counterpart: { kind: "agent", id: to }, text, answer },
+      { agentId: to, direction: "received", kind, counterpart: { kind: "agent", id: from }, text, answer },
     ]);
   }
 
@@ -381,6 +388,7 @@ export class WorkspaceStore {
         text: draft.text,
         attachments: draft.attachments ?? [],
         at: event.at,
+        ...(draft.answer ? { answer: true } : {}),
       };
       conversation[draft.agentId] = [...(conversation[draft.agentId] ?? []), item];
     }
