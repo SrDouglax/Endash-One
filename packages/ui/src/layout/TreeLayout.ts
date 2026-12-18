@@ -33,16 +33,16 @@ export interface LayoutMetrics {
 }
 
 export const defaultLayoutMetrics: LayoutMetrics = {
-  fanGap: 56,
-  fanDrop: 96,
-  stackGap: 20,
-  indent: 32,
-  columnGap: 40,
+  fanGap: 80,
+  fanDrop: 120,
+  stackGap: 32,
+  indent: 40,
+  columnGap: 64,
   rootGap: 160,
   estimates: {
     main: { width: 560, height: 196 },
-    full: { width: 248, height: 104 },
-    compact: { width: 184, height: 36 },
+    full: { width: 272, height: 124 },
+    compact: { width: 200, height: 40 },
   },
 };
 

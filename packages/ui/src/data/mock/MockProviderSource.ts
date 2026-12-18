@@ -91,7 +91,7 @@ export class MockProviderSource implements ProviderSource {
       { ...BASE_ENTRY, id: "antigravity", name: "Antigravity CLI", kind: "subscription", brand: { kind: "harness", id: "antigravity" }, health: "needsLogin", version: "1.2.0", latestVersion: "1.2.0", checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "opencode", name: "OpenCode", kind: "acp", brand: { kind: "harness", id: "opencode" }, health: "notInstalled", latestVersion: "1.0.9", checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "openrouter", name: "OpenRouter", kind: "apiKey", brand: { kind: "provider", id: "openrouter" }, health: "ready", keyHint: "8f2a", checkedAt: now - 3 * 60_000 },
-      { ...BASE_ENTRY, id: "anthropic", name: "Anthropic", kind: "apiKey", brand: { kind: "company", id: "anthropic" }, health: "needsKey", checkedAt: now - 3 * 60_000 },
+      { ...BASE_ENTRY, id: "anthropic", name: "Anthropic", kind: "apiKey", brand: { kind: "company", id: "anthropic" }, health: "ready", keyHint: "a91e", checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "openai", name: "OpenAI", kind: "apiKey", brand: { kind: "provider", id: "openai" }, health: "ready", keyHint: "c41d", checkedAt: now - 3 * 60_000 },
       { ...BASE_ENTRY, id: "google", name: "Google", kind: "apiKey", brand: { kind: "company", id: "google" }, health: "unreachable", keyHint: "77b0", checkedAt: now - 3 * 60_000, message: say("providerMessage.unreachable", { host: "generativelanguage.googleapis.com" }) },
       { ...BASE_ENTRY, id: "openai-compatible", name: "OpenAI compatible", label: { key: "providers.name.compatible", fallback: "OpenAI compatible" }, kind: "apiKey", brand: { kind: "generic" }, health: "needsKey" },

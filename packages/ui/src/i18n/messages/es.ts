@@ -436,7 +436,7 @@ export const es = {
     },
     included: "En la suscripción",
     unknown: "Desconocido",
-    contextTokens: "{size} tokens de contexto",
+    contextTokens: "{size} de contexto",
     refresh: "Actualizar lista",
     refreshing: "Actualizando",
     updated: "Actualizado {time}",
@@ -445,7 +445,7 @@ export const es = {
     count: { zero: "Sin modelos", one: "{count} modelo", other: "{count} modelos" },
     picker: {
       choose: "Elige un modelo",
-      price: "{input} de entrada, {output} de salida",
+      price: "{input} entrada, {output} salida",
     },
   },
   core: {

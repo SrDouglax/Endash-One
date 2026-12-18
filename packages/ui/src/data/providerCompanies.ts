@@ -100,10 +100,20 @@ export class ProviderCompanies {
       const ordered = [...list].sort((a, b) => ProviderCompanies.weight(a) - ProviderCompanies.weight(b));
       return [{ key: company, company, entries: ordered }];
     });
-    return [...owned, ...others];
+    const placed = [...others].sort((a, b) => ProviderCompanies.place(a.entries[0]) - ProviderCompanies.place(b.entries[0]));
+    return [...owned, ...placed];
   }
 
   private static weight(entry: ProviderSourceInfo): number {
     return entry.brand.kind === "harness" ? 0 : 1;
+  }
+
+  private static place(entry: ProviderSourceInfo | undefined): number {
+    if (!entry) return 4;
+    const { brand } = entry;
+    if (brand.kind === "provider") return 0;
+    if (brand.kind === "harness" && brand.id !== "acp") return 1;
+    if (brand.kind === "generic") return 2;
+    return 3;
   }
 }

@@ -436,7 +436,7 @@ export const ptBR = {
     },
     included: "Na assinatura",
     unknown: "Desconhecido",
-    contextTokens: "{size} tokens de contexto",
+    contextTokens: "{size} de contexto",
     refresh: "Atualizar lista",
     refreshing: "Atualizando",
     updated: "Atualizado {time}",
@@ -445,7 +445,7 @@ export const ptBR = {
     count: { zero: "Nenhum modelo", one: "{count} modelo", other: "{count} modelos" },
     picker: {
       choose: "Escolha um modelo",
-      price: "{input} na entrada, {output} na saída",
+      price: "{input} entrada, {output} saída",
     },
   },
   core: {

@@ -107,7 +107,7 @@ export function ProviderGroups({ headingLevel = 4 }: { readonly headingLevel?: 3
   const groups = useMemo(() => ProviderCompanies.group(providers), [providers]);
 
   return (
-    <>
+    <div className="ed-providers">
       {groups.map((group) => {
         const mark = companyMark(group);
         const name = companyName(group, text);
@@ -134,7 +134,7 @@ export function ProviderGroups({ headingLevel = 4 }: { readonly headingLevel?: 3
         );
       })}
       <ConfirmOperation confirmation={confirming} onClose={() => setConfirming(null)} />
-    </>
+    </div>
   );
 }
 

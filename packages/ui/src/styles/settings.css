@@ -273,6 +273,12 @@
   flex: 1 1 240px;
 }
 
+.ed-models__count {
+  min-width: 7em;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
 .ed-models__filters .ed-select {
   flex: 0 1 300px;
   min-width: 200px;
@@ -381,7 +387,7 @@
 .ed-models__source {
   gap: 6px;
   margin-top: 2px;
-  padding-inline-start: 18px;
+  padding-inline-start: 24px;
   color: var(--ed-color-text-muted);
   font-weight: var(--ed-type-weight-regular, 400);
 }
@@ -886,8 +892,13 @@
   font-weight: var(--ed-type-weight-regular, 400);
 }
 
-.ed-providers__group + .ed-providers__group {
-  margin-top: var(--ed-space-4);
+.ed-providers {
+  display: grid;
+  gap: var(--ed-space-10);
+}
+
+.ed-onboarding__content .ed-providers {
+  margin-top: var(--ed-space-2);
 }
 
 .ed-toggle__word {

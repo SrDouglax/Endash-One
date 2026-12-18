@@ -318,6 +318,10 @@
   display: grid;
 }
 
+.ed-picker__group + .ed-picker__group .ed-picker__heading {
+  border-top: 1px solid var(--ed-color-border);
+}
+
 .ed-picker__heading {
   position: sticky;
   top: 0;

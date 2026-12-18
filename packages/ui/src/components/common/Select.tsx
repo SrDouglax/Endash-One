@@ -148,7 +148,7 @@ export function Select<T extends string>({ value, options, onChange, id, label, 
       >
         <span className="ed-select__value">
           {current?.group ? <span className="ed-select__value-group">{current.group}</span> : null}
-          {current?.label}
+          {current?.group ? <span className="ed-select__value-label">{current.label}</span> : current?.label}
         </span>
         <ChevronDown className="ed-select__chevron" aria-hidden="true" />
       </button>

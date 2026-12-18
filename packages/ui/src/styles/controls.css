@@ -355,6 +355,10 @@
   color: var(--ed-color-text-muted);
 }
 
+.ed-select__value-label {
+  font-weight: var(--ed-type-weight-medium);
+}
+
 .ed-select__check {
   flex: none;
   width: 16px;

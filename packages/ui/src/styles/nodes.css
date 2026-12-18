@@ -1,15 +1,15 @@
 .ed-node {
   position: relative;
   display: grid;
-  gap: 6px;
+  gap: var(--ed-space-2);
   width: max-content;
-  min-width: 208px;
-  max-width: 296px;
-  padding: 2px 0 10px var(--ed-space-3);
-  border: 0;
+  min-width: 232px;
+  max-width: 320px;
+  padding: var(--ed-space-3) var(--ed-space-4) var(--ed-space-4) var(--ed-space-3);
+  border: 1px solid var(--ed-color-border);
   border-left: 4px solid var(--ed-color-border-strong);
   border-radius: 0;
-  background: var(--ed-color-canvas);
+  background: var(--ed-color-card);
 }
 
 .ed-node:focus-visible {
@@ -46,7 +46,7 @@
 
 .ed-node__halo {
   position: absolute;
-  inset: -6px -8px -6px -10px;
+  inset: -7px -7px -7px -11px;
   border: 2px solid var(--ed-color-state-waiting);
   opacity: 0;
   pointer-events: none;
@@ -200,7 +200,7 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  left: var(--ed-space-3);
+  left: 0;
   height: 2px;
   overflow: hidden;
   background: var(--ed-color-surface-sunken);
@@ -280,7 +280,7 @@
   min-width: 0;
   max-width: none;
   padding: var(--ed-space-5);
-  border-left: 0;
+  border: 0;
   background: var(--ed-color-block);
   color: var(--ed-color-text-on-block);
   --ed-on-inverse-muted: color-mix(in srgb, var(--ed-color-text-on-block) 72%, transparent);
@@ -355,10 +355,10 @@
   display: flex;
   align-items: center;
   gap: var(--ed-space-2);
-  min-width: 160px;
-  max-width: 224px;
-  height: 32px;
-  padding: 0 0 0 10px;
+  min-width: 176px;
+  max-width: 240px;
+  height: 40px;
+  padding: 0 var(--ed-space-3) 0 10px;
 }
 
 .ed-node--compact .ed-node__name {

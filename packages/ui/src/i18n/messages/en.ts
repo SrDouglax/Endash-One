@@ -433,7 +433,7 @@ export const en = {
     },
     included: "In subscription",
     unknown: "Unknown",
-    contextTokens: "{size} tokens of context",
+    contextTokens: "{size} context",
     refresh: "Refresh list",
     refreshing: "Refreshing",
     updated: "Updated {time}",

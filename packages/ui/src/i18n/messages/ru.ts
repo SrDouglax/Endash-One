@@ -477,7 +477,7 @@ export const ru = {
     },
     included: "Входит в подписку",
     unknown: "Неизвестно",
-    contextTokens: "{size} токенов контекста",
+    contextTokens: "контекст {size}",
     refresh: "Обновить список",
     refreshing: "Обновляем",
     updated: "Обновлено {time}",

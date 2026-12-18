@@ -94,7 +94,7 @@ export function ModelsSection() {
           options={filterOptions}
           onChange={setEntryId}
         />
-        <span id={countId} className="ed-settings__note" role="status">
+        <span id={countId} className="ed-settings__note ed-models__count" role="status">
           {t("models.count", { count: rows.length })}
         </span>
       </div>
@@ -140,9 +140,11 @@ export function ModelsSection() {
                         <span className="ed-models__clip">{model.name}</span>
                       </span>
                       <span className="ed-models__source" title={model.source}>
-                        <span className="ed-models__source-mark">
-                          {model.harness && model.company ? <BrandIcon mark={HARNESS_MARKS[model.harness.id]} size={12} /> : null}
-                        </span>
+                        {model.harness && model.company ? (
+                          <span className="ed-models__source-mark">
+                            <BrandIcon mark={HARNESS_MARKS[model.harness.id]} size={12} />
+                          </span>
+                        ) : null}
                         <span className="ed-models__clip">{model.source}</span>
                       </span>
                     </th>
