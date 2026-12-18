@@ -235,6 +235,8 @@ export const ru = {
     decision: { approved: "Одобрено", denied: "Отклонено", expired: "Истекло" },
   },
   topBar: {
+    languageEmpty: "Языки не найдены",
+    languageSearch: "Поиск языка",
     stopAll: "Остановить всех",
     stopAllHint: "Прерывает всех работающих агентов. Контекст сохраняется.",
     nothingRunning: "Ничего не выполняется",

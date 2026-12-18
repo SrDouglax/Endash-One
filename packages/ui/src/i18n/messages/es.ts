@@ -218,6 +218,8 @@ export const es = {
     decision: { approved: "Aprobada", denied: "Rechazada", expired: "Caducada" },
   },
   topBar: {
+    languageEmpty: "Ningún idioma coincide",
+    languageSearch: "Buscar idiomas",
     stopAll: "Detener todo",
     stopAllHint: "Interrumpe todos los agentes en marcha. Conservan su contexto.",
     nothingRunning: "No hay nada en marcha",

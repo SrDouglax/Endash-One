@@ -215,6 +215,8 @@ export const en = {
     decision: { approved: "Approved", denied: "Denied", expired: "Expired" },
   },
   topBar: {
+    languageEmpty: "No language matches",
+    languageSearch: "Search languages",
     stopAll: "Stop all",
     stopAllHint: "Interrupt every running agent. They keep their context.",
     nothingRunning: "Nothing is running",

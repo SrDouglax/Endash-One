@@ -20,35 +20,8 @@
 .ed-onboarding__top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--ed-space-3);
-}
-
-.ed-onboarding__rail {
-  position: relative;
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.ed-onboarding__slot {
-  width: 20px;
-  height: 3px;
-  border-radius: 0;
-  background: var(--ed-color-border-strong);
-}
-
-.ed-onboarding__dash {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 20px;
-  height: 3px;
-  border-radius: 0;
-  background: var(--ed-color-text);
-  transform-origin: center;
 }
 
 .ed-onboarding__body {
@@ -236,4 +209,8 @@
   cursor: pointer;
   color: var(--ed-color-text-muted);
   font-size: var(--ed-type-size-small);
+}
+
+.ed-onboarding__language {
+  max-width: 360px;
 }

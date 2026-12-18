@@ -32,7 +32,6 @@ const STEPS: Readonly<Record<OnboardingStep, () => JSX.Element>> = {
   privacy: PrivacyStep,
 };
 
-const SLOT = 28;
 
 export function Onboarding() {
   const runtime = useRuntime();
@@ -65,20 +64,9 @@ export function Onboarding() {
     <div className="ed-onboarding">
       <div className="ed-onboarding__frame">
         <div className="ed-onboarding__top">
-          <ol className="ed-onboarding__rail" aria-label={t("onboarding.progress", { step: index + 1, total: steps.length })}>
-            {steps.map((entry, position) => (
-              <li key={entry} className="ed-onboarding__slot" aria-current={position === index ? "step" : undefined}>
-                <span className="ed-visually-hidden">{t(`onboarding.${entry}.title`)}</span>
-              </li>
-            ))}
-            <motion.span
-              className="ed-onboarding__dash"
-              aria-hidden="true"
-              initial={false}
-              animate={{ x: index * SLOT, scaleX: [1, 1.7, 1] }}
-              transition={{ x: { type: "spring", stiffness: 420, damping: 34 }, scaleX: { duration: seconds * 1.4, ease: "easeInOut" } }}
-            />
-          </ol>
+          <p className="ed-visually-hidden" aria-live="polite">
+            {t("onboarding.progress", { step: index + 1, total: steps.length })}, {t(`onboarding.${step}.title`)}
+          </p>
           <Button size="sm" tone="ghost" onClick={() => runtime.onboarding.later()}>
             {t("onboarding.later")}
           </Button>

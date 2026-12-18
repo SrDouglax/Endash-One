@@ -1,12 +1,12 @@
 import { Settings, Settings2, ShieldCheck, WifiOff } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useRef, useState, type MouseEvent } from "react";
-import { SUPPORTED_LOCALES, type LocaleCode } from "../../i18n/locales";
 import { useConnectionState, useI18n, useMotionSnapshot, useOnboarding, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import type { ThemePreference } from "../../theme/ThemeController";
 import type { MotionChoice } from "../../theme/MotionPreference";
 import { Button, IconButton } from "../common/Button";
+import { LanguagePicker } from "../common/LanguagePicker";
 import { Segmented } from "../common/Segmented";
 import { useDismiss } from "../common/useDismiss";
 import { BrandLogo } from "../brand/BrandLogo";
@@ -195,21 +195,7 @@ function DisplaySettings() {
             onChange={(value) => runtime.motion.setChoice(value)}
             options={motions.map((value) => ({ value, label: t(`topBar.motionChoice.${value}`) }))}
           />
-          <label className="ed-field">
-            <span className="ed-field__label">{t("topBar.language")}</span>
-            <select
-              className="ed-input ed-select"
-              value={i18n.preference}
-              onChange={(event) => runtime.i18n.setPreference(event.target.value as LocaleCode | "system")}
-            >
-              <option value="system">{t("topBar.languageSystem")}</option>
-              {SUPPORTED_LOCALES.map((locale) => (
-                <option key={locale.code} value={locale.code} lang={locale.code}>
-                  {locale.nativeName}
-                </option>
-              ))}
-            </select>
-          </label>
+          <LanguagePicker label={t("topBar.language")} value={i18n.preference} onChange={(value) => runtime.i18n.setPreference(value)} />
         </motion.div>
       ) : null}
     </div>

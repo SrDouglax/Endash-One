@@ -3,9 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { importKind } from "../../data/importKinds";
 import type { ImportReport, ImportSource } from "../../data/ServicesSource";
 import type { CreditWindow, PermissionMode } from "../../data/types";
-import { SUPPORTED_LOCALES, type LocaleCode } from "../../i18n/locales";
 import { useI18n, useProviders, useRuntime, useWorkspace } from "../../runtime/context";
 import { Button } from "../common/Button";
+import { LanguagePicker } from "../common/LanguagePicker";
 import { ModelPicker } from "../models/ModelPicker";
 import { catalogToPicker } from "../models/pickerModels";
 import { ProviderGroups } from "../settings/ProvidersSection";
@@ -24,28 +24,9 @@ function useMainAgent() {
 export function WelcomeStep() {
   const runtime = useRuntime();
   const { t, preference } = useI18n();
-  const choices: readonly { readonly value: LocaleCode | "system"; readonly label: string; readonly lang?: string }[] = [
-    { value: "system", label: t("topBar.languageSystem") },
-    ...SUPPORTED_LOCALES.map((locale) => ({ value: locale.code, label: locale.nativeName, lang: locale.code })),
-  ];
   return (
-    <div className="ed-onboarding__content">
-      <fieldset className="ed-onboarding__fieldset">
-        <legend className="ed-field__label">{t("topBar.language")}</legend>
-        <div className="ed-choices">
-          {choices.map((choice) => (
-            <label key={choice.value} className="ed-choice" lang={choice.lang}>
-              <input
-                type="radio"
-                name="ed-onboarding-language"
-                checked={preference === choice.value}
-                onChange={() => runtime.i18n.setPreference(choice.value)}
-              />
-              <span className="ed-choice__label">{choice.label}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+    <div className="ed-onboarding__content ed-onboarding__language">
+      <LanguagePicker label={t("topBar.language")} value={preference} onChange={(value) => runtime.i18n.setPreference(value)} />
     </div>
   );
 }

@@ -218,6 +218,8 @@ export const ptBR = {
     decision: { approved: "Aprovado", denied: "Negado", expired: "Expirado" },
   },
   topBar: {
+    languageEmpty: "Nenhum idioma encontrado",
+    languageSearch: "Buscar idiomas",
     stopAll: "Parar tudo",
     stopAllHint: "Interrompe todos os agentes em execução. Eles mantêm o contexto.",
     nothingRunning: "Nada em execução",
