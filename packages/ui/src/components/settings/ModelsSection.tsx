@@ -6,6 +6,7 @@ import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
 import { useI18n, useProviders, useRuntime } from "../../runtime/context";
 import { Button } from "../common/Button";
 import { catalogToPicker, matchesQuery } from "../models/pickerModels";
+import { isSubscriptionHarness } from "../../data/subscriptionHarness";
 import { Select } from "../common/Select";
 
 export function ModelsSection() {
@@ -107,7 +108,7 @@ export function ModelsSection() {
             </thead>
             <tbody>
               {rows.map((model) => {
-                const included = model.harness !== null;
+                const included = isSubscriptionHarness(model.harness?.id);
                 return (
                   <tr key={model.id}>
                     <th scope="row">

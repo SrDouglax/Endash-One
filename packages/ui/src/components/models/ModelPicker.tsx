@@ -2,6 +2,7 @@ import { Check, Search, Star } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { HARNESS_MARKS, PROVIDER_MARKS, type BrandMark } from "../../icons/brandMarks";
+import { isSubscriptionHarness } from "../../data/subscriptionHarness";
 import type { ProviderId } from "../../data/types";
 import { motion, useAnimate, type Transition } from "motion/react";
 import { TrackMarker } from "../../motion/TrackMarker";
@@ -64,10 +65,8 @@ function offsetIn(list: HTMLElement, element: HTMLElement): number {
   return element.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
 }
 
-const SUBSCRIPTIONS: ReadonlySet<string> = new Set(["claudeCode", "codex", "geminiCli"]);
-
 function isIncluded(model: PickerModel): boolean {
-  return model.harness !== null && SUBSCRIPTIONS.has(model.harness.id);
+  return isSubscriptionHarness(model.harness?.id);
 }
 
 function isPriced(model: PickerModel): model is PickerModel & { readonly inputPerMillion: number; readonly outputPerMillion: number } {
