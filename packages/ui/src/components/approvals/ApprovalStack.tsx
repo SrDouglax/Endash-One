@@ -30,8 +30,13 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
   const regionRef = useRef<HTMLElement>(null);
   const holdsFocus = useRef(false);
   const hintId = useId();
+  const paneled = useView((state) => placement === "canvas" && state.selectedAgentId !== null);
   const [summoned, setSummoned] = useState(false);
-  const compact = placement === "modal" && !summoned;
+  const compact = (placement === "modal" || paneled) && !summoned;
+
+  useEffect(() => {
+    if (!paneled) setSummoned(false);
+  }, [paneled]);
   const open = expanded && approvals.length > 1;
   const visible = open ? approvals : approvals.slice(0, 1);
   const hidden = approvals.length - visible.length;
@@ -44,7 +49,7 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
   useEffect(() => {
     if (!focus || focus.nonce === handled.current) return;
     handled.current = focus.nonce;
-    if (placement === "modal") setSummoned(true);
+    if (placement === "modal" || paneled) setSummoned(true);
     const index = approvals.findIndex((approval) => approval.id === focus.id);
     if (index < 0) return;
     if (index > 0) runtime.view.setApprovalsExpanded(true);
