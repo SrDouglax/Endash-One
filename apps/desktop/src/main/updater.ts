@@ -59,6 +59,6 @@ export class AppUpdater {
       console.error('Update install failed', error)
       return
     }
-    if (this.relaunch && this.destination) app.relaunch({ execPath: this.destination, args: [] })
+    if (this.relaunch && this.destination) app.relaunch({ execPath: this.destination, args: process.argv.slice(1) })
   }
 }

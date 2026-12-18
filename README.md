@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/brand/logo.svg" width="72" height="72" alt="Endash One logo">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/brand/logo-on-dark.svg">
+    <img src="docs/brand/logo-on-light.svg" width="72" height="72" alt="Endash One logo">
+  </picture>
 </p>
 
 <h1 align="center">Endash One</h1>
@@ -43,17 +46,21 @@ Each subagent can run on a different model, work in its own folder and delegate 
 
 ## Install
 
-Endash One is Linux first.
-
-1. Download the latest `Endash-One-*.AppImage` from [Releases](https://github.com/SrDouglax/Endash-One/releases/latest).
-2. Make it executable and run it.
+Endash One is Linux first. One command downloads the latest release, checks it against the release checksum, and adds Endash One to your app menu.
 
 ```bash
-chmod +x Endash-One-*.AppImage
-./Endash-One-*.AppImage
+curl -fsSL https://raw.githubusercontent.com/SrDouglax/Endash-One/main/scripts/install.sh | bash
 ```
 
-The first run walks you through choosing a language, connecting providers and setting permissions. Updates download on their own, and the top bar shows **Restart to update** when one is ready.
+It installs into `~/.local/share/endash-one`, adds an `endash-one` command and a menu shortcut, and needs no root. Updates download on their own, and the top bar shows **Restart to update** when one is ready. The shortcut keeps working after every update.
+
+To remove it, run the same script with `--uninstall`. Your agents and history stay in `~/.endash`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/SrDouglax/Endash-One/main/scripts/install.sh | bash -s -- --uninstall
+```
+
+You can also download the `.AppImage` from [Releases](https://github.com/SrDouglax/Endash-One/releases/latest) and run it directly.
 
 ## Develop
 
