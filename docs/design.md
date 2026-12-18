@@ -10,7 +10,7 @@ Swiss grotesque. The interface takes its character from Swiss poster design, not
 - **Black and white, high contrast.** The neutral palette is close to pure black and white. Color appears only where it means something (action types, states, warnings).
 - **Solid blocks instead of soft cards.** The main agent is a solid inverted block. Subagents are marked by a thick rule on their left, not boxed in rounded cards. Few borders, no shadows, small or no corner radius.
 - **Grid and alignment.** Everything sits on a strict grid with generous space, flush left, like a poster.
-- **The header** is the wordmark "One" next to the logo, the credit as plain figures, and no approval control, since approvals arrive as notifications. No pills, no chips.
+- **The header** is the wordmark "One" next to the logo, the credit as plain figures, and no approval control, since approvals arrive as notifications. No pills, no chips, and no border or divider under the header.
 - Dark mode inverts the same system, it does not change its character.
 
 ## Principles
