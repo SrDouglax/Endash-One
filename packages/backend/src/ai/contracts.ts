@@ -16,7 +16,7 @@ export interface Invocation {
   mediatedBudget: boolean
   requestBudget(input: BudgetRequest): Json
   decideBudget?(requestId: string, decision: 'grant' | 'finish', amount?: number): boolean
-  grant(childId: string, amount: number, unit: 'usd' | 'percent'): Json
+  grant(childId: string, amount: number, unit: 'usd' | 'percent' | 'tokens'): Json
   reportWindows?(rows: PlanWindow[], baseline?: boolean): void
   overBudget(): boolean
   sensitiveOutput?: boolean

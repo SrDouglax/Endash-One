@@ -368,7 +368,7 @@ export class ProtocolServicesSource implements ServicesSource {
           ? { usd: { day: settings.usdDay ?? null, month: settings.usdMonth ?? null } }
           : {}),
         ...(settings.plans ? { plans: settings.plans.map((plan) => ({ ...plan })) } : {}),
-        ...(settings.presets ? { presets: { usd: { ...settings.presets.usd }, percent: { ...settings.presets.percent } } } : {}),
+        ...(settings.presets ? { presets: { usd: { ...settings.presets.usd }, percent: { ...settings.presets.percent }, tokens: { ...settings.presets.tokens } } } : {}),
       }), false);
     noteNewer(this.connection.revisions, "limits", limits.revision);
   }

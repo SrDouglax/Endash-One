@@ -576,13 +576,13 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
       if (!agent || !SPENDING_STATES.has(agent.state)) continue;
       const unit = agent.spend.unit ?? MockWorkspaceSource.unitOf(agent);
       const weight = agent.model.id.includes("opus") ? 1.6 : agent.model.id.includes("haiku") ? 0.6 : 1;
-      const step = (unit === "usd" ? 0.002 + this.random() * 0.01 : 0.05 + this.random() * 0.2) * weight;
+      const step = (unit === "tokens" ? 4000 + this.random() * 16000 : unit === "usd" ? 0.002 + this.random() * 0.01 : 0.05 + this.random() * 0.2) * weight;
       const budget = agent.spend.budget;
       const next = MockWorkspaceSource.spend(unit, budget, (agent.spend.spent ?? 0) + step, agent.spend);
       this.emit({ type: "spendChanged", agentId: id, spend: next, contextUsage: Math.min(0.96, agent.contextUsage + step / 50) });
       const key = MockWorkspaceSource.providerOf(agent);
       const total = spent.get(key) ?? { usd: 0, points: 0 };
-      spent.set(key, unit === "usd" ? { ...total, usd: total.usd + step } : { ...total, points: total.points + step });
+      spent.set(key, unit === "percent" ? { ...total, points: total.points + step } : { ...total, usd: total.usd + (unit === "tokens" ? step * 0.000006 : step) });
       if (next.level === "overBudget") {
         this.setState(id, "overBudget", null);
       } else if (next.level === "finishNow" && agent.state !== "finishing") {
@@ -608,7 +608,7 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
   }
 
   private static unitOf(option: { readonly harness: unknown }): BudgetUnit {
-    return option.harness ? "percent" : "usd";
+    return option.harness ? "percent" : "tokens";
   }
 
   private static providerOf(agent: Agent): string {
@@ -627,9 +627,9 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
       remaining,
       closed: false,
       level,
-      usd: unit === "usd" ? spent : null,
+      usd: unit === "usd" ? spent : unit === "tokens" ? spent * 0.000006 : null,
       percent: unit === "percent" ? spent : null,
-      estimated: unit === "usd" && spent > 0,
+      estimated: unit !== "percent" && spent > 0,
       turns: (previous?.turns ?? 0) + (previous ? 0 : Math.round(spent * 4)),
       milliseconds: previous?.milliseconds ?? 0,
     };

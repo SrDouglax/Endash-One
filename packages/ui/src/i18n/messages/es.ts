@@ -113,6 +113,7 @@ export const es = {
   createForm: {
     budgetTooHigh: "Más de lo que le queda a {parent}",
     budgetMoney: "Presupuesto, dinero",
+    budgetTokens: "Presupuesto, tokens",
     budgetPlan: "Presupuesto, parte del plan",
     title: "Nuevo agente",
     under: "Responde a {parent}",
@@ -556,6 +557,7 @@ export const es = {
     unavailable: "No disponible sin el backend",
     core: {
       presetsMoney: "Presupuestos de delegación para claves de API, US$",
+      presetsTokens: "Presupuestos de delegación para claves de API, en tokens",
       presetsPlan: "Presupuestos de delegación para suscripciones, % de la ventana más usada",
       moneyMonth: "Máximo por mes, US$",
       moneyDay: "Máximo por día, US$",

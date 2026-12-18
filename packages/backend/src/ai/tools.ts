@@ -24,7 +24,7 @@ const schemas = {
       amount: z.number().positive().optional(),
     })
     .refine((v) => (v.decision === 'grant') === (v.amount !== undefined)),
-  grant: z.strictObject({ childId: text, amount: z.number().positive(), unit: z.enum(['usd', 'percent']) }),
+  grant: z.strictObject({ childId: text, amount: z.number().positive(), unit: z.enum(['usd', 'percent', 'tokens']) }),
   skills: z.strictObject({}),
   skill: z.strictObject({ id: text }),
   remember: memoryInput.omit({ id: true }),
@@ -77,7 +77,7 @@ const descriptions: Record<Tool, string> = {
   shell:
     'Run a command in cwd, defaulting to your folder. Outside paths require permission. Request network explicitly for commands needing connectivity. Full access uses a protected host view. Default timeout is 120000 milliseconds. Protected application data stays restricted.',
   delegate:
-    'Delegate a focused task with a model, depth and preset. API budgets are USD. At USD 2 per million input tokens a 5000 token file costs USD 0.01 before output. Plan budgets are percentage points in each window of that subscription. A move from 40 to 42 uses two points. Never infer plan usage from tokens. Use small for lookups and larger presets for deeper work and review. Fixed presets reserve at most your remaining budget in the same unit and return the rest. Use unlimited only when the work truly needs your entire remaining budget, since the child shares your balance, warnings and finish signal without a separate cap. Without a matching parent budget only global limits apply. Narrow folders, mode and depth. Reuse a child by childId.',
+    'Delegate a focused task with a model, depth and preset. API budgets count tokens, input plus output. Reading a 5000 token file uses about 5000 tokens before output. Plan budgets are percentage points in each window of that subscription. A move from 40 to 42 uses two points. Never infer plan usage from tokens. Use small for lookups and larger presets for deeper work and review. Fixed presets reserve at most your remaining budget in the same unit and return the rest. Use unlimited only when the work truly needs your entire remaining budget, since the child shares your balance, warnings and finish signal without a separate cap. Without a matching parent budget only global limits apply. Narrow folders, mode and depth. Reuse a child by childId.',
   askParent: 'Ask your direct parent for clarification. The response uses its existing context.',
   consult: 'Ask a connected agent for information only. Your task pays for its answer. It cannot take actions for you.',
   connect:
@@ -139,7 +139,7 @@ export class BuiltinTools implements TrustedPlugin {
             case 'requestBudget':
               return ctx.requestBudget(budgetRequest.parse(input))
             case 'grant':
-              return ctx.grant(String(input.childId), Number(input.amount), input.unit as 'usd' | 'percent')
+              return ctx.grant(String(input.childId), Number(input.amount), input.unit as 'usd' | 'percent' | 'tokens')
             case 'skills':
               return registry.list('skill').filter(({ skill }) => skill.enabled).map(({ skill: { content, enabled, removable, ...summary } }) => summary)
             case 'skill': {

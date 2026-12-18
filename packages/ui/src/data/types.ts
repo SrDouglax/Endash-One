@@ -53,7 +53,7 @@ export interface Harness {
   readonly degraded: readonly LocalizedText[];
 }
 
-export type BudgetUnit = "usd" | "percent";
+export type BudgetUnit = "usd" | "percent" | "tokens";
 
 export type BudgetLevel = "normal" | "warning" | "finishNow" | "overBudget";
 
@@ -198,11 +198,13 @@ export type BudgetPresetId = "small" | "medium" | "large";
 export interface BudgetPresets {
   readonly usd: Readonly<Record<BudgetPresetId, number>>;
   readonly percent: Readonly<Record<BudgetPresetId, number>>;
+  readonly tokens: Readonly<Record<BudgetPresetId, number>>;
 }
 
 export const DEFAULT_PRESETS: BudgetPresets = {
   usd: { small: 0.1, medium: 0.5, large: 2 },
   percent: { small: 10, medium: 25, large: 50 },
+  tokens: { small: 200_000, medium: 1_000_000, large: 5_000_000 },
 };
 
 export const EMPTY_USAGE: UsageOverview = { providers: [], presets: DEFAULT_PRESETS, usdDay: null, usdMonth: null, paused: false };

@@ -24,7 +24,7 @@ function add(list: Spending[], event: Activity) {
   const { provider } = event.payload
   let row = list.find((r) => r.provider === provider)
   if (!row) {
-    row = { provider, usd: null, estimated: false, percent: {}, turns: 0, milliseconds: 0, unmeasuredTurns: 0 }
+    row = { provider, usd: null, tokens: 0, estimated: false, percent: {}, turns: 0, milliseconds: 0, unmeasuredTurns: 0 }
     list.push(row)
   }
   if (event.type === 'usage.window') {
@@ -36,6 +36,7 @@ function add(list: Spending[], event: Activity) {
     row.milliseconds += p.milliseconds
     if (!p.measured) row.unmeasuredTurns++
     if (p.usd !== null) row.usd = (row.usd ?? 0) + p.usd
+    row.tokens += (p.input ?? 0) + (p.output ?? 0)
     row.estimated ||= p.estimated
   }
 }
@@ -142,11 +143,13 @@ export class Ledger {
     const values = t.spending.flatMap((row) =>
       t.unit === 'usd' && row.usd !== null
         ? [row.usd]
-        : t.unit === 'percent' && row.provider === t.provider
+        : t.unit === 'tokens' && row.tokens > 0
+          ? [row.tokens]
+          : t.unit === 'percent' && row.provider === t.provider
           ? Object.values(row.percent)
           : [],
     )
-    t.spent = !values.length ? null : t.unit === 'usd' ? values.reduce((a, b) => a + b, 0) : Math.max(...values)
+    t.spent = !values.length ? null : t.unit !== 'percent' ? values.reduce((a, b) => a + b, 0) : Math.max(...values)
     if (t.spent !== null) t.spent = Number(t.spent.toPrecision(14))
     this.budgets.update(t)
   }
@@ -222,7 +225,7 @@ export class Ledger {
     )
   }
 
-  grant(taskId: string, amount: number, kind: 'usd' | 'percent', parent?: string) {
+  grant(taskId: string, amount: number, kind: 'usd' | 'percent' | 'tokens', parent?: string) {
     const t = this.task(taskId)
     if (t.closed || t.unit !== kind || t.budget === null || (parent && t.parentTask !== parent))
       throw new Rejected('usage.invalidGrant')

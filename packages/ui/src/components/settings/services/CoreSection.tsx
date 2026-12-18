@@ -259,9 +259,9 @@ function UsageGroup() {
             </label>
           </div>
         </fieldset>
-        {(["percent", "usd"] as const).map((unit) => (
+        {(["percent", "tokens"] as const).map((unit) => (
           <fieldset key={unit} className="ed-form__set">
-            <legend className="ed-form__legend">{unit === "percent" ? t("services.core.presetsPlan") : t("services.core.presetsMoney")}</legend>
+            <legend className="ed-form__legend">{unit === "percent" ? t("services.core.presetsPlan") : t("services.core.presetsTokens")}</legend>
             <div className="ed-form__row">
               {PRESET_IDS.map((id) => (
                 <label key={id} className="ed-field">

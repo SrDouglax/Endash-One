@@ -1,4 +1,4 @@
-import { defaultDecisionTimeoutMs } from '@endash/protocol'
+import { defaultDecisionTimeoutMs, tokenPresets } from '@endash/protocol'
 import { randomUUID } from 'node:crypto'
 import type { BackendEvent, PlanWindow, ProviderUsage, WindowReading } from '@endash/protocol'
 import type { EventBus } from '../events.js'
@@ -16,7 +16,7 @@ export function budgetDefaults() {
     decisionTimeoutMs: defaultDecisionTimeoutMs,
     usd: { day: null, month: null },
     plans: [],
-    presets: { usd: { small: 0.1, medium: 0.5, large: 2 }, percent: { small: 10, medium: 25, large: 50 } },
+    presets: { usd: { small: 0.1, medium: 0.5, large: 2 }, percent: { small: 10, medium: 25, large: 50 }, tokens: { ...tokenPresets } },
   }
 }
 

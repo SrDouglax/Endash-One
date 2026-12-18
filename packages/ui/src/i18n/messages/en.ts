@@ -110,6 +110,7 @@ export const en = {
   createForm: {
     budgetTooHigh: "More than {parent} has left",
     budgetMoney: "Budget, money",
+    budgetTokens: "Budget, tokens",
     budgetPlan: "Budget, share of the plan",
     title: "New agent",
     under: "Reports to {parent}",
@@ -553,6 +554,7 @@ export const en = {
     unavailable: "Not available without the backend",
     core: {
       presetsMoney: "Delegation budgets for API keys, US$",
+      presetsTokens: "Delegation budgets for API keys, in tokens",
       presetsPlan: "Delegation budgets for subscriptions, % of the busiest window",
       moneyMonth: "Most per month, US$",
       moneyDay: "Most per day, US$",

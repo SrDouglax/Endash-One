@@ -52,7 +52,7 @@ Every module talks to the others through typed interfaces, so any one of them ca
 | Provider layer | One adapter per provider. API adapters speak to model APIs directly. Harness adapters drive Claude Code and Codex and translate their events. An ACP adapter connects any agent that speaks the Agent Client Protocol. |
 | Context manager | Builds each agent's context, applies the compaction policy and loads tool guidance only when needed. |
 | Memory engine | Files and the event log as source of truth, indexes, retrieval, and the secret filter. |
-| Usage ledger | Records usage in each provider's own unit (plan window percentage with resets for subscriptions, money for API keys), tracks budgets per agent and task, and raises warnings and the finish-now signal. |
+| Usage ledger | Records usage in each provider's own unit (plan window percentage with resets for subscriptions, money and tokens for API keys), tracks budgets per agent and task, in plan percentage or tokens, and raises warnings and the finish-now signal. |
 | Workspace manager | Folders attached to agents, the worktree pool, sparse checkout, reflink copies, write serialization outside Git, and checkpoints. |
 | Plugin manager | Installs, loads, isolates and updates plugins, themes and skills. |
 | MCP hub | Connects to external MCP servers and serves Endash One's own MCP tools (memory, delegation) to harness agents. |

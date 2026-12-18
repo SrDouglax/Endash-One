@@ -207,7 +207,7 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
     () => (parent ? matchPickerModel(models, parent)?.id : undefined) ?? models[0]?.id ?? "",
   );
   const [folder, setFolder] = useState(parent?.folder ?? "");
-  const unit = models.find((model) => model.id === modelId)?.harness ? "percent" : "usd";
+  const unit = models.find((model) => model.id === modelId)?.harness ? "percent" : "tokens";
   const parentSpend = parent ? SpendView.of(parent) : null;
   const capped = parentSpend !== null && parentSpend.budgeted && !parentSpend.closed && parentSpend.unit === unit;
   const options = PRESET_IDS.map((id) => ({ id, amount: presets[unit][id] }));
@@ -284,7 +284,7 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
         </span>
       </label>
       <Segmented<BudgetPresetId>
-        label={unit === "usd" ? t("createForm.budgetMoney") : t("createForm.budgetPlan")}
+        label={unit === "tokens" ? t("createForm.budgetTokens") : t("createForm.budgetPlan")}
         value={presetId ?? ("" as BudgetPresetId)}
         onChange={setPresetId}
         options={options.map((preset) => ({

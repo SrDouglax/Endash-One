@@ -113,6 +113,7 @@ export const ptBR = {
   createForm: {
     budgetTooHigh: "Mais do que {parent} tem disponível",
     budgetMoney: "Orçamento, dinheiro",
+    budgetTokens: "Orçamento, tokens",
     budgetPlan: "Orçamento, parte do plano",
     title: "Novo agente",
     under: "Responde a {parent}",
@@ -556,6 +557,7 @@ export const ptBR = {
     unavailable: "Indisponível sem o backend",
     core: {
       presetsMoney: "Orçamentos de delegação para chaves de API, US$",
+      presetsTokens: "Orçamentos de delegação para chaves de API, em tokens",
       presetsPlan: "Orçamentos de delegação para assinaturas, % da janela mais usada",
       moneyMonth: "Máximo por mês, US$",
       moneyDay: "Máximo por dia, US$",

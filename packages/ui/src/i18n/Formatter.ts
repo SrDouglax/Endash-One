@@ -47,7 +47,13 @@ export class Formatter {
     return `${digits.format(amount)}%`;
   }
 
-  budget(value: number, unit: "usd" | "percent"): string {
+  tokens(value: number): string {
+    const word = this.locale.startsWith("ru") ? "токенов" : "tokens";
+    return `${this.compactFormat.format(Math.max(0, Math.round(value)))} ${word}`;
+  }
+
+  budget(value: number, unit: "usd" | "percent" | "tokens"): string {
+    if (unit === "tokens") return this.tokens(value);
     return unit === "usd" ? this.money(value) : this.points(value);
   }
 

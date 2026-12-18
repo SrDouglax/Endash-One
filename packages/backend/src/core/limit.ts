@@ -82,12 +82,13 @@ export class UsagePolicy {
     return this.settings
   }
 
-  available(provider: string, unit: 'usd' | 'percent') {
+  available(provider: string, unit: 'usd' | 'percent' | 'tokens') {
     const { paused, meters } = this.evaluate()
     if (paused) return 0
     const remaining = meters
       .filter((m) => m.unit === unit && (!m.provider || m.provider === provider) && m.state !== 'confirmed')
       .map((m) => m.limit - (m.used - m.through))
+    if (unit === 'tokens') return remaining.length ? Math.max(0, Math.min(...remaining)) : Number.MAX_SAFE_INTEGER
     if (unit === 'usd') {
       for (const limit of Object.values(this.settings.usd)) if (limit !== null) remaining.push(limit)
     } else {

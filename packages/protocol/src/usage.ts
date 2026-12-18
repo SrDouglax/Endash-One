@@ -8,7 +8,8 @@ const amount = z.number().positive()
 const percentage = amount.max(100)
 const empty = obj({})
 const local = obj({ agentId: id, taskId: id })
-const unit = z.enum(['usd', 'percent'])
+const unit = z.enum(['usd', 'percent', 'tokens'])
+export const tokenPresets = { small: 200000, medium: 1000000, large: 5000000 }
 const presets = (number: z.ZodNumber) =>
   obj({ small: number, medium: number, large: number }).refine((p) => p.small <= p.medium && p.medium <= p.large)
 const pricing = obj({ input: value, output: value, cached: value })
@@ -23,7 +24,7 @@ const limits = obj({
     .array(plan)
     .max(500)
     .refine((rows) => new Set(rows.map((r) => JSON.stringify([r.provider, r.window]))).size === rows.length),
-  presets: obj({ usd: presets(amount), percent: presets(percentage) }),
+  presets: obj({ usd: presets(amount), percent: presets(percentage), tokens: presets(amount).default(tokenPresets) }),
   prices: z.record(id, pricing),
 })
 export const planWindow = obj({
@@ -47,6 +48,7 @@ const spending = obj({
   provider: id,
   ...fallback,
   usd: value.nullable(),
+  tokens: value.default(0),
   estimated: z.boolean(),
   percent: z.record(id, value),
 })

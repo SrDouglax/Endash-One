@@ -11,10 +11,10 @@ export class TaskBudgets {
   constructor(private readonly task: (id: string) => TaskAccount) {}
 
   allocate(provider: string, preset: Preset | undefined, parentTask: string | null, settings: UsageLimits): Allocation {
-    const unit = plans.has(provider) ? 'percent' : 'usd'
+    const unit = plans.has(provider) ? 'percent' : 'tokens'
     const parent = parentTask ? this.task(parentTask) : null
     if (parent && (parent.closed || parent.level === 'overBudget')) throw new Rejected('usage.heavyActionBlocked')
-    const sameUnit = parent && parent.unit === unit && (unit === 'usd' || parent.provider === provider)
+    const sameUnit = parent && parent.unit === unit && (unit === 'tokens' || parent.provider === provider)
     const owner = sameUnit ? this.owner(parent) : null
     const available = owner?.remaining ?? null
     if (available !== null && available <= 0) throw new Rejected('usage.insufficient')

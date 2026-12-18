@@ -118,6 +118,7 @@ export const ru = {
   createForm: {
     budgetTooHigh: "Больше, чем осталось у {parent}",
     budgetMoney: "Бюджет, деньги",
+    budgetTokens: "Бюджет, токены",
     budgetPlan: "Бюджет, доля плана",
     title: "Новый агент",
     under: "Подчиняется агенту {parent}",
@@ -603,6 +604,7 @@ export const ru = {
     unavailable: "Недоступно без бэкенда",
     core: {
       presetsMoney: "Бюджеты делегирования для API-ключей, US$",
+      presetsTokens: "Бюджеты делегирования для API-ключей, в токенах",
       presetsPlan: "Бюджеты делегирования для подписок, % самого загруженного окна",
       moneyMonth: "Максимум в месяц, US$",
       moneyDay: "Максимум в день, US$",
