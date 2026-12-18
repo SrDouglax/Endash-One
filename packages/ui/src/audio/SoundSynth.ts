@@ -1,97 +1,69 @@
 export type SoundCue = "send" | "start" | "think" | "tool" | "delegate" | "approval" | "finish" | "done" | "error" | "drain";
 
-interface Knock {
-  readonly kind: "knock";
-  readonly at: number;
-  readonly pitch: number;
-  readonly gain: number;
+interface CueSpec {
+  readonly samples: readonly string[];
+  readonly level: number;
+  readonly spread: number;
 }
 
-interface Click {
-  readonly kind: "click";
-  readonly at: number;
-  readonly center: number;
-  readonly gain: number;
+interface Take {
+  readonly buffer: AudioBuffer;
+  readonly hitSeconds: number;
+  readonly normal: number;
 }
 
-interface Swish {
-  readonly kind: "swish";
-  readonly at: number;
-  readonly from: number;
-  readonly to: number;
-  readonly length: number;
-  readonly gain: number;
-}
+const FILES = import.meta.glob("./samples/*.ogg", { eager: true, query: "?url", import: "default" }) as Record<string, string>;
 
-interface Pop {
-  readonly kind: "pop";
-  readonly at: number;
-  readonly from: number;
-  readonly to: number;
-  readonly gain: number;
-}
-
-interface Thud {
-  readonly kind: "thud";
-  readonly at: number;
-  readonly gain: number;
-}
-
-type Layer = Knock | Click | Swish | Pop | Thud;
-
-const MASTER = 0.5;
-const ROOM = 0.1;
-
-const CUES: Record<SoundCue, readonly Layer[]> = {
-  send: [{ kind: "swish", at: 0, from: 900, to: 3200, length: 0.09, gain: 0.16 }],
-  start: [{ kind: "click", at: 0, center: 1900, gain: 0.22 }],
-  think: [{ kind: "swish", at: 0, from: 520, to: 1250, length: 0.2, gain: 0.07 }],
-  tool: [{ kind: "click", at: 0, center: 3400, gain: 0.09 }],
-  delegate: [
-    { kind: "swish", at: 0, from: 1400, to: 2600, length: 0.06, gain: 0.1 },
-    { kind: "click", at: 0.055, center: 2300, gain: 0.14 },
-  ],
-  approval: [
-    { kind: "knock", at: 0, pitch: 1, gain: 0.26 },
-    { kind: "knock", at: 0.13, pitch: 0.94, gain: 0.22 },
-  ],
-  finish: [{ kind: "swish", at: 0, from: 2200, to: 900, length: 0.16, gain: 0.08 }],
-  drain: [
-    { kind: "swish", at: 0, from: 1600, to: 380, length: 0.34, gain: 0.09 },
-    { kind: "thud", at: 0.3, gain: 0.1 },
-  ],
-  done: [{ kind: "pop", at: 0, from: 380, to: 820, gain: 0.22 }],
-  error: [{ kind: "thud", at: 0, gain: 0.24 }],
+const CUES: Record<SoundCue, CueSpec> = {
+  send: { samples: ["scratch_001", "scratch_002", "scratch_003"], level: 0.5, spread: 0.06 },
+  start: { samples: ["switch_002", "switch_005", "switch_006"], level: 0.55, spread: 0.05 },
+  think: { samples: ["switch_002", "switch_005", "switch_006"], level: 0.45, spread: 0.05 },
+  tool: { samples: ["click_002", "click_003", "click_005"], level: 0.32, spread: 0.08 },
+  delegate: { samples: ["drop_002", "drop_003", "drop_004"], level: 0.6, spread: 0.05 },
+  approval: { samples: ["question_002", "question_004"], level: 1.6, spread: 0.02 },
+  finish: { samples: ["minimize_008"], level: 0.9, spread: 0.04 },
+  done: { samples: ["confirmation_001", "confirmation_003"], level: 0.85, spread: 0.02 },
+  error: { samples: ["error_005", "error_006", "error_008"], level: 0.6, spread: 0.03 },
+  drain: { samples: ["maximize_006"], level: 0.55, spread: 0.03 },
 };
 
-const HIT: Record<SoundCue, number> = {
-  send: 0,
-  start: 0,
-  think: 0.08,
-  tool: 0,
-  delegate: 0.055,
-  approval: 0,
-  finish: 0.06,
-  drain: 0.3,
-  done: 0.02,
-  error: 0.01,
-};
+const MASTER = 0.3;
+const ROOM = 0.08;
+const TARGET_RMS = 0.12;
 
 export class SoundSynth {
-  hitOffsetMs(cue: SoundCue): number {
-    return HIT[cue] * 1000;
-  }
-
   private context: AudioContext | null = null;
   private dry: GainNode | null = null;
-  private noise: AudioBuffer | null = null;
+  private loading: Promise<void> | null = null;
+  private readonly takes = new Map<string, Take>();
+  private readonly last = new Map<SoundCue, string>();
+
+  hitOffsetMs(cue: SoundCue): number {
+    const hits = CUES[cue].samples.map((name) => this.takes.get(name)?.hitSeconds).filter((value): value is number => value !== undefined);
+    if (hits.length === 0) return 0;
+    return (hits.reduce((sum, value) => sum + value, 0) / hits.length) * 1000;
+  }
 
   play(cue: SoundCue): void {
     const context = this.ensure();
     if (!context || !this.dry) return;
     if (context.state === "suspended") void context.resume();
-    const start = context.currentTime + 0.01;
-    for (const layer of CUES[cue]) this.layer(context, this.dry, layer, start + layer.at + SoundSynth.jitter(0.003));
+    const take = this.pick(cue);
+    if (!take) return;
+    const spec = CUES[cue];
+    const source = context.createBufferSource();
+    source.buffer = take.buffer;
+    source.playbackRate.value = 1 + SoundSynth.jitter(spec.spread);
+    const tone = context.createBiquadFilter();
+    tone.type = "lowpass";
+    tone.frequency.value = 5200 * (1 + SoundSynth.jitter(0.15));
+    const gain = context.createGain();
+    gain.gain.value = spec.level * take.normal * (1 + SoundSynth.jitter(0.12));
+    const pan = context.createStereoPanner();
+    pan.pan.value = SoundSynth.jitter(0.18);
+    source.connect(tone).connect(gain).connect(pan).connect(this.dry);
+    source.start(context.currentTime + 0.005);
+    source.onended = () => pan.disconnect();
   }
 
   unlock(): void {
@@ -103,7 +75,19 @@ export class SoundSynth {
     void this.context?.close();
     this.context = null;
     this.dry = null;
-    this.noise = null;
+    this.loading = null;
+    this.takes.clear();
+  }
+
+  private pick(cue: SoundCue): Take | null {
+    const names = CUES[cue].samples.filter((name) => this.takes.has(name));
+    if (names.length === 0) return null;
+    const previous = this.last.get(cue);
+    const fresh = names.length > 1 ? names.filter((name) => name !== previous) : names;
+    const name = fresh[Math.floor(Math.random() * fresh.length)] ?? names[0];
+    if (!name) return null;
+    this.last.set(cue, name);
+    return this.takes.get(name) ?? null;
   }
 
   private ensure(): AudioContext | null {
@@ -112,10 +96,7 @@ export class SoundSynth {
     const context = new AudioContext({ latencyHint: "interactive" });
     const master = context.createGain();
     master.gain.value = MASTER;
-    const tone = context.createBiquadFilter();
-    tone.type = "lowpass";
-    tone.frequency.value = 7000;
-    master.connect(tone).connect(context.destination);
+    master.connect(context.destination);
     const dry = context.createGain();
     dry.connect(master);
     const room = context.createConvolver();
@@ -125,129 +106,53 @@ export class SoundSynth {
     dry.connect(room).connect(wet).connect(master);
     this.context = context;
     this.dry = dry;
-    this.noise = SoundSynth.whiteNoise(context, 0.3);
+    this.loading ??= this.load(context);
     return context;
   }
 
-  private layer(context: AudioContext, output: AudioNode, layer: Layer, at: number): void {
-    const level = layer.gain * (1 + SoundSynth.jitter(0.12));
-    if (layer.kind === "knock") this.knock(context, output, layer.pitch, level, at);
-    else if (layer.kind === "click") this.click(context, output, layer.center, level, at);
-    else if (layer.kind === "swish") this.swish(context, output, layer, level, at);
-    else if (layer.kind === "pop") this.pop(context, output, layer, level, at);
-    else this.thud(context, output, level, at);
+  private async load(context: AudioContext): Promise<void> {
+    const names = new Set(Object.values(CUES).flatMap((spec) => spec.samples));
+    await Promise.all(
+      [...names].map(async (name) => {
+        const url = FILES[`./samples/${name}.ogg`];
+        if (!url) return;
+        try {
+          const data = await (await fetch(url)).arrayBuffer();
+          const buffer = await context.decodeAudioData(data);
+          this.takes.set(name, SoundSynth.measure(buffer));
+        } catch {
+          return;
+        }
+      }),
+    );
   }
 
-  private knock(context: AudioContext, output: AudioNode, pitch: number, level: number, at: number): void {
-    const body = context.createOscillator();
-    const bodyGain = context.createGain();
-    const base = 210 * pitch * (1 + SoundSynth.jitter(0.03));
-    body.type = "sine";
-    body.frequency.setValueAtTime(base * 1.5, at);
-    body.frequency.exponentialRampToValueAtTime(base, at + 0.02);
-    SoundSynth.envelope(bodyGain.gain, at, level, 0.0015, 0.05);
-    body.connect(bodyGain).connect(output);
-    body.start(at);
-    body.stop(at + 0.2);
-    body.onended = () => bodyGain.disconnect();
-    this.noiseBurst(context, output, at, { type: "bandpass", frequency: 1100 * pitch, q: 2.2 }, level * 0.7, 0.0008, 0.018);
-  }
-
-  private click(context: AudioContext, output: AudioNode, center: number, level: number, at: number): void {
-    this.noiseBurst(context, output, at, { type: "bandpass", frequency: center * (1 + SoundSynth.jitter(0.06)), q: 4 }, level, 0.0005, 0.008);
-    this.noiseBurst(context, output, at + 0.004, { type: "highpass", frequency: center * 1.6, q: 0.7 }, level * 0.35, 0.0005, 0.004);
-  }
-
-  private swish(context: AudioContext, output: AudioNode, layer: Swish, level: number, at: number): void {
-    if (!this.noise) return;
-    const source = context.createBufferSource();
-    source.buffer = this.noise;
-    const band = context.createBiquadFilter();
-    band.type = "bandpass";
-    band.Q.value = 1.1;
-    band.frequency.setValueAtTime(layer.from, at);
-    band.frequency.exponentialRampToValueAtTime(layer.to, at + layer.length);
-    const envelope = context.createGain();
-    envelope.gain.setValueAtTime(0.0001, at);
-    envelope.gain.linearRampToValueAtTime(level, at + layer.length * 0.35);
-    envelope.gain.linearRampToValueAtTime(0.0001, at + layer.length);
-    source.connect(band).connect(envelope).connect(output);
-    source.start(at, Math.random() * 0.15);
-    source.stop(at + layer.length + 0.02);
-    source.onended = () => envelope.disconnect();
-  }
-
-  private pop(context: AudioContext, output: AudioNode, layer: Pop, level: number, at: number): void {
-    const bubble = context.createOscillator();
-    const gain = context.createGain();
-    bubble.type = "sine";
-    bubble.frequency.setValueAtTime(layer.from, at);
-    bubble.frequency.exponentialRampToValueAtTime(layer.to, at + 0.045);
-    SoundSynth.envelope(gain.gain, at, level, 0.003, 0.03);
-    bubble.connect(gain).connect(output);
-    bubble.start(at);
-    bubble.stop(at + 0.14);
-    bubble.onended = () => gain.disconnect();
-    this.noiseBurst(context, output, at, { type: "bandpass", frequency: 1600, q: 3 }, level * 0.25, 0.0008, 0.006);
-  }
-
-  private thud(context: AudioContext, output: AudioNode, level: number, at: number): void {
-    const body = context.createOscillator();
-    const gain = context.createGain();
-    body.type = "sine";
-    body.frequency.setValueAtTime(140, at);
-    body.frequency.exponentialRampToValueAtTime(70, at + 0.09);
-    SoundSynth.envelope(gain.gain, at, level, 0.003, 0.07);
-    body.connect(gain).connect(output);
-    body.start(at);
-    body.stop(at + 0.3);
-    body.onended = () => gain.disconnect();
-    this.noiseBurst(context, output, at, { type: "lowpass", frequency: 500, q: 0.7 }, level * 0.5, 0.002, 0.03);
-  }
-
-  private noiseBurst(
-    context: AudioContext,
-    output: AudioNode,
-    at: number,
-    filter: { readonly type: BiquadFilterType; readonly frequency: number; readonly q: number },
-    level: number,
-    attack: number,
-    decay: number,
-  ): void {
-    if (!this.noise) return;
-    const source = context.createBufferSource();
-    source.buffer = this.noise;
-    const shape = context.createBiquadFilter();
-    shape.type = filter.type;
-    shape.frequency.value = filter.frequency;
-    shape.Q.value = filter.q;
-    const gain = context.createGain();
-    SoundSynth.envelope(gain.gain, at, level, attack, decay);
-    source.connect(shape).connect(gain).connect(output);
-    source.start(at, Math.random() * 0.2);
-    source.stop(at + attack + decay * 6 + 0.01);
-    source.onended = () => gain.disconnect();
-  }
-
-  private static envelope(param: AudioParam, at: number, level: number, attack: number, decay: number): void {
-    param.setValueAtTime(0.0001, at);
-    param.linearRampToValueAtTime(Math.max(0.0002, level), at + attack);
-    param.setTargetAtTime(0.0001, at + attack, decay / 3);
+  private static measure(buffer: AudioBuffer): Take {
+    const data = buffer.getChannelData(0);
+    let peak = 0;
+    let peakIndex = 0;
+    let sum = 0;
+    for (let index = 0; index < data.length; index += 1) {
+      const value = Math.abs(data[index] ?? 0);
+      sum += value * value;
+      if (value > peak) {
+        peak = value;
+        peakIndex = index;
+      }
+    }
+    const span = Math.min(data.length, Math.ceil(buffer.sampleRate * 0.12));
+    let loud = 0;
+    for (let index = 0; index < span; index += 1) loud += (data[index] ?? 0) ** 2;
+    const rms = Math.sqrt(Math.max(loud / Math.max(1, span), sum / Math.max(1, data.length)));
+    return { buffer, hitSeconds: peakIndex / buffer.sampleRate, normal: Math.min(4, TARGET_RMS / Math.max(rms, 1e-4)) };
   }
 
   private static jitter(amount: number): number {
     return (Math.random() * 2 - 1) * amount;
   }
 
-  private static whiteNoise(context: BaseAudioContext, seconds: number): AudioBuffer {
-    const buffer = context.createBuffer(1, Math.ceil(context.sampleRate * seconds), context.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let index = 0; index < data.length; index += 1) data[index] = Math.random() * 2 - 1;
-    return buffer;
-  }
-
   private static room(context: BaseAudioContext): AudioBuffer {
-    const length = Math.ceil(context.sampleRate * 0.35);
+    const length = Math.ceil(context.sampleRate * 0.3);
     const buffer = context.createBuffer(2, length, context.sampleRate);
     for (let channel = 0; channel < 2; channel += 1) {
       const data = buffer.getChannelData(channel);

@@ -35,7 +35,7 @@ export function createWindow(hooks: WindowHooks) {
       if (pathname !== '/') return response
       const headers = new Headers(response.headers)
       headers.set('Content-Security-Policy',
-        `default-src 'self'; img-src 'self' blob:; connect-src ${hooks.connection().url}; object-src 'none'; base-uri 'none'; frame-src 'none'`)
+        `default-src 'self'; img-src 'self' blob:; connect-src 'self' data: ${hooks.connection().url}; object-src 'none'; base-uri 'none'; frame-src 'none'`)
       return new Response(response.body, { headers, status: response.status })
     })
   }
