@@ -120,6 +120,15 @@ The line is free to change shape, but it is always one single continuous line, l
 - The onboarding is a brand moment and gets the most care: a choreographed entrance of the logo and title, steps that hand over to each other with shared elements instead of a plain swap, controls that settle with a small spring, and a finish that flows into the canvas and the main agent.
 - Motion is never decoration for its own sake, never linear, animates transform and opacity, and is reduced to simple fades when the system asks for reduced motion.
 
+## Sound
+
+Agents make small sounds as they work, so you can follow them without looking. Sounds are quiet, short and satisfying, never alarming.
+
+- Every sound is synthesized in the app (soft sine and triangle tones with a quick attack and a gentle decay), with no audio files. They sit far below normal system volume.
+- Each action has its own cue. A message you send gets a light tap, and an agent starting work gets a soft pluck. Delegating plays two rising notes, and each tool call gets a faint tick. A request for your approval gets a gentle two note chime, the only cue meant to catch your attention. Finishing gets a warm resolved chord, and an error or a budget running out gets a low, soft tone.
+- Sounds never pile up. Repeats of the same cue are merged, tool ticks are spaced out, and only a few sounds play per second however many agents are working. While the window is in the background, only approvals and finishes play.
+- Sounds are on by default and can be turned off next to theme and motion. The choice is saved with your other preferences.
+
 ## Accessibility
 
 - A reduced motion mode, which also follows the system setting and replaces motion with simple fades.
