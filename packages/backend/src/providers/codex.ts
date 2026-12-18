@@ -108,7 +108,13 @@ export async function codex(
           send({ id, result: { decision: allowed ? 'accept' : 'decline' } })
         } else if (method === 'item/fileChange/requestApproval') {
           send({ id, result: { decision: 'decline' } })
-        } else send({ id, error: { code: -32601, message: 'permissions.denied' } })
+        } else if (method === 'mcpServer/elicitation/request') {
+          const endash = params.serverName === 'endash'
+          send({ id, result: endash ? { action: 'accept', content: {} } : { action: 'decline', content: null } })
+        } else {
+          process.stderr.write(JSON.stringify({ level: 'error', message: 'Codex request denied', method }) + '\n')
+          send({ id, error: { code: -32601, message: 'permissions.denied' } })
+        }
       } else if (id === 1) {
         send({ method: 'initialized' })
         read.start()
