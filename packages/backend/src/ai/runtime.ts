@@ -20,7 +20,7 @@ interface Turn {
 interface Start {
   actor: Agent
   message: string
-  preset: Preset
+  preset?: Preset
   parent?: Turn
   question?: Agent
   consult?: boolean
@@ -74,7 +74,7 @@ export class Runtime {
     parent?.controller.signal.throwIfAborted()
     this.graph.providerAllowed(actor)
     this.idle(agentId)
-    const taskId = this.ledger.start(agentId, preset, parent?.taskId)
+    const taskId = this.ledger.start(actor, preset, parent?.taskId)
     const controller = new AbortController()
     const turn: Turn = { agentId, taskId, controller, result: Promise.resolve('') }
     this.turns.set(agentId, turn)
@@ -93,7 +93,7 @@ export class Runtime {
       files,
       draftRevision: input.draftRevision,
       message: input.message,
-      preset: input.preset ?? actor.profile?.preset ?? 'medium',
+      preset: input.preset ?? actor.profile?.preset,
     })
     return { taskId, agentId }
   }
@@ -101,7 +101,8 @@ export class Runtime {
   delegate(input: Params<'agents.delegate'>, parent?: Turn) {
     const { agentId, childId, message, preset, revision, ...options } = input
     if (!parent) this.idle(agentId)
-    if (parent && this.ledger.get(parent.taskId).remaining <= 0) throw new Rejected('credits.insufficient')
+    if (parent)
+      this.ledger.budget(options.provider ?? this.graph.get(childId ?? agentId).provider, preset, parent.taskId)
     const actor = childId ? this.graph.get(childId) : this.graph.create({ parent: agentId, ...options }, true)
     if (actor.parent !== agentId || actor.kind !== 'delegated') throw new Rejected('agent.notChild')
     if (childId && Object.keys(options).length) {
@@ -147,7 +148,7 @@ export class Runtime {
       exchangeId,
       consult: !!to,
       message: question,
-      preset: 'medium',
+      preset: actor.profile?.preset,
     })
     return { taskId, agentId, exchangeId }
   }
@@ -270,10 +271,11 @@ export class Runtime {
       readOnly,
       tools: {},
       wait,
-      grant: (childId, credits) => {
+      overBudget: () => this.ledger.level(taskId) === 'overBudget',
+      grant: (childId, amount, unit) => {
         const child = this.turns.get(childId)
         if (!child || this.graph.get(childId).parent !== agentId) throw new Rejected('agent.notChild')
-        return this.ledger.grant(child.taskId, credits, taskId)
+        return this.ledger.grant(child.taskId, amount, unit, taskId)
       },
       refresh() {
         if (this.compacted || (context.status(agent.id).due && context.prepare(agent.id, false))) {

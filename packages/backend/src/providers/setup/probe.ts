@@ -1,3 +1,5 @@
+import { claudeWindows, codexWindows, CodexRateRead } from '../windows.js'
+import type { PlanWindow } from '@endash/protocol'
 import { base, bwrap, systemPath } from '../../core/sandbox.js'
 import type { Providers } from '../index.js'
 import { execFile } from 'node:child_process'
@@ -27,6 +29,7 @@ export class Probe {
     private readonly cwd: string,
     private readonly signal: AbortSignal,
     private readonly providers: Providers,
+    private readonly report: (id: string, windows: PlanWindow[]) => void,
   ) {}
 
   private worker(path: string, name = path.split('/').at(-1)!) {
@@ -124,9 +127,10 @@ export class Probe {
       },
     })
     try {
-      return (await channel.supportedModels()).map((m) =>
-        model(id, m.value, m.displayName, m.supportsEffort ? ['reasoning'] : []),
-      )
+      const models = await channel.supportedModels()
+      const rows = await claudeWindows(channel)
+      if (!signal.aborted && rows.length) this.report(id, rows)
+      return models.map((m) => model(id, m.value, m.displayName, m.supportsEffort ? ['reasoning'] : []))
     } finally {
       controller.abort()
       channel.close()
@@ -157,16 +161,27 @@ export class Probe {
     const lines = createInterface({ input: child.stdout })
     const send = (packet: object) => child.stdin.write(JSON.stringify(packet) + '\n')
     const models: CatalogModel[] = []
+    let next = 1
+    const read = new CodexRateRead(send, () => send({ id: ++next, method: 'model/list', params: {} }))
     try {
       send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'endash_one', version: '0.0.0' } } })
-      let next = 1
       for await (const line of lines) {
         const packet = JSON.parse(line)
+        if (packet.id === read.id || packet.method === 'account/rateLimits/updated') {
+          if (packet.id === read.id && !read.pending) continue
+          const windows = codexWindows(packet.result ?? packet.params)
+          if (windows.length && !this.signal.aborted) this.report(id, windows)
+          if (packet.id === read.id) read.finish()
+          continue
+        }
         if (packet.id !== next) continue
         if (packet.error) break
         let cursor
-        if (next === 1) send({ method: 'initialized' })
-        else {
+        if (next === 1) {
+          send({ method: 'initialized' })
+          read.start()
+          continue
+        } else {
           const page = codexPage.parse(packet.result)
           for (const item of page.data) {
             const caps = [...(item.inputModalities ?? [])]
@@ -180,6 +195,7 @@ export class Probe {
       }
       throw new Error('models.unreachable')
     } finally {
+      read.close()
       lines.close()
       child.stop()
     }

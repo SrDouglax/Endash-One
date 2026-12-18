@@ -1,6 +1,7 @@
 import { Composer } from './composer.js'
 import type { Params, Result } from '@endash/protocol'
 import { sanitized } from '../events.js'
+import { migrate } from './migration.js'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
@@ -100,7 +101,8 @@ export class SQLiteStore implements Store {
         sequence = row.sequence
         const { raw, ...fields } = row
         try {
-          yield decode({ ...fields, body: JSON.parse(raw) })
+          const body = migrate(JSON.parse(raw))
+          if (body) yield decode({ ...fields, body })
         } catch {
           console.error('events.invalidRow', row.sequence)
         }
@@ -129,7 +131,8 @@ export class SQLiteStore implements Store {
         break
       }
       try {
-        list.push(sanitized(decode({ ...row, body: JSON.parse(row.body) })))
+        const body = migrate(JSON.parse(row.body))
+        if (body) list.push(sanitized(decode({ ...row, body })))
       } catch {
         console.error('events.invalidRow', row.sequence)
       }

@@ -1,15 +1,16 @@
 import { nextRevision } from '../revision.js'
-import type { CreditSettings } from '@endash/protocol'
+import { planWindow, type Params, type UsageLimits, type UsageMeter, type PlanWindow } from '@endash/protocol'
 import { notice, Rejected } from '../ai/errors.js'
 import type { EventBus } from '../events.js'
+import { ProviderTotals, localDate, plans, budgetDefaults } from './usage.js'
 
-export class CreditPolicy {
-  static readonly defaultLimit: CreditSettings['limit'] = null
-  configured = false
-  settings: CreditSettings = {
-    revision: 0,
-    limit: CreditPolicy.defaultLimit,
-    presets: { small: 10, medium: 50, large: 200 },
+function key(m: UsageMeter) {
+  return JSON.stringify([m.provider, m.window, m.period, m.limit])
+}
+
+export class UsagePolicy {
+  settings: UsageLimits = {
+    ...budgetDefaults(),
     prices: {
       'gpt-4.1-mini': { input: 0.4, cached: 0.1, output: 1.6 },
       'gpt-4.1': { input: 2, cached: 0.5, output: 8 },
@@ -20,126 +21,154 @@ export class CreditPolicy {
       'gemini-2.5-flash': { input: 0.3, cached: 0.03, output: 2.5 },
     },
   }
-  private session = 0
-  private totals = new Map<string, number>()
-  private through = 0
-  private confirmedAt = ''
-  private warned = false
-  private period = ''
+
+  private readonly totals = new Map<string, ProviderTotals>()
+  private readonly confirmed = new Map<string, UsageMeter>()
   private readonly waiting = new Set<() => void>()
-  paused = false
-  private last = ''
   private readonly timer: NodeJS.Timeout
+  private last = ''
+  private meters: UsageMeter[] = []
 
   constructor(private readonly events: EventBus) {
     events.subscribe(0, (e) => {
-      if (e.type === 'credits.settings') {
-        if (
-          this.settings.limit?.window !== e.payload.limit?.window ||
-          this.settings.limit?.credits !== e.payload.limit?.credits
-        ) {
-          this.through = 0
-          this.warned = false
-        }
-        this.settings = { revision: 0, ...e.payload }
-        this.configured = true
+      if (e.type === 'usage.recorded' || e.type === 'usage.window') this.provider(e.payload.provider).apply(e)
+      if (e.type === 'usage.limits') {
+        for (const m of this.confirmed.values()) if (m.limit !== this.value(e.payload, m)) this.confirmed.delete(key(m))
+        this.settings = e.payload
       }
-      if (e.type === 'credits.charged' || e.type === 'credits.embedding') {
-        for (const length of [7, 10]) {
-          const key = this.local(e.timestamp).slice(0, length)
-          this.totals.set(key, (this.totals.get(key) ?? 0) + e.payload.credits)
-        }
-        this.session += e.payload.credits
-      }
-      if (e.type === 'credits.confirmed') {
-        this.through = e.payload.through
-        this.confirmedAt = this.key(e.timestamp)
-        this.warned = false
-      }
+      if (e.type === 'usage.state') this.meters = e.payload.meters
+      if (e.type === 'usage.confirmed') for (const m of e.payload.meters) this.confirmed.set(key(m), m)
     })
-    this.session = 0
-    if (this.settings.limit?.window === 'session') this.through = 0
     this.evaluate()
-    this.timer = setInterval(() => this.evaluate(), 30000).unref()
+    this.timer = setInterval(() => this.evaluate(), 10000).unref()
   }
-
   close() {
     clearInterval(this.timer)
   }
-
-  get window() {
-    const period = this.key()
-    const through = period === this.confirmedAt ? this.through : 0
-    const spent = this.spent
-    return { period, limit: this.settings.limit, spent, through, used: spent - through, paused: this.paused }
+  get paused() {
+    return this.meters.some((m) => m.state === 'paused')
   }
 
-  private local(timestamp: string) {
-    const time = new Date(timestamp)
-    return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString()
+  private provider(id: string) {
+    let entry = this.totals.get(id)
+    if (!entry) this.totals.set(id, (entry = new ProviderTotals(id)))
+    return entry
+  }
+  providers(ids: string[] = []) {
+    const now = new Date().toISOString()
+    return [...new Set([...ids, ...this.totals.keys()])].map((id) => this.provider(id).status(now))
   }
 
-  private key(timestamp = new Date().toISOString()) {
-    const window = this.settings.limit?.window
-    return window === 'session' || !window ? 'session' : this.local(timestamp).slice(0, window === 'day' ? 10 : 7)
-  }
-
-  get spent() {
-    const key = this.key()
-    return key === 'session' ? this.session : (this.totals.get(key) ?? 0)
-  }
-
-  configure(settings: CreditSettings) {
-    this.events.publish({
-      type: 'credits.settings',
-      payload: { ...settings, revision: nextRevision(this.settings.revision, settings.revision) },
-    })
+  observe(provider: string, windows: PlanWindow[], taskId: string | null = null, agentId?: string) {
+    if (!plans.has(provider)) return false
+    let measured = false
+    for (const raw of windows) {
+      const parsed = planWindow.safeParse(raw)
+      if (!parsed.success) continue
+      const points = this.provider(provider).observe(this.events, parsed.data, taskId, agentId)
+      if (points !== null) measured = true
+    }
     this.evaluate()
+    return measured
+  }
+
+  configure(patch: Params<'limits.set'>) {
+    const revision = nextRevision(this.settings.revision, patch.revision)
+    if (patch.plans?.some((row) => !plans.has(row.provider))) throw new Rejected('usage.invalidProvider')
+    this.events.publish({ type: 'usage.limits', payload: { ...this.settings, ...patch, revision } })
+    this.evaluate()
+    return this.settings
   }
 
   confirm() {
     this.evaluate()
-    if (!this.paused) throw new Rejected('credits.notPaused')
-    this.events.publish({ type: 'credits.confirmed', payload: { through: this.spent } })
-    this.evaluate()
+    if (!this.paused) throw new Rejected('usage.notPaused')
+    this.events.publish({
+      type: 'usage.confirmed',
+      payload: { meters: this.meters.filter((m) => m.state === 'paused') },
+    })
+    return this.evaluate()
+  }
+
+  private value(settings: UsageLimits, m: UsageMeter) {
+    return m.provider === null
+      ? settings.usd[m.window === 'day' ? 'day' : 'month']
+      : settings.plans.find((p) => p.provider === m.provider && p.window === m.window)?.percent
+  }
+
+  private meter(provider: string | null, window: string, period: string, limit: number, used: number): UsageMeter {
+    const m: UsageMeter = {
+      provider,
+      window,
+      period,
+      limit,
+      used,
+      unit: provider ? 'percent' : 'usd',
+      through: 0,
+      state: 'normal',
+    }
+    m.through = this.confirmed.get(key(m))?.used ?? 0
+    const current = Number((used - m.through).toPrecision(14))
+    if (provider && m.through) m.state = 'confirmed'
+    else if (current >= limit) m.state = 'paused'
+    else if (current / limit >= 0.8) m.state = 'warning'
+    return m
   }
 
   evaluate() {
-    const key = this.key()
-    if (this.period !== key) {
-      this.period = key
-      this.warned = false
+    const date = localDate(new Date().toISOString())
+    const rows = this.providers()
+    const meters: UsageMeter[] = []
+    for (const window of ['day', 'month'] as const) {
+      const limit = this.settings.usd[window]
+      if (limit && rows.some((row) => row[window]?.usd != null))
+        meters.push(
+          this.meter(
+            null,
+            window,
+            window === 'day' ? date : date.slice(0, 7),
+            limit,
+            rows.reduce((n, row) => n + (row[window]?.usd ?? 0), 0),
+          ),
+        )
     }
-    const limit = this.settings.limit?.credits
-    const spent = this.spent - (key === this.confirmedAt ? this.through : 0)
-    if (limit && spent >= limit * 0.8 && !this.warned) {
-      this.warned = true
-      this.events.publish({
-        type: 'credits.warning',
-        payload: { notice: notice('credits.globalWarning', { spent, limit }) },
-      })
+    for (const rule of this.settings.plans) {
+      const window = rows.find((r) => r.provider === rule.provider)?.windows.find((w) => w.id === rule.window)
+      if (window) meters.push(this.meter(rule.provider, window.id, window.period, rule.percent, window.percent))
     }
-    if (limit && spent >= limit) {
-      if (!this.paused)
+    const prior = this.meters
+    this.meters = meters
+    for (const meter of meters) {
+      const old = prior.find((m) => key(m) === key(meter))
+      if (meter.state === old?.state || !['warning', 'paused'].includes(meter.state)) continue
+      const params = {
+        provider: meter.provider ?? 'api',
+        window: meter.window,
+        used: meter.used,
+        limit: meter.limit,
+        unit: meter.unit,
+      }
+      if (!old || old.state !== 'warning')
         this.events.publish({
-          type: 'credits.paused',
-          payload: { notice: notice('credits.globalLimit', { spent, limit }) },
+          type: 'usage.warning',
+          payload: { meter, notice: notice('usage.globalWarning', params) },
         })
-      this.paused = true
-    } else {
-      this.paused = false
-      for (const wake of this.waiting) wake()
+      if (meter.state === 'paused')
+        this.events.publish({ type: 'usage.paused', payload: { meter, notice: notice('usage.globalLimit', params) } })
     }
-    const payload = this.window
-    const value = JSON.stringify(payload)
+    if (!this.paused) for (const wake of this.waiting) wake()
+    const state = { paused: this.paused, meters }
+    const value = JSON.stringify([date, state, rows.flatMap((r) => r.windows.map((w) => w.period))])
     if (this.last !== value) {
       this.last = value
-      this.events.publish({ type: 'credits.window', payload })
+      this.events.publish({ type: 'usage.state', payload: state })
     }
+    return state
   }
 
   async wait(signal: AbortSignal) {
     signal.throwIfAborted()
+    if (!this.paused) return
     this.evaluate()
     while (this.paused) {
       await new Promise<void>((resolve) => {

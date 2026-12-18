@@ -1,173 +1,331 @@
-import type { Catalog } from '../providers/setup/catalog.js'
 import { randomUUID } from 'node:crypto'
-import type { Agent, Balance, Preset, Usage } from '@endash/protocol'
+import type { Agent, BackendEvent, PlanWindow, Preset, Spending, TaskUsage, UsageStatus } from '@endash/protocol'
 import type { EventBus } from '../events.js'
-import { CreditPolicy } from '../core/limit.js'
+import type { UsagePolicy } from '../core/limit.js'
+import { plans } from '../core/usage.js'
+import type { Catalog } from '../providers/setup/catalog.js'
 import { notice, Rejected } from './errors.js'
 
+type Measurement = { input?: number; output?: number; cached?: number; usd?: number }
+type Activity = Extract<BackendEvent, { type: 'usage.window' | 'usage.recorded' }>
+const levels = ['normal', 'warning', 'finishNow', 'overBudget'] as const
+function unit(provider: string) {
+  return plans.has(provider) ? 'percent' : 'usd'
+}
+
+function add(list: Spending[], event: Activity) {
+  const { provider } = event.payload
+  let row = list.find((r) => r.provider === provider)
+  if (!row) {
+    row = { provider, usd: null, estimated: false, percent: {}, turns: 0, milliseconds: 0, unmeasuredTurns: 0 }
+    list.push(row)
+  }
+  if (event.type === 'usage.window') {
+    const { window, points } = event.payload
+    if (points !== null) row.percent[window.id] = (row.percent[window.id] ?? 0) + points
+  } else {
+    const p = event.payload
+    row.turns++
+    row.milliseconds += p.milliseconds
+    if (!p.measured) row.unmeasuredTurns++
+    if (p.usd !== null) row.usd = (row.usd ?? 0) + p.usd
+    row.estimated ||= p.estimated
+  }
+}
+
 export class Ledger {
-  private readonly accounts = new Map<string, Balance>()
+  private readonly accounts = new Map<string, TaskUsage>()
+  private readonly children = new Map<string, Set<string>>()
+  private readonly agents = new Map<string, UsageStatus['agents'][number]>()
+  private readonly periods = new Map<string, string>()
+  private readonly open = new Set<string>()
+  private readonly recent: string[] = []
 
   constructor(
     private readonly events: EventBus,
-    readonly policy: CreditPolicy,
+    readonly policy: UsagePolicy,
     private readonly catalog: Catalog,
+    private readonly providerIds: () => string[],
   ) {
-    events.subscribe(0, (e) => {
-      if (e.type === 'task.started') {
-        const task = e.payload
-        this.accounts.set(task.taskId, { ...task, spent: 0, remaining: task.granted, closed: false })
-        if (task.parentTask) this.get(task.parentTask).remaining -= task.granted
-      }
-      if (e.type === 'credits.granted') {
-        const account = this.get(e.payload.taskId)
-        if (account.parentTask) this.get(account.parentTask).remaining -= e.payload.credits
-        account.granted += e.payload.credits
-        account.remaining += e.payload.credits
-      }
-      if (e.type === 'credits.charged') {
-        const account = this.get(e.payload.taskId)
-        account.spent += e.payload.credits
-        account.remaining -= e.payload.credits
-      }
-      if (e.type === 'credits.returned') {
-        const account = this.get(e.payload.taskId)
-        if (account.parentTask) {
-          const parent = this.get(account.parentTask)
-          parent.remaining += account.remaining
-          parent.spent += account.spent
-        }
-        account.remaining = 0
-        account.closed = true
-        if (this.accounts.size > 1000) {
-          for (const [id, old] of this.accounts)
-            if (old.closed) {
-              this.accounts.delete(id)
-              break
-            }
-        }
-      }
-    })
+    events.subscribe(0, (e) => this.apply(e))
     for (const account of [...this.accounts.values()].reverse()) {
-      if (!account.closed) {
-        const { agentId, taskId } = account
-        events.publish({
-          type: 'task.stopped',
-          agentId,
-          payload: { agentId, taskId, actor: 'system', cause: 'recovery' },
-        })
-        this.close(taskId)
+      if (account.closed) continue
+      const { agentId, taskId } = account
+      events.publish({
+        type: 'task.stopped',
+        agentId,
+        payload: { agentId, taskId, actor: 'system', cause: 'recovery' },
+      })
+      this.close(taskId)
+    }
+  }
+
+  private apply(e: BackendEvent) {
+    if (e.type === 'agent.deleted') this.agents.delete(e.payload.agentId)
+    if (e.type === 'usage.window') {
+      const { provider, window } = e.payload
+      const key = JSON.stringify([provider, window.id])
+      if (this.periods.get(key) !== window.period) {
+        this.periods.set(key, window.period)
+        for (const agent of this.agents.values()) {
+          const row = agent.spending.find((r) => r.provider === provider)
+          if (row) delete row.percent[window.id]
+        }
+      }
+    }
+    if (e.type === 'task.started') {
+      const t = e.payload
+      this.open.add(t.taskId)
+      const agent = this.agents.get(t.agentId) ?? {
+        agentId: t.agentId,
+        spending: [],
+        taskIds: [] as string[],
+        lastTaskId: t.taskId,
+      }
+      agent.taskIds.push(t.taskId)
+      agent.lastTaskId = t.taskId
+      this.agents.set(t.agentId, agent)
+      this.accounts.set(t.taskId, {
+        ...t,
+        reserved: 0,
+        spent: null,
+        remaining: t.budget,
+        closed: false,
+        level: 'normal',
+        spending: [],
+      })
+      if (t.parentTask && t.budget !== null) {
+        const ids = this.children.get(t.parentTask) ?? new Set<string>()
+        ids.add(t.taskId)
+        this.children.set(t.parentTask, ids)
+        this.update(this.task(t.parentTask))
+      }
+    }
+    if (e.type === 'usage.granted') {
+      const t = this.task(e.payload.taskId)
+      t.budget = (t.budget ?? 0) + e.payload.amount
+      this.update(t)
+      if (t.parentTask) this.update(this.task(t.parentTask))
+    }
+    if (e.type === 'usage.closed') {
+      const t = this.task(e.payload.taskId)
+      t.closed = true
+      this.open.delete(t.taskId)
+      this.recent.push(t.taskId)
+      if (this.recent.length > 200) this.recent.shift()
+      const agent = this.agents.get(t.agentId)
+      if (agent) agent.taskIds = agent.taskIds.filter((id) => id !== t.taskId)
+      if (e.payload.returned !== null && e.payload.returned > 0) t.remaining = 0
+      if (t.parentTask) {
+        const parent = this.task(t.parentTask)
+        const ids = this.children.get(t.parentTask)
+        ids?.delete(t.taskId)
+        if (!ids?.size) this.children.delete(t.parentTask)
+        this.update(parent)
+      }
+    }
+    if ((e.type === 'usage.recorded' || e.type === 'usage.window') && e.payload.taskId) {
+      let t: TaskUsage | undefined = this.accounts.get(e.payload.taskId)
+      if (!t) return
+      const direct = this.agents.get(t.agentId)
+      if (direct) add(direct.spending, e)
+      while (t) {
+        add(t.spending, e)
+        this.update(t)
+        if (!t.parentTask) break
+        t = this.accounts.get(t.parentTask)
       }
     }
   }
 
-  get(taskId: string) {
-    const account = this.accounts.get(taskId)
-    if (!account) throw new Rejected('credits.taskUnknown')
-    return account
+  private update(t: TaskUsage) {
+    const values = t.spending.flatMap((row) =>
+      t.unit === 'usd' && row.usd !== null
+        ? [row.usd]
+        : t.unit === 'percent' && row.provider === t.provider
+          ? Object.values(row.percent)
+          : [],
+    )
+    t.spent = !values.length ? null : t.unit === 'usd' ? values.reduce((a, b) => a + b, 0) : Math.max(...values)
+    if (t.budget === null) return
+    t.reserved = 0
+    for (const id of this.children.get(t.taskId) ?? []) {
+      const child = this.task(id)
+      t.reserved += Math.max(0, (child.budget ?? 0) - (child.spent ?? 0))
+    }
+    const left = Number((t.budget - (t.spent ?? 0)).toPrecision(14))
+    t.remaining = left - t.reserved
+    t.level =
+      left < -t.budget * 0.05 ? 'overBudget' : left <= 0 ? 'finishNow' : left / t.budget <= 0.2 ? 'warning' : 'normal'
   }
 
-  status() {
-    this.policy.evaluate()
-    const { settings, spent, paused } = this.policy
+  task(id: string) {
+    const task = this.accounts.get(id)
+    if (!task) throw new Rejected('usage.taskUnknown')
+    return task
+  }
+
+  status(): UsageStatus {
+    const state = this.policy.evaluate()
+    const providers = this.policy.providers(this.providerIds())
+    const active = new Set(providers.flatMap((p) => p.windows.map((w) => JSON.stringify([p.provider, w.id]))))
+    const agents = [...this.agents.values()].map((agent) => ({
+      ...agent,
+      spending: agent.spending.map((row) => ({
+        ...row,
+        percent: Object.fromEntries(
+          Object.entries(row.percent).filter(([id]) => active.has(JSON.stringify([row.provider, id]))),
+        ),
+      })),
+    }))
     return {
-      window: this.policy.window,
-      settings,
-      spent,
-      paused,
-      defaultLimit: CreditPolicy.defaultLimit,
-      configured: this.policy.configured,
-      balances: [...this.accounts.values()],
+      ...state,
+      limits: this.policy.settings,
+      providers,
+      agents,
+      tasks: [...this.recent, ...this.open].map((id) => this.task(id)),
     }
   }
 
-  start(agentId: string, preset: Preset, parentTask: string | null = null) {
+  budget(provider: string, preset: Preset | undefined, parentTask: string | null) {
+    const kind = unit(provider)
+    const parent = parentTask ? this.task(parentTask) : null
+    const same = parent && parent.unit === kind && (kind === 'usd' || parent.provider === provider)
+    let budget = preset ? this.policy.settings.presets[kind][preset] : null
+    if (parent) {
+      if (parent.closed || parent.level === 'overBudget') throw new Rejected('usage.heavyActionBlocked')
+      budget = same && parent.remaining !== null ? Math.min(budget ?? parent.remaining, parent.remaining) : null
+    }
+    if (budget !== null && budget <= 0) throw new Rejected('usage.insufficient')
+    return budget
+  }
+
+  start(agent: Agent, preset: Preset | undefined, parentTask: string | null = null) {
     const taskId = randomUUID()
-    const requested = this.policy.settings.presets[preset]
-    const granted = parentTask ? Math.min(requested, this.get(parentTask).remaining) : requested
-    if (granted <= 0) throw new Rejected('credits.insufficient')
-    this.events.publish({ type: 'task.started', agentId, payload: { agentId, taskId, parentTask, granted } })
+    const { id: agentId, provider } = agent
+    const budget = this.budget(provider, preset, parentTask)
+    const kind = unit(provider)
+    this.events.publish({
+      type: 'task.started',
+      agentId,
+      payload: { taskId, agentId, provider, parentTask, unit: kind, budget },
+    })
     return taskId
   }
 
-  grant(taskId: string, credits: number, parent?: string) {
-    const account = this.get(taskId)
-    if (account.closed || (parent && parent !== account.parentTask)) throw new Rejected('credits.taskUnknown')
-    if (account.parentTask && this.get(account.parentTask).remaining < credits)
-      throw new Rejected('credits.insufficient')
+  grant(taskId: string, amount: number, kind: 'usd' | 'percent', parent?: string) {
+    const t = this.task(taskId)
+    if (t.closed || t.unit !== kind || t.budget === null || (parent && t.parentTask !== parent))
+      throw new Rejected('usage.invalidGrant')
+    if (t.parentTask && (this.task(t.parentTask).remaining ?? 0) < amount) throw new Rejected('usage.insufficient')
+    if (
+      (parent && t.budget + amount > this.policy.settings.presets[kind].large) ||
+      (kind === 'percent' && t.budget + amount > 100)
+    )
+      throw new Rejected('usage.invalidGrant')
     this.events.publish({
-      type: 'credits.granted',
-      agentId: account.agentId,
-      payload: { taskId, agentId: account.agentId, parentTask: account.parentTask, credits },
+      type: 'usage.granted',
+      agentId: t.agentId,
+      payload: { taskId, agentId: t.agentId, amount, unit: kind },
     })
-    return account
-  }
-
-  embedding(provider: string, model: string, input: number) {
-    const { prices } = this.policy.settings
-    const rate = prices[provider + '/' + model] ?? this.catalog.price(provider, model) ?? prices[model]
-    const credits = rate ? (rate.input * input) / 10000 : 1
-    this.events.publish({ type: 'credits.embedding', payload: { provider, model, input, credits } })
-    this.policy.evaluate()
+    return t
   }
 
   close(taskId: string) {
-    const { agentId, closed, remaining } = this.get(taskId)
-    if (!closed)
+    const t = this.task(taskId)
+    if (!t.closed)
       this.events.publish({
-        type: 'credits.returned',
-        agentId,
-        payload: { agentId, taskId, credits: Math.max(0, remaining) },
+        type: 'usage.closed',
+        agentId: t.agentId,
+        payload: {
+          agentId: t.agentId,
+          taskId,
+          returned: t.parentTask && t.remaining !== null ? Math.max(0, t.remaining) : null,
+        },
       })
   }
 
   level(taskId: string) {
-    const { remaining, granted } = this.get(taskId)
-    if (remaining < -granted * 0.05) return 'overBudget'
-    if (remaining <= 0) return 'finishNow'
-    if (remaining <= granted * 0.2) return 'warning'
-    return 'normal'
+    return this.task(taskId).level
   }
 
-  priced({ model, provider }: Agent) {
-    const { prices } = this.policy.settings
-    return (
-      prices[provider + '/' + model] ??
-      this.catalog.price(provider, model) ??
-      prices[model] ??
-      prices[model.split('/').at(-1)!]
+  private watch<T>(taskId: string | null, action: () => T) {
+    const before = new Map<TaskUsage, number>()
+    let current = taskId ? this.task(taskId) : undefined
+    while (current) {
+      before.set(current, levels.indexOf(current.level))
+      current = current.parentTask ? this.task(current.parentTask) : undefined
+    }
+    const result = action()
+    for (const [t, index] of before) {
+      for (const level of levels.slice(index + 1, levels.indexOf(t.level) + 1)) {
+        const { agentId } = t
+        this.events.publish({
+          type: 'agent.notice',
+          agentId,
+          payload: {
+            agentId,
+            notice: notice('usage.' + level, { remaining: t.remaining!, unit: t.unit!, taskId: t.taskId }),
+          },
+        })
+      }
+    }
+    return result
+  }
+
+  windows(taskId: string, provider: string, rows: PlanWindow[], baseline: boolean) {
+    return this.watch(taskId, () =>
+      this.policy.observe(provider, rows, baseline ? null : taskId, this.task(taskId).agentId),
     )
   }
 
-  charge(taskId: string, agent: Agent, usage: Usage) {
-    const { model, provider } = agent
-    const { agentId } = this.get(taskId)
-    const before = this.level(taskId)
-    const rate = this.priced(agent)
-    let credits = 1 + usage.milliseconds / 60000
-    let source: 'tokens' | 'reported' | 'estimate' = 'estimate'
-    if (usage.usd !== undefined) {
-      source = 'reported'
-      credits = usage.usd * 100
-    } else if (rate && (usage.input || usage.output)) {
-      source = 'tokens'
-      const input = usage.input ?? 0
-      const cached = Math.min(input, usage.cached ?? 0)
-      credits = ((input - cached) * rate.input + cached * rate.cached + (usage.output ?? 0) * rate.output) / 10000
+  record(
+    taskId: string | null,
+    { provider, model }: Pick<Agent, 'provider' | 'model'>,
+    usage: Measurement,
+    milliseconds: number,
+    measured = false,
+  ) {
+    const { prices } = this.policy.settings
+    const rate =
+      prices[provider + '/' + model] ??
+      this.catalog.price(provider, model) ??
+      (Object.hasOwn(prices, model) ? prices[model] : undefined)
+    const { input, output, cached } = usage
+    let usd = plans.has(provider) ? null : (usage.usd ?? null)
+    let estimated = false
+    if (
+      !plans.has(provider) &&
+      usd === null &&
+      rate &&
+      input !== undefined &&
+      output !== undefined &&
+      (input > 0 || output > 0)
+    ) {
+      const hits = Math.min(input, cached ?? 0)
+      usd = ((input - hits) * rate.input + hits * rate.cached + output * rate.output) / 1_000_000
+      estimated = true
     }
-    this.events.publish({
-      type: 'credits.charged',
-      agentId,
-      payload: { taskId, agentId, provider, model, usage, credits, source },
-    })
-    const levels = ['normal', 'warning', 'finishNow', 'overBudget']
-    for (const level of levels.slice(levels.indexOf(before) + 1, levels.indexOf(this.level(taskId)) + 1)) {
+    const agentId = taskId ? this.task(taskId).agentId : undefined
+    this.watch(taskId, () =>
       this.events.publish({
-        type: 'agent.notice',
+        type: 'usage.recorded',
         agentId,
-        payload: { agentId, notice: notice('credits.' + level, { remaining: this.get(taskId).remaining }) },
-      })
-    }
+        payload: {
+          taskId,
+          agentId: agentId ?? null,
+          provider,
+          model,
+          input,
+          output,
+          cached,
+          usd,
+          estimated,
+          measured: measured || usd !== null,
+          milliseconds,
+        },
+      }),
+    )
     this.policy.evaluate()
   }
 }

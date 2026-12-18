@@ -1,3 +1,4 @@
+import { claudeEvent, claudeWindows, claudeReport } from './windows.js'
 import { systemPath } from '../core/sandbox.js'
 import type { HarnessWorker } from './worker.js'
 import { query, type SDKUserMessage, type HookCallback } from '@anthropic-ai/claude-agent-sdk'
@@ -145,6 +146,9 @@ export async function claude(
       },
     })
     for await (const part of stream) {
+      if (part.type === 'rate_limit_event') ctx.reportWindows?.(claudeEvent(part.rate_limit_info))
+      if (part.type === 'assistant' && part.usage_report) ctx.reportWindows?.(claudeReport(part.usage_report))
+      if (part.type === 'result') ctx.reportWindows?.(await claudeWindows(stream))
       await ctx.wait()
       if (part.type === 'stream_event') {
         const e = part.event
@@ -162,7 +166,6 @@ export async function claude(
       if (part.type === 'result') {
         ctx.reportUsage?.(
           (answer.usage = {
-            usd: part.total_cost_usd,
             input: part.usage.input_tokens,
             output: part.usage.output_tokens,
           }),

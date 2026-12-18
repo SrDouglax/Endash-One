@@ -4,7 +4,7 @@ import { Services } from '../services.js'
 import { ProviderSetup } from '../providers/setup/service.js'
 import { BaseCore } from '../core/index.js'
 import { EncryptedVault, type Encryption } from '../core/vault.js'
-import { CreditPolicy } from '../core/limit.js'
+import { UsagePolicy } from '../core/limit.js'
 import { Inbox } from '../core/inbox.js'
 import { PermissionEngine } from '../core/permissions.js'
 import { sanitized, type EventBus } from '../events.js'
@@ -30,7 +30,7 @@ export class AIService {
     const { methods, registry, plugins, history } = extensions
     const graph = new Graph(events)
     const preferences = new UserPreferences(events, methods, store.composer, graph)
-    const limit = new CreditPolicy(events)
+    const limit = new UsagePolicy(events)
     const permissions = new PermissionEngine(graph, home, events)
     const inbox = new Inbox(events)
     plugins.approveProvider = (pkg, signal) =>
@@ -43,8 +43,8 @@ export class AIService {
     this.core = new BaseCore(vault, history, permissions, inbox, limit)
     const workspaces = new Workspaces(home, this.core, events)
     const providers = new Providers(events, vault, workspaces, new BinaryPins(home, permissions.protectedPaths))
-    this.setup = new ProviderSetup(home, providers, vault, events, methods, inbox)
-    const ledger = new Ledger(events, limit, this.setup.catalog)
+    this.setup = new ProviderSetup(home, providers, vault, events, methods, inbox, limit)
+    const ledger = new Ledger(events, limit, this.setup.catalog, () => registry.list('provider').map((e) => e.id))
     this.services = new Services(home, events, graph, this.core, this.setup.catalog, extensions, workspaces, ledger)
     const runtime = new Runtime(
       graph,
@@ -151,11 +151,11 @@ export class AIService {
     })
     methods.register('events.history', (input) => store.history(input))
     methods.register('workspace.snapshot', ({ limit }) => {
-      const credits = ledger.status()
+      const usage = ledger.status()
       return {
         ...graph.list(),
         history: store.history({ limit }),
-        credits,
+        usage,
         sequence: store.state().sequence,
         preferences: preferences.current,
         approvals: inbox.pending(),
@@ -168,19 +168,11 @@ export class AIService {
       inbox.resolve(id, allowed)
       return true
     })
-    methods.register('credits.status', () => ledger.status())
-    methods.register('credits.setLimit', ({ limit: choice, revision }) => {
-      limit.configure({ ...limit.settings, limit: choice, revision })
-      return ledger.status()
-    })
-    methods.register('credits.configure', (settings) => {
-      limit.configure(settings)
-      return true
-    })
-    methods.register('credits.grant', ({ taskId, credits }) => ledger.grant(taskId, credits))
-    methods.register('credits.confirm', () => {
-      limit.confirm()
-      return true
-    })
+    methods.register('usage.status', () => ledger.status())
+    methods.register('usage.task', ({ taskId }) => ledger.task(taskId))
+    methods.register('limits.get', () => limit.settings)
+    methods.register('limits.set', (input) => limit.configure(input))
+    methods.register('usage.grant', ({ taskId, amount, unit }) => ledger.grant(taskId, amount, unit))
+    methods.register('usage.confirm', () => limit.confirm())
   }
 }

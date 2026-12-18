@@ -16,7 +16,7 @@ import { Shell } from './shell.js'
 
 const text = z.string().min(1)
 const schemas = {
-  grant: z.strictObject({ childId: text, credits: z.number().positive() }),
+  grant: z.strictObject({ childId: text, amount: z.number().positive(), unit: z.enum(['usd', 'percent']) }),
   skills: z.strictObject({}),
   skill: z.strictObject({ id: text }),
   remember: memoryInput.omit({ id: true }),
@@ -51,7 +51,7 @@ const schemas = {
 }
 type Tool = keyof typeof schemas
 const descriptions: Record<Tool, string> = {
-  grant: 'Transfer available credits to an active direct child. You cannot exceed your own remaining balance.',
+  grant: 'Grant more budget to an active direct child in its existing unit, within your available budget.',
   skills: 'List available skills and descriptions. Load only the skill relevant to this task.',
   skill: 'Read one skill by id and apply its guidance subject to your permissions.',
   remember: 'Save a durable fact. Exclude credentials. Link entities and mark outdated facts as superseded.',
@@ -66,7 +66,7 @@ const descriptions: Record<Tool, string> = {
   shell:
     'Run a command in cwd, defaulting to your folder. Outside paths require permission. Request network explicitly for commands needing connectivity. Full access uses a protected host view. Default timeout is 120000 milliseconds. Protected application data stays restricted.',
   delegate:
-    'Give a child a focused task, model, remaining depth and credit preset. A credit estimates USD 0.01. At USD 2 per million input tokens, 5000 tokens cost one credit. Output can cost more. Reserve small for short lookups and large for longer work. A child can only narrow your folder, mode, depth and balance. Unspent credits return after the task. Reuse a child by childId.',
+    'Delegate a focused task with a model, depth and preset. API budgets are USD. At USD 2 per million input tokens a 5000 token file costs USD 0.01 before output. Plan budgets are percentage points in each window of that subscription. A move from 40 to 42 uses two points. Never infer plan usage from tokens. Use small for lookups and larger presets for deeper work and review. The task reserves at most your remaining budget in the same unit and returns the rest. Without a matching parent budget only global limits apply. Narrow folders, mode and depth. Reuse a child by childId.',
   askParent: 'Ask your direct parent for clarification. The response uses its existing context.',
   consult: 'Ask a connected agent for information only. Your task pays for its answer. It cannot take actions for you.',
   finish: 'Return the final answer and end this task. Available even over budget.',
@@ -114,11 +114,13 @@ export class BuiltinTools implements TrustedPlugin {
         parameters: schemas[name],
         invoke: async (input, _, ctx) => {
           if (!ctx || ctx.readOnly) throw new Rejected('permissions.denied')
+          if (ctx.overBudget() && ['write', 'edit', 'shell', 'delegate'].includes(name))
+            throw new Rejected('usage.heavyActionBlocked')
           const data = schemas[name].parse(input)
           const { memory, context } = this.services
           switch (name) {
             case 'grant':
-              return ctx.grant(String(input.childId), Number(input.credits))
+              return ctx.grant(String(input.childId), Number(input.amount), input.unit as 'usd' | 'percent')
             case 'skills':
               return registry.list('skill').map(({ skill: { content, ...summary } }) => summary)
             case 'skill': {

@@ -1,0 +1,55 @@
+import type { EventDraft } from '@endash/protocol'
+import { plans, budgetDefaults } from '../core/usage.js'
+
+type Stored = EventDraft & { version?: number }
+
+export function migrate(raw: Record<string, unknown>): Stored | undefined {
+  const { type, agentId } = raw
+  const p = raw.payload as Record<string, unknown>
+  if (type === 'task.started' && 'granted' in p) {
+    return {
+      ...raw,
+      payload: {
+        agentId: p.agentId,
+        taskId: p.taskId,
+        parentTask: p.parentTask,
+        provider: null,
+        unit: null,
+        budget: null,
+      },
+    } as Stored
+  }
+  if (type === 'agent.notice' && String((p.notice as { key: string }).key).startsWith('credits.')) return
+  if (typeof type !== 'string' || !type.startsWith('credits.')) return raw as Stored
+  if (type === 'credits.returned')
+    return {
+      type: 'usage.closed',
+      agentId,
+      payload: { agentId: p.agentId, taskId: p.taskId, returned: null },
+    } as Stored
+  if (type === 'credits.settings') {
+    return { type: 'usage.limits', payload: { ...budgetDefaults(), prices: p.prices } } as Stored
+  }
+  if (type !== 'credits.charged' && type !== 'credits.embedding') return
+  const usage = (p.usage ?? {}) as Record<string, unknown>
+  const api = !plans.has(String(p.provider))
+  const estimated = api && p.source === 'tokens'
+  const usd = estimated ? Number(p.credits) / 100 : api && p.source === 'reported' ? usage.usd : null
+  return {
+    type: 'usage.recorded',
+    agentId,
+    payload: {
+      taskId: p.taskId ?? null,
+      agentId: p.agentId ?? null,
+      provider: p.provider,
+      model: p.model,
+      input: usage.input,
+      output: usage.output,
+      cached: usage.cached,
+      usd,
+      estimated,
+      measured: usd != null,
+      milliseconds: usage.milliseconds ?? 0,
+    },
+  } as Stored
+}

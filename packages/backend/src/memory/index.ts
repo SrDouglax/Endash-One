@@ -135,6 +135,7 @@ export class MemoryIndex {
         : undefined
     if (!config.endpoint && !key) throw new Rejected('providers.missingKey')
     const url = config.endpoint ?? 'https://api.openai.com/v1/embeddings'
+    const started = Date.now()
     const response = await fetch(url, {
       method: 'POST',
       redirect: 'error',
@@ -144,15 +145,18 @@ export class MemoryIndex {
     })
     if (!response.ok) throw new Rejected('providers.requestFailed')
     const json = z.object({
-      usage: z.object({ total_tokens: z.int().nonnegative() }).optional(),
+      usage: z
+        .object({ total_tokens: z.int().nonnegative().optional(), cost: z.number().nonnegative().optional() })
+        .optional(),
       data: z.array(z.object({ embedding: z.array(z.number()).min(1) })).min(1),
     })
     const result = json.parse(await response.json())
     this.abort.signal.throwIfAborted()
-    this.ledger.embedding(
-      config.provider,
-      config.model,
-      result.usage?.total_tokens ?? Math.ceil(Buffer.byteLength(text) / 4),
+    this.ledger.record(
+      null,
+      config,
+      { input: result.usage?.total_tokens, output: 0, usd: result.usage?.cost },
+      Math.max(0, Date.now() - started),
     )
     return Buffer.from(new Float32Array(result.data[0]!.embedding).buffer)
   }

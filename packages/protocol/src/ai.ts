@@ -1,9 +1,9 @@
+import { usageEvents, usageMethods, usageStatus } from './usage.js'
 import { z } from 'zod'
 
 const obj = z.strictObject
 const id = z.string().min(1).max(180)
 const text = z.string().min(1)
-const amount = z.number().positive()
 const count = z.int().nonnegative()
 const empty = obj({})
 const target = obj({ agentId: id })
@@ -143,39 +143,6 @@ const config = obj({
     .max(16)
     .optional(),
 })
-const pricing = obj({
-  input: z.number().nonnegative(),
-  output: z.number().nonnegative(),
-  cached: z.number().nonnegative(),
-})
-const creditLimit = obj({ credits: amount, window: z.enum(['day', 'month', 'session']) }).nullable()
-const settings = obj({
-  revision,
-  limit: creditLimit,
-  presets: obj({ small: amount, medium: amount, large: amount }),
-  prices: z.record(id, pricing),
-})
-const usage = obj({
-  input: count.optional(),
-  output: count.optional(),
-  cached: count.optional(),
-  usd: z.number().nonnegative().optional(),
-  milliseconds: z.number().nonnegative(),
-})
-const balance = local.extend({
-  parentTask: id.nullable(),
-  granted: amount,
-  spent: z.number(),
-  remaining: z.number(),
-  closed: z.boolean(),
-})
-const charge = local.extend({
-  ...selection,
-  usage,
-  credits: z.number().nonnegative(),
-  source: z.enum(['reported', 'tokens', 'estimate']),
-})
-const task = local.extend({ parentTask: id.nullable(), granted: amount })
 const tools = obj({ taskId: id, tool: text, callId: id })
 const reply = local.extend({ ...exchange, answer: z.string(), notice: notice.optional() })
 const provider = config.extend({
@@ -191,28 +158,9 @@ const provider = config.extend({
 const suggestion = target.extend({ content: text })
 const graph = obj({ agents: z.array(agent), links: z.array(link) })
 
-const creditWindow = obj({
-  period: text,
-  limit: creditLimit,
-  spent: z.number(),
-  through: z.number(),
-  used: z.number(),
-  paused: z.boolean(),
-})
-const creditStatus = obj({
-  window: creditWindow,
-  settings,
-  spent: z.number(),
-  paused: z.boolean(),
-  balances: z.array(balance),
-  defaultLimit: creditLimit,
-  configured: z.boolean(),
-})
-
 export const aiEvents = {
   'preferences.changed': preferences.extend({ favoriteModels: favoriteModels.default(() => []) }),
   'draft.changed': target.extend({ revision: count, present: z.boolean() }),
-  'credits.window': creditWindow,
   'agent.created': agent,
   'agent.updated': agent,
   'agent.deleted': target,
@@ -226,7 +174,6 @@ export const aiEvents = {
   'agent.delegated': link.extend({ taskId: id }),
   'agent.asked': link.extend({ ...exchange, taskId: id.optional(), question: text }),
   'agent.consulted': link.extend({ ...exchange, taskId: id.optional(), question: text }),
-  'task.started': task,
   'task.completed': reply,
   'task.stopped': local.extend({
     ...exchange,
@@ -241,14 +188,7 @@ export const aiEvents = {
   'permissions.changed': policy,
   'approval.requested': approval,
   'approval.resolved': obj({ id, actor: actor.optional(), allowed: z.boolean(), decision: resolution.optional() }),
-  'credits.settings': settings,
-  'credits.charged': charge,
-  'credits.granted': local.extend({ credits: amount, parentTask: id.nullable() }),
-  'credits.embedding': obj({ ...selection, input: count, credits: z.number().nonnegative() }),
-  'credits.returned': local.extend({ credits: z.number() }),
-  'credits.warning': obj({ notice }),
-  'credits.paused': obj({ notice }),
-  'credits.confirmed': obj({ through: z.number() }),
+  ...usageEvents,
 }
 
 export const workspaceSnapshot = graph.extend({
@@ -256,7 +196,7 @@ export const workspaceSnapshot = graph.extend({
   preferences,
   approvals: z.array(approval),
   approvalHistory: z.array(resolvedApproval),
-  credits: creditStatus,
+  usage: usageStatus,
 })
 
 export const aiMethods = {
@@ -279,7 +219,6 @@ export const aiMethods = {
     }),
     result: z.array(resolvedApproval),
   },
-  'credits.setLimit': { params: obj({ limit: creditLimit, revision }), result: creditStatus },
   'sandbox.status': { params: empty, result: obj({ available: z.boolean() }) },
   'providers.list': { params: empty, result: z.array(provider) },
   'providers.configure': { params: config, result: ok },
@@ -325,19 +264,12 @@ export const aiMethods = {
   'permissions.mode': { params: target.extend({ mode, revision }), result: agent },
   'approvals.list': { params: empty, result: z.array(approval) },
   'approvals.resolve': { params: obj({ id, allowed: z.boolean() }), result: ok },
-  'credits.status': {
-    params: empty,
-    result: creditStatus,
-  },
-  'credits.configure': { params: settings, result: ok },
-  'credits.grant': { params: obj({ taskId: id, credits: amount }), result: balance },
-  'credits.confirm': { params: empty, result: ok },
+  ...usageMethods,
 }
 
 export type AgentProfile = z.infer<typeof profile>
 export type Attachment = z.infer<typeof attachment>
 export type AgentDraft = z.infer<typeof draft>
-export type CreditWindow = z.infer<typeof creditWindow>
 export type Agent = z.infer<typeof agent>
 export type AgentStatus = z.infer<typeof status>
 export type Notice = z.infer<typeof notice>
@@ -346,9 +278,6 @@ export type ResolvedApproval = z.infer<typeof resolvedApproval>
 export type InterfacePreferences = z.infer<typeof preferences>
 export type Approval = z.infer<typeof approval>
 export type PermissionRequest = z.infer<typeof request>
-export type Usage = z.infer<typeof usage>
-export type Balance = z.infer<typeof balance>
-export type CreditSettings = z.infer<typeof settings>
 export type ProviderConfig = z.infer<typeof config>
 export type AgentMessage = z.infer<typeof message>
 export type Preset = z.infer<typeof preset>

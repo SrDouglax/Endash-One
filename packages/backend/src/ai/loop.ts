@@ -39,7 +39,12 @@ export class ModelLoop {
         const fields = Object.entries(entry.declaration.input).map(([key, type]) => [key, types[type]])
         const parameters = entry.parameters ?? z.strictObject(Object.fromEntries(fields))
         tools[name] = tool({
-          description: entry.declaration.description.split('. ')[0],
+          description:
+            name === 'delegate'
+              ? entry.declaration.description +
+                ' Current presets ' +
+                JSON.stringify(this.ledger.policy.settings.presets)
+              : entry.declaration.description.split('. ')[0],
           inputSchema: entry.rawSchema ? jsonSchema(entry.rawSchema) : parameters,
         })
         available.set(name, entry)
@@ -59,12 +64,12 @@ export class ModelLoop {
       const available = provider.owner === 'endash.providers' ? this.tools(ctx) : new Map<string, Entry<'tool'>>()
       const level = this.ledger.level(taskId)
       if (level !== 'normal' && level !== previous) {
-        const { remaining } = this.ledger.get(taskId)
+        const { remaining, unit } = this.ledger.task(taskId)
         messages.push({
           role: 'user',
           content:
             level === 'warning'
-              ? 'Credit running low. Remaining credits ' + remaining
+              ? 'Budget running low. Remaining ' + remaining + ' ' + unit
               : 'Finish now. Return your final answer without further actions.',
         })
       }
@@ -82,19 +87,13 @@ export class ModelLoop {
       let answer: Answer | undefined
       let attempted = true
       let last: z.infer<typeof usageSchema> | undefined
-      let measuredAt = started
+      let measured = false
       ctx.reportUsage = (raw) => {
-        const result = usageSchema.safeParse(raw)
-        if (!result.success) return
-        const totals = result.data
-        const delta = (key: keyof typeof totals) =>
-          totals[key] === undefined ? undefined : Math.max(0, totals[key]! - (last?.[key] ?? 0))
-        const usage = { input: delta('input'), output: delta('output'), cached: delta('cached'), usd: delta('usd') }
-        if (last && !Object.values(usage).some(Boolean)) return
-        if (usage.usd === undefined && !this.ledger.priced(agent)) return
-        this.ledger.charge(taskId, agent, { ...usage, milliseconds: Date.now() - measuredAt })
-        measuredAt = Date.now()
-        last = totals
+        const parsed = usageSchema.safeParse(raw)
+        if (parsed.success) last = parsed.data
+      }
+      ctx.reportWindows = (rows, baseline = false) => {
+        if (this.ledger.windows(taskId, agent.provider, rows, baseline)) measured = true
       }
       try {
         answer = await provider.invoke({ model: agent.model, messages: input }, undefined, ctx)
@@ -113,8 +112,10 @@ export class ModelLoop {
         throw error
       } finally {
         ctx.reportUsage = undefined
-        const usage = usageSchema.safeParse(answer?.usage ?? {})
-        if (attempted && !last) this.ledger.charge(taskId, agent, { ...usage.data, milliseconds: Date.now() - started })
+        ctx.reportWindows = undefined
+        const usage = usageSchema.safeParse(answer?.usage ?? last ?? {})
+        if (attempted)
+          this.ledger.record(taskId, agent, usage.data ?? last ?? {}, Math.max(0, Date.now() - started), measured)
       }
       signal.throwIfAborted()
       if (answer.content || answer.calls?.length) record('assistant', answer.content)
@@ -165,7 +166,7 @@ export class ModelLoop {
         this.ledger.level(ctx.taskId) === 'overBudget' &&
         !['finish', 'read', 'suggest', 'askparent', 'consult', 'recall', 'search', 'compact'].includes(call.name)
       ) {
-        throw new Rejected('credits.heavyActionBlocked')
+        throw new Rejected('usage.heavyActionBlocked')
       }
       const result = await entry.invoke(call.input, undefined, ctx)
       ctx.activity(call.name, call.id, true)

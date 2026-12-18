@@ -14,6 +14,7 @@ import { SetupActions } from './actions.js'
 import { ModelAPI } from './api.js'
 import { Catalog } from './catalog.js'
 import { harnesses, isHarness, prefix, type Harness } from './harnesses.js'
+import type { UsagePolicy } from '../../core/limit.js'
 import { Probe } from './probe.js'
 
 const names = ['openrouter','openai','anthropic','google','compatible',...Object.keys(harnesses),'acp']
@@ -33,11 +34,11 @@ export class ProviderSetup {
   private readonly revisions = new Map<string, number>()
 
   constructor(home: Home, private readonly providers: Providers, private readonly vault: CredentialVault,
-    private readonly events: EventBus, methods: MethodRegistry, inbox: Inbox) {
+    private readonly events: EventBus, methods: MethodRegistry, inbox: Inbox, limit: UsagePolicy) {
     const cwd = mkdtempSync(join(tmpdir(),'endash-providers-'))
     this.cwd = cwd
     this.catalog = new Catalog(home)
-    this.probe = new Probe(cwd, this.controller.signal, providers)
+    this.probe = new Probe(cwd, this.controller.signal, providers, (provider, windows) => limit.observe(provider, windows))
     this.actions = new SetupActions(inbox,events,cwd,providers.pins,async id => {
       this.providers.binary(id.slice(prefix.length),true)
       await this.active.get(id)

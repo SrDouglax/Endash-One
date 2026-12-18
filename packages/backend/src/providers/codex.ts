@@ -1,3 +1,4 @@
+import { codexWindows, CodexRateRead } from './windows.js'
 import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { Rejected } from '../ai/errors.js'
@@ -50,6 +51,31 @@ export async function codex(
   const answer: Answer = { content: '' }
   let threadId = ''
   let turnId = ''
+  const read = new CodexRateRead(send, () => {
+    send({
+      id: 2,
+      method: 'thread/start',
+      params: {
+        model: ctx.agent.model,
+        cwd: ctx.agent.folder,
+        ephemeral: true,
+        sandbox: writable ? 'workspace-write' : 'read-only',
+        approvalPolicy,
+        config: {
+          web_search: 'disabled',
+          features: { shell_tool: writable },
+          projects: { [folder]: { trust_level: 'untrusted' } },
+          mcp_servers: {
+            endash: {
+              url: mcp.url,
+              bearer_token_env_var: 'ENDASH_MCP_TOKEN',
+              enabled: true,
+            },
+          },
+        },
+      },
+    })
+  })
   const abort = () => {
     if (turnId) send({ method: 'turn/interrupt', id: 4, params: { threadId, turnId } })
     child.kill()
@@ -58,8 +84,15 @@ export async function codex(
   try {
     send({ id: 1, method: 'initialize', params: { clientInfo: { name: 'endash_one', version: '0.0.0' } } })
     for await (const line of lines) {
-      await ctx.wait()
       const { method, id, error, result, params = {} } = packet.parse(JSON.parse(line))
+      const baseline = !method && id === read.id
+      if (method === 'account/rateLimits/updated' || baseline) {
+        const windows = codexWindows(result ?? params)
+        if (windows.length && (!baseline || read.pending)) ctx.reportWindows?.(windows, baseline || !turnId)
+        if (baseline) read.finish()
+        continue
+      }
+      await ctx.wait()
       if (error) throw new Rejected('providers.codexFailed')
       if (method && id !== undefined) {
         if (method === 'item/commandExecution/requestApproval') {
@@ -78,29 +111,7 @@ export async function codex(
         } else send({ id, error: { code: -32601, message: 'permissions.denied' } })
       } else if (id === 1) {
         send({ method: 'initialized' })
-        send({
-          id: 2,
-          method: 'thread/start',
-          params: {
-            model: ctx.agent.model,
-            cwd: ctx.agent.folder,
-            ephemeral: true,
-            sandbox: writable ? 'workspace-write' : 'read-only',
-            approvalPolicy,
-            config: {
-              web_search: 'disabled',
-              features: { shell_tool: writable },
-              projects: { [folder]: { trust_level: 'untrusted' } },
-              mcp_servers: {
-                endash: {
-                  url: mcp.url,
-                  bearer_token_env_var: 'ENDASH_MCP_TOKEN',
-                  enabled: true,
-                },
-              },
-            },
-          },
-        })
+        read.start()
       } else if (id === 2) {
         threadId = threadResult.parse(result).thread.id
         send({
@@ -145,6 +156,7 @@ export async function codex(
     throw new Rejected('providers.workerExited')
   } finally {
     ctx.signal.removeEventListener('abort', abort)
+    read.close()
     lines.close()
     child.kill()
   }

@@ -48,8 +48,6 @@ export async function acp(
     if (update.sessionUpdate === 'tool_call_update' && ['completed', 'failed'].includes(update.status ?? '')) {
       ctx.activity(update.kind ?? 'acp', update.toolCallId, update.status === 'completed')
     }
-    if (update.sessionUpdate === 'usage_update' && update.cost?.currency === 'USD')
-      ctx.reportUsage?.((answer.usage = { usd: update.cost.amount }))
   })
   const connection = app.connect(stream)
   const { agent } = connection
