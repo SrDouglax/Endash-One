@@ -177,26 +177,8 @@
   color: var(--ed-color-state-over-budget);
 }
 
-.ed-node__meter {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  overflow: hidden;
-  background: var(--ed-color-surface-sunken);
-}
 
-.ed-node__meter-fill {
-  position: absolute;
-  inset: 0;
-  background: var(--ed-color-text-subtle);
-  transform-origin: left center;
-}
 
-.ed-node__meter-fill[data-low] {
-  background: var(--ed-color-state-over-budget);
-}
 
 .ed-node__tools {
   position: absolute;
@@ -246,8 +228,8 @@
 
 .ed-node__branch {
   position: absolute;
-  bottom: -14px;
-  left: -14px;
+  bottom: -13px;
+  left: 3px;
 }
 
 .ed-node--main .ed-node__branch {
@@ -308,21 +290,8 @@
   color: var(--ed-color-text-on-block);
 }
 
-.ed-node--main .ed-node__meter {
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  background: color-mix(in srgb, var(--ed-color-text-on-block) 18%, transparent);
-}
 
-.ed-node--main .ed-node__meter-fill {
-  background: var(--ed-color-text-on-block);
-}
 
-.ed-node--main .ed-node__meter-fill[data-low] {
-  background: var(--ed-color-state-over-budget);
-}
 
 .ed-node--main .ed-brand--generic {
   color: var(--ed-color-text-on-block);

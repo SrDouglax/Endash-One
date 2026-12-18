@@ -94,7 +94,6 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
 
   const provider = PROVIDER_MARKS[agent.model.provider];
   const credit = SpendView.of(agent);
-  const ratio = credit.ratio;
   const overBudget = credit.overBudget;
   const stateLabel = t(`state.${agent.state}`);
   const activity = agent.activity ? text(agent.activity) : null;
@@ -183,15 +182,6 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
         {data.hiddenCount > 0 ? <span className="ed-chip ed-chip--arrive">{t("node.hidden", { count: data.hiddenCount })}</span> : null}
         <SpendFigure agent={agent} className="ed-node__credit" />
       </div>
-      <span className="ed-node__meter" aria-hidden="true">
-        <motion.span
-          className="ed-node__meter-fill"
-          initial={false}
-          animate={{ scaleX: ratio }}
-          transition={{ duration: componentS, ease: tokens.motion.easeOut }}
-          data-low={ratio < 0.2 || undefined}
-        />
-      </span>
       <div className="ed-node__tools">
         {active ? (
           <button
@@ -284,7 +274,6 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
   const arriving = useArrival();
   if (!agent) return null;
   const landing = arriving ? arrival(true, 0) : 0;
-  const ratio = SpendView.of(agent).ratio;
   const stateLabel = t(`state.${agent.state}`);
   const activity = agent.activity ? text(agent.activity) : null;
   return (
@@ -341,15 +330,6 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
       <div className="ed-node__composer nodrag nopan nowheel">
         <Composer agentId={agent.id} variant="node" />
       </div>
-      <span className="ed-node__meter" aria-hidden="true">
-        <motion.span
-          className="ed-node__meter-fill"
-          initial={false}
-          animate={{ scaleX: ratio }}
-          transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
-          data-low={ratio < 0.2 || undefined}
-        />
-      </span>
       {data.hasChildren ? (
         <button
           type="button"

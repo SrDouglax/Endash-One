@@ -39,13 +39,20 @@ export function ModelsSection() {
     ],
     [sources, t, text],
   );
+  const order = useMemo(
+    () => new Map(ProviderCompanies.group(providers).flatMap((group) => group.entries).map((entry, index) => [entry.id, index])),
+    [providers],
+  );
   const rows = useMemo(
     () =>
       catalog
         .filter((model) => entryId === "all" || model.entryId === entryId)
+        .map((model, index) => ({ model, index }))
+        .sort((a, b) => (order.get(a.model.entryId) ?? order.size) - (order.get(b.model.entryId) ?? order.size) || a.index - b.index)
+        .map(({ model }) => model)
         .map((model) => catalogToPicker(model, entries.get(model.entryId), text))
         .filter((model) => matchesQuery(model, query)),
-    [catalog, entryId, entries, text, query],
+    [catalog, entryId, entries, order, text, query],
   );
 
   const price = (value: number | null, included: boolean) =>
