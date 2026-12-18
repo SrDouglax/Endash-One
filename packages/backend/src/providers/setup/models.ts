@@ -51,3 +51,29 @@ export function normalize(provider: string, raw: unknown, qualified?: string) {
   result.releasedAt = released(m.created, m.created_at ?? m.release_date)
   return result
 }
+
+export class ClaudeAlias {
+  private static readonly PATTERN = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?$/
+
+  static row(provider: string, info: { value: string; displayName: string; resolvedModel?: string; supportsEffort?: boolean }): CatalogModel {
+    const capabilities = info.supportsEffort ? ['reasoning'] : []
+    if (info.value === 'default') capabilities.push('recommended')
+    const result = model(provider, info.value, ClaudeAlias.name(info.resolvedModel) ?? info.displayName, capabilities)
+    if (info.resolvedModel) result.resolves = info.resolvedModel
+    return result
+  }
+
+  static name(resolved?: string): string | null {
+    const match = resolved?.match(ClaudeAlias.PATTERN)
+    if (!match) return null
+    const [, family = '', major, minor] = match
+    return `${family.charAt(0).toUpperCase()}${family.slice(1)} ${major}${minor ? `.${minor}` : ''}`
+  }
+
+  static routerId(resolved: string): string {
+    const match = resolved.match(ClaudeAlias.PATTERN)
+    if (!match) return resolved
+    const [, family, major, minor] = match
+    return `claude-${family}-${major}${minor ? `.${minor}` : ''}`
+  }
+}

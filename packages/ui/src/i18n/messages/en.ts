@@ -446,6 +446,7 @@ export const en = {
       reasoning: "Reasoning",
       audio: "Audio",
     },
+    recommended: "Recommended",
     included: "In subscription",
     unknown: "Unknown",
     contextTokens: "{size} context",

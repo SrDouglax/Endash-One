@@ -207,6 +207,7 @@ export class ModelDirectory {
       capabilities: [...capabilities],
       inputPerMillion: model.inputPrice,
       outputPerMillion: model.outputPrice,
+      recommended: model.capabilities.includes("recommended"),
     };
   }
 

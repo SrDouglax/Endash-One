@@ -266,6 +266,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
     const selected = model.id === value;
     const favorite = favorites.includes(model.id);
     const meta = [
+      model.recommended ? t("models.recommended") : null,
       grouped ? null : model.source,
       model.contextTokens ? t("models.contextTokens", { size: format.compact(model.contextTokens) }) : null,
       group?.included ? null : price(model),

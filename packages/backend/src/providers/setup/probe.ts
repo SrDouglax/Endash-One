@@ -11,7 +11,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import type { CatalogModel } from '@endash/protocol'
 import { type Harness } from './harnesses.js'
-import { model, normalize } from './models.js'
+import { ClaudeAlias, model, normalize } from './models.js'
 
 const codexPage = z.object({
   data: z.array(
@@ -138,7 +138,7 @@ export class Probe {
       const models = await channel.supportedModels()
       const rows = await claudeWindows(channel)
       if (!signal.aborted && rows.length) this.report(id, rows)
-      return models.map((m) => model(id, m.value, m.displayName, m.supportsEffort ? ['reasoning'] : []))
+      return models.map((m) => ClaudeAlias.row(id, m))
     } finally {
       controller.abort()
       channel.close()

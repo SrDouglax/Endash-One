@@ -69,6 +69,7 @@ export interface CatalogModel {
   readonly capabilities: readonly ModelCapability[];
   readonly inputPerMillion: number | null;
   readonly outputPerMillion: number | null;
+  readonly recommended?: boolean;
 }
 
 export interface ProviderSnapshot {

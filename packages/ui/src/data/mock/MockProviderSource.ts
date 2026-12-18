@@ -32,6 +32,7 @@ const BASE_ENTRY = {
 } as const;
 
 const HARNESS_MODELS: readonly CatalogModel[] = [
+  { id: "claude-default-cc", name: "Claude Opus 4.5", entryId: "claude-code", provider: "anthropic", harness: "claudeCode", contextTokens: 200_000, capabilities: ["tools", "vision", "reasoning"], inputPerMillion: null, outputPerMillion: null, recommended: true },
   { id: "claude-opus-4-5-cc", name: "Claude Opus 4.5", entryId: "claude-code", provider: "anthropic", harness: "claudeCode", contextTokens: 200_000, capabilities: ["tools", "vision", "reasoning"], inputPerMillion: null, outputPerMillion: null },
   { id: "claude-sonnet-4-5-cc", name: "Claude Sonnet 4.5", entryId: "claude-code", provider: "anthropic", harness: "claudeCode", contextTokens: 1_000_000, capabilities: ["tools", "vision", "reasoning"], inputPerMillion: null, outputPerMillion: null },
   { id: "gpt-5-codex", name: "GPT-5 Codex", entryId: "codex", provider: "openai", harness: "codex", contextTokens: 400_000, capabilities: ["tools", "reasoning"], inputPerMillion: null, outputPerMillion: null },

@@ -490,6 +490,7 @@ export const ru = {
       reasoning: "Рассуждение",
       audio: "Аудио",
     },
+    recommended: "Рекомендуется",
     included: "Входит в подписку",
     unknown: "Неизвестно",
     contextTokens: "контекст {size}",

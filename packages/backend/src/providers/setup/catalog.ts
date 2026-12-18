@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { catalogModel, type CatalogModel, type Params } from '@endash/protocol'
 import type { Home } from '../../home.js'
 import { prefix } from './harnesses.js'
+import { ClaudeAlias } from './models.js'
 
 class ModelOrder {
   static compare(a: CatalogModel, b: CatalogModel) {
@@ -74,7 +75,7 @@ export class Catalog {
     const name = entry.provider.slice(prefix.length)
     const vendor = name === 'codex' ? 'openai' : name
     if (!['openai','anthropic','google'].includes(vendor)) return entry
-    const router = this.get(prefix + 'openrouter', vendor + '/' + entry.id)
+    const router = this.get(prefix + 'openrouter', vendor + '/' + (entry.resolves ? ClaudeAlias.routerId(entry.resolves) : entry.id))
     if (!router) return entry
     return { ...entry,
       contextSize: entry.contextSize ?? router.contextSize,

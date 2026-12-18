@@ -18,6 +18,7 @@ export interface PickerModel {
   readonly capabilities: readonly ModelCapability[];
   readonly inputPerMillion: number | null;
   readonly outputPerMillion: number | null;
+  readonly recommended?: boolean;
 }
 
 type Text = (message: LocalizedText) => string;
@@ -36,6 +37,7 @@ export function catalogToPicker(model: CatalogModel, entry: ProviderEntry | unde
     connection: entry ? text(ProviderCompanies.connection(entry)) : name,
     source: entry ? text(ProviderCompanies.connection(entry, true)) : name,
     contextTokens: model.contextTokens,
+    recommended: model.recommended,
     capabilities: model.capabilities,
     inputPerMillion: model.inputPerMillion,
     outputPerMillion: model.outputPerMillion,

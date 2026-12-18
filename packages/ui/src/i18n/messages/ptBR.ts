@@ -449,6 +449,7 @@ export const ptBR = {
       reasoning: "Raciocínio",
       audio: "Áudio",
     },
+    recommended: "Recomendado",
     included: "Na assinatura",
     unknown: "Desconhecido",
     contextTokens: "{size} de contexto",

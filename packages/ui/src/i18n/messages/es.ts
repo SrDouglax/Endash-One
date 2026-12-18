@@ -449,6 +449,7 @@ export const es = {
       reasoning: "Razonamiento",
       audio: "Audio",
     },
+    recommended: "Recomendado",
     included: "En la suscripción",
     unknown: "Desconocido",
     contextTokens: "{size} de contexto",
