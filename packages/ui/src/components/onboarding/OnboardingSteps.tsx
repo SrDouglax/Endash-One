@@ -296,65 +296,67 @@ export function ImportStep() {
 
   return (
     <StepContent>
-      <ul className="ed-rows ed-onboarding__sources" data-locked={running || undefined} inert={running}>
-        {SOURCES.map((source) => {
-          const preview = previews[source];
-          const counts = typeof preview === "object" ? Object.entries(preview.counts).filter(([, count]) => count > 0) : [];
-          const summary =
-            preview === "loading" || preview === undefined
-              ? t("services.loading")
-              : counts.length === 0
-                ? t("onboarding.import.nothing")
-                : counts.map(([kind, count]) => t(`services.imports.kind.${importKind(kind)}`, { count }));
-          const choosable = typeof preview === "object" && preview.totalItems > 0 && selected.has(source);
-          const expanded = choosable && open === source;
-          return (
-            <motion.li key={source} className="ed-onboarding__source" data-muted={counts.length === 0 || undefined} data-open={expanded || undefined} variants={rise}>
-              <div className="ed-onboarding__source-head">
-                <label className="ed-check">
-                  <Checkbox
-                    checked={selected.has(source) && counts.length > 0}
-                    disabled={counts.length === 0}
-                    onChange={(event) => toggle(source, event.target.checked)}
-                  />
-                  <span className="ed-row__main">
-                    <span className="ed-row__title">{t(`services.imports.from.${source}`)}</span>
-                    <span className="ed-row__meta ed-onboarding__counts">
-                      {typeof summary === "string" ? summary : summary.map((item) => <span key={item}>{item}</span>)}
-                    </span>
-                  </span>
-                </label>
-                {choosable ? (
-                  <button
-                    type="button"
-                    className="ed-onboarding__choose"
-                    aria-expanded={expanded}
-                    aria-controls={`ed-import-${source}`}
-                    onClick={() => setOpen(expanded ? null : source)}
-                  >
-                    {expanded ? t("onboarding.import.hide") : t("onboarding.import.choose")}
-                    <ChevronDown className="ed-onboarding__choose-icon" aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
-              <AnimatePresence initial={false}>
-                {choosable && expanded ? (
-                  <motion.div key="items" id={`ed-import-${source}`} className="ed-onboarding__items" {...collapse}>
-                    <ImportItems
-                      items={preview.items}
-                      counts={preview.counts}
-                      pick={pickOf(preview)}
-                      onChange={(next) => setPicks((current) => ({ ...current, [source]: next }))}
-                      more={preview.nextOffset === null ? null : { loading: paging.has(source), load: () => void loadMore(preview) }}
+      <div className="ed-onboarding__run">
+        <ul className="ed-rows ed-onboarding__sources" data-locked={running || undefined} inert={running}>
+          {SOURCES.map((source) => {
+            const preview = previews[source];
+            const counts = typeof preview === "object" ? Object.entries(preview.counts).filter(([, count]) => count > 0) : [];
+            const summary =
+              preview === "loading" || preview === undefined
+                ? t("services.loading")
+                : counts.length === 0
+                  ? t("onboarding.import.nothing")
+                  : counts.map(([kind, count]) => t(`services.imports.kind.${importKind(kind)}`, { count }));
+            const choosable = typeof preview === "object" && preview.totalItems > 0 && selected.has(source);
+            const expanded = choosable && open === source;
+            return (
+              <motion.li key={source} className="ed-onboarding__source" data-muted={counts.length === 0 || undefined} data-open={expanded || undefined} variants={rise}>
+                <div className="ed-onboarding__source-head">
+                  <label className="ed-check">
+                    <Checkbox
+                      checked={selected.has(source) && counts.length > 0}
+                      disabled={counts.length === 0}
+                      onChange={(event) => toggle(source, event.target.checked)}
                     />
-                  </motion.div>
-                ) : null}
-              </AnimatePresence>
-            </motion.li>
-          );
-        })}
-      </ul>
-      <ImportProgressLine total={total} running={running} />
+                    <span className="ed-row__main">
+                      <span className="ed-row__title">{t(`services.imports.from.${source}`)}</span>
+                      <span className="ed-row__meta ed-onboarding__counts">
+                        {typeof summary === "string" ? summary : summary.map((item) => <span key={item}>{item}</span>)}
+                      </span>
+                    </span>
+                  </label>
+                  {choosable ? (
+                    <button
+                      type="button"
+                      className="ed-onboarding__choose"
+                      aria-expanded={expanded}
+                      aria-controls={`ed-import-${source}`}
+                      onClick={() => setOpen(expanded ? null : source)}
+                    >
+                      {expanded ? t("onboarding.import.hide") : t("onboarding.import.choose")}
+                      <ChevronDown className="ed-onboarding__choose-icon" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+                <AnimatePresence initial={false}>
+                  {choosable && expanded ? (
+                    <motion.div key="items" id={`ed-import-${source}`} className="ed-onboarding__items" {...collapse}>
+                      <ImportItems
+                        items={preview.items}
+                        counts={preview.counts}
+                        pick={pickOf(preview)}
+                        onChange={(next) => setPicks((current) => ({ ...current, [source]: next }))}
+                        more={preview.nextOffset === null ? null : { loading: paging.has(source), load: () => void loadMore(preview) }}
+                      />
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
+              </motion.li>
+            );
+          })}
+        </ul>
+        <ImportProgressLine total={total} running={running} />
+      </div>
     </StepContent>
   );
 }
