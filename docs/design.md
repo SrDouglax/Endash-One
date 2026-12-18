@@ -96,7 +96,7 @@ Each animation is defined in the prototype. Every one starts from the idle line 
 ## Localization
 
 - The interface is localized from the start. Every piece of text goes through translation keys, never hardcoded.
-- The first languages are English and Brazilian Portuguese. The app follows the system language by default, and you can change it in settings.
+- The first languages are English, Spanish, Russian and Brazilian Portuguese. The app follows the system language by default, and you can change it in settings.
 - Dates, numbers, credits and durations are formatted for the chosen locale.
 - Messages the backend shows to people (errors, warnings, approval requests) are sent as keys with parameters and translated by the interface.
 - Plugins can ship their own translations.
