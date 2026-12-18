@@ -334,11 +334,13 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
       </ul>
     ) : null;
 
-  const time = (item: ConversationItem, className: string) => (
-    <time className={className} dateTime={new Date(item.at).toISOString()} title={format.absoluteTime(item.at)}>
-      {format.relativeTime(item.at, now)}
-    </time>
-  );
+  const labels = visible.map((item) => format.relativeTime(item.at, now));
+  const time = (item: ConversationItem, className: string, index: number) =>
+    index > 0 && labels[index] === labels[index - 1] ? null : (
+      <time className={className} dateTime={new Date(item.at).toISOString()} title={format.absoluteTime(item.at)}>
+        {labels[index]}
+      </time>
+    );
 
   if (all.length === 0 && !older && !streaming) {
     return (
@@ -352,7 +354,7 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
     <div className="ed-conversation" aria-busy={fetching.current || undefined}>
       {more ? <div ref={topRef} className="ed-conversation__more" aria-hidden="true" /> : null}
       <ol ref={listRef} className="ed-conversation__list">
-        {visible.map((item) => {
+        {visible.map((item, index) => {
           if (item.kind === "message" && item.counterpart?.kind === "user") {
             const mine = item.direction === "received";
             return (
@@ -360,7 +362,7 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
                 <span className="ed-visually-hidden">{mine ? t("app.you") : agent.name}</span>
                 {item.text ? mine ? <p className="ed-chat__text">{item.text}</p> : <Markdown text={item.text} className="ed-chat__text" /> : null}
                 {attachments(item)}
-                {time(item, "ed-chat__time")}
+                {time(item, "ed-chat__time", index)}
               </li>
             );
           }
@@ -374,7 +376,7 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
               <div className="ed-item__content">
                 <div className="ed-item__head">
                   <span className="ed-item__title">{title(item)}</span>
-                  {time(item, "ed-item__time")}
+                  {time(item, "ed-item__time", index)}
                 </div>
                 {hasBody(item) && item.text ? <Markdown text={item.text} className="ed-item__text" /> : null}
                 {attachments(item)}

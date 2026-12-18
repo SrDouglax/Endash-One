@@ -16,13 +16,13 @@ export class ReplyText {
 
   static plain(text: string): string {
     return text
-      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/```[\s\S]*?```/g, "")
       .replace(/`([^`]*)`/g, "$1")
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
       .replace(/^\s{0,3}(#{1,6}|>|[-*+]|\d+\.)\s+/gm, "")
       .replace(/(\*\*|__|\*|_|~~)(\S[^*_~]*?)\1/g, "$2")
       .replace(/[ \t]+/g, " ")
-      .replace(/\n{2,}/g, "\n")
+      .replace(/\n\s*\n+/g, "\n")
       .trim()
       .slice(-1200);
   }

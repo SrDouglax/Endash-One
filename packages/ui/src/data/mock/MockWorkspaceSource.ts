@@ -651,7 +651,10 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
         this.setState(agentId, "delegating", say("activity.briefing", { agent: target.name }));
         this.later(agentId, 900, () => {
           this.assign(agentId, target.id, say("activity.readingTask"), text);
-          this.reply(agentId, `I asked ${target.name} to take this on. I will report back when it is done.`);
+          this.reply(
+            agentId,
+            `I asked **${target.name}** to take this on.\n\n- Read the current \`checkout\` flow\n- Fix the tax step and run the tests\n\n\`\`\`ts\nconst total = subtotal + tax + shipping;\n\`\`\`\n\n> I will report back when it is done.\n\nNotes go in [the checkout doc](https://example.com/checkout).`,
+          );
           this.setState(agentId, "idle", null);
         });
         return;
@@ -661,7 +664,9 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
         const agent = this.agent(agentId);
         this.reply(
           agentId,
-          agent?.folder ? `Done. I checked ${agent.folder} and everything is in place.` : "Done. Tell me if you want me to go further.",
+          agent?.folder
+            ? `Done. I checked \`checkout/tax.ts\` and fixed the tax step.\n\n**What changed**\n\n- Taxes come from \`TaxTable\`, not the cart total\n- Shipping is rounded once, at the end\n\n\`\`\`ts\nconst total = subtotal + tax + shipping;\n\`\`\`\n\nDetails are in [the checkout notes](https://example.com/checkout).`
+            : "Done. Tell me if you want me to go further.",
         );
         this.setState(agentId, "done", null);
       });

@@ -19,7 +19,6 @@ export function Composer({ agentId, variant }: ComposerProps) {
   const { t, format } = useI18n();
   const { tokens } = useThemeSnapshot();
   const agent = useWorkspace((state) => state.agents[agentId]);
-  const permissionMode = useWorkspace((state) => state.permissionMode);
   const draft = useView((state) => state.drafts[agentId] ?? EMPTY_DRAFT);
   const sending = useView((state) => state.sending[agentId] === true);
   const { text, attachments } = draft;
@@ -182,15 +181,7 @@ export function Composer({ agentId, variant }: ComposerProps) {
             />
           </>
         ) : null}
-        {variant === "node" ? (
-          <span className="ed-composer__meta">
-            <span>{agent.model.name}</span>
-            <span aria-hidden="true" className="ed-dot" />
-            <span>{t(`permission.mode.${permissionMode}`)}</span>
-          </span>
-        ) : (
-          <span className="ed-composer__meta" />
-        )}
+        <span className="ed-composer__meta" />
         {busy ? (
           <IconButton
             icon={Square}

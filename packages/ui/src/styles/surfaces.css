@@ -554,7 +554,7 @@ button.ed-approval__name:hover span {
 
 .ed-conversation__list {
   display: grid;
-  gap: var(--ed-space-4);
+  gap: var(--ed-space-6);
 }
 
 .ed-empty {
@@ -569,11 +569,12 @@ button.ed-approval__name:hover span {
 }
 
 .ed-item__icon {
-  display: grid;
+  display: flex;
   flex: none;
-  place-items: center;
-  width: 24px;
-  height: 24px;
+  align-items: center;
+  justify-content: flex-start;
+  width: 16px;
+  height: 20px;
   border-radius: 0;
   background: transparent;
   color: var(--ed-color-text);
@@ -600,8 +601,8 @@ button.ed-approval__name:hover span {
 
 .ed-item__title {
   min-width: 0;
+  color: var(--ed-color-text-muted);
   font-size: var(--ed-type-size-small);
-  font-weight: var(--ed-type-weight-strong);
 }
 
 .ed-item__time {
@@ -611,6 +612,8 @@ button.ed-approval__name:hover span {
 }
 
 .ed-item__text {
+  color: var(--ed-color-text-muted);
+  font-size: var(--ed-type-size-small);
   overflow-wrap: anywhere;
   text-wrap: pretty;
 }
@@ -722,9 +725,14 @@ button.ed-approval__name:hover span {
   color: var(--ed-color-text-on-block);
 }
 
-.ed-composer--node .ed-icon-button.ed-button--primary {
+.ed-composer--node .ed-icon-button.ed-button--primary:not(:disabled) {
   background: var(--ed-color-text-on-block);
   color: var(--ed-color-block);
+}
+
+.ed-composer--node .ed-icon-button.ed-button--primary:disabled {
+  background: transparent;
+  color: color-mix(in srgb, var(--ed-color-text-on-block) 50%, transparent);
 }
 
 .ed-composer--node .ed-attachment {
@@ -1068,8 +1076,9 @@ button.ed-approval__name:hover span {
 
 .ed-chat {
   display: grid;
-  gap: 4px;
+  gap: var(--ed-space-2);
   min-width: 0;
+  margin-block: var(--ed-space-4);
   justify-items: start;
 }
 
@@ -1081,6 +1090,8 @@ button.ed-approval__name:hover span {
   min-width: 0;
   max-width: 100%;
   margin: 0;
+  color: var(--ed-color-text);
+  font-size: var(--ed-type-size-body);
   overflow-wrap: anywhere;
   text-wrap: pretty;
   line-height: 1.55;
@@ -1093,14 +1104,13 @@ button.ed-approval__name:hover span {
   white-space: pre-wrap;
 }
 
+.ed-chat[data-from="agent"] .ed-chat__text {
+  justify-self: stretch;
+}
+
 .ed-chat__time {
   color: var(--ed-color-text-subtle);
   font-size: var(--ed-type-size-caption);
-}
-
-.ed-chat + .ed-chat[data-from="agent"],
-.ed-chat[data-from="agent"] + .ed-chat[data-from="you"] {
-  margin-top: var(--ed-space-2);
 }
 
 .ed-md {
@@ -1128,7 +1138,15 @@ button.ed-approval__name:hover span {
 .ed-md ol {
   display: grid;
   gap: 4px;
-  padding-left: 1.4em;
+  padding-left: 1.25em;
+}
+
+.ed-md ul {
+  list-style: disc;
+}
+
+.ed-md ol {
+  list-style: decimal;
 }
 
 .ed-md li::marker {
