@@ -1,0 +1,273 @@
+import {
+  Download,
+  KeyRound,
+  LogIn,
+  Plug,
+  RefreshCw,
+  Trash,
+  type LucideIcon,
+} from "lucide-react";
+import { useId, useState, type FormEvent } from "react";
+import type { ProviderEntry, ProviderEntryKind, ProviderHealth } from "../../data/ProviderSource";
+import { BrandIcon } from "../../icons/BrandIcon";
+import { COMPANY_MARKS, HARNESS_MARKS, PROVIDER_MARKS, type BrandMark } from "../../icons/brandMarks";
+import { useI18n, useProviders, useRuntime } from "../../runtime/context";
+import { Button } from "../common/Button";
+import { Dialog } from "../common/Dialog";
+
+const GROUPS: readonly ProviderEntryKind[] = ["subscription", "acp", "apiKey"];
+
+const HEALTH_TONE: Readonly<Record<ProviderHealth, "ok" | "warn" | "danger" | "muted">> = {
+  ready: "ok",
+  needsLogin: "warn",
+  needsUpdate: "warn",
+  notInstalled: "muted",
+  needsKey: "muted",
+  unreachable: "danger",
+  checking: "muted",
+};
+
+type Confirmation = { readonly kind: "install" | "update"; readonly entry: ProviderEntry };
+
+export function markFor(entry: ProviderEntry): BrandMark | null {
+  if (entry.brand.kind === "provider") return PROVIDER_MARKS[entry.brand.id];
+  if (entry.brand.kind === "harness") return HARNESS_MARKS[entry.brand.id];
+  if (entry.brand.kind === "company") return COMPANY_MARKS[entry.brand.id];
+  return null;
+}
+
+export function ProvidersSection() {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const providers = useProviders((state) => state.providers);
+  const status = useProviders((state) => state.status);
+  const [confirming, setConfirming] = useState<Confirmation | null>(null);
+  const [keyFor, setKeyFor] = useState<string | null>(null);
+  const checking = providers.some((entry) => entry.operation === "detecting");
+
+  return (
+    <section className="ed-settings__section" aria-labelledby="ed-providers-title">
+      <header className="ed-settings__head">
+        <h3 id="ed-providers-title" className="ed-settings__title">
+          {t("providers.title")}
+        </h3>
+        <Button size="sm" icon={RefreshCw} busy={checking} onClick={() => void runtime.providers.detect()}>
+          {t("providers.action.refreshAll")}
+        </Button>
+      </header>
+      {status === "loading" ? <p className="ed-settings__note">{t("providers.health.checking")}</p> : null}
+      {GROUPS.map((group) => {
+        const entries = providers.filter((entry) => entry.kind === group);
+        if (entries.length === 0) return null;
+        return (
+          <div key={group} className="ed-providers__group">
+            <div className="ed-providers__group-head">
+              <h4 className="ed-providers__group-title">{t(`providers.group.${group}`)}</h4>
+              <p className="ed-providers__group-detail">{t(`providers.groupDetail.${group}`)}</p>
+            </div>
+            <ul className="ed-providers__list">
+              {entries.map((entry) => (
+                <ProviderRow
+                  key={entry.id}
+                  entry={entry}
+                  editingKey={keyFor === entry.id}
+                  onEditKey={(open) => setKeyFor(open ? entry.id : null)}
+                  onConfirm={setConfirming}
+                />
+              ))}
+            </ul>
+          </div>
+        );
+      })}
+      <ConfirmOperation confirmation={confirming} onClose={() => setConfirming(null)} />
+    </section>
+  );
+}
+
+interface ProviderRowProps {
+  readonly entry: ProviderEntry;
+  readonly editingKey: boolean;
+  readonly onEditKey: (open: boolean) => void;
+  readonly onConfirm: (confirmation: Confirmation) => void;
+}
+
+function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowProps) {
+  const runtime = useRuntime();
+  const { t, text, format } = useI18n();
+  const health: ProviderHealth = entry.operation === "detecting" ? "checking" : entry.health;
+  const busy = entry.operation !== null;
+  const mark = markFor(entry);
+  const details = [
+    entry.version ? t("providers.version", { version: entry.version }) : null,
+    entry.account ? text(entry.account) : null,
+    entry.keyHint ? t("providers.keyHint", { hint: entry.keyHint }) : null,
+    entry.health === "ready" || entry.health === "needsUpdate" ? t("providers.models", { count: entry.modelCount }) : null,
+  ].filter((value): value is string => Boolean(value));
+
+  const actions: { readonly id: string; readonly label: string; readonly icon: LucideIcon; readonly tone: "primary" | "secondary" | "ghost"; readonly run: () => void }[] = [];
+  if (entry.health === "notInstalled") actions.push({ id: "install", label: t("providers.action.install"), icon: Download, tone: "primary", run: () => onConfirm({ kind: "install", entry }) });
+  if (entry.health === "needsUpdate") actions.push({ id: "update", label: t("providers.action.update"), icon: Download, tone: "primary", run: () => onConfirm({ kind: "update", entry }) });
+  if (entry.health === "needsLogin") actions.push({ id: "login", label: t("providers.action.logIn"), icon: LogIn, tone: "primary", run: () => void runtime.providers.logIn(entry.id) });
+  if (entry.kind === "apiKey") {
+    actions.push({
+      id: "key",
+      label: entry.keyHint ? t("providers.action.replaceKey") : t("providers.action.addKey"),
+      icon: KeyRound,
+      tone: entry.keyHint ? "ghost" : "primary",
+      run: () => onEditKey(!editingKey),
+    });
+    if (entry.keyHint) actions.push({ id: "remove", label: t("providers.action.removeKey"), icon: Trash, tone: "ghost", run: () => void runtime.providers.removeApiKey(entry.id) });
+  }
+  if (entry.health === "unreachable") actions.push({ id: "retry", label: t("providers.action.retry"), icon: RefreshCw, tone: "secondary", run: () => void runtime.providers.detect(entry.id) });
+
+  return (
+    <li className="ed-provider" data-health={health} aria-busy={busy || undefined}>
+      <span className="ed-provider__mark">
+        {mark ? <BrandIcon mark={mark} size={24} /> : <Plug className="ed-provider__generic" aria-hidden="true" />}
+      </span>
+      <div className="ed-provider__body">
+        <div className="ed-provider__line">
+          <span className="ed-provider__name">{entry.name}</span>
+          <span className="ed-chip" data-tone={HEALTH_TONE[health]}>
+            <span className="ed-chip__dot" aria-hidden="true" />
+            {t(`providers.health.${health}`)}
+          </span>
+        </div>
+        {details.length > 0 ? <p className="ed-provider__details">{details.join(" · ")}</p> : null}
+        {entry.health === "needsUpdate" && entry.latestVersion ? (
+          <p className="ed-provider__details">{t("providers.updateTo", { version: entry.latestVersion })}</p>
+        ) : null}
+        {entry.message ? <p className="ed-provider__message">{text(entry.message)}</p> : null}
+        {entry.operation && entry.operation !== "detecting" ? (
+          <p className="ed-provider__progress" role="status">
+            <span className="ed-provider__spinner" aria-hidden="true" />
+            {t(`providers.operation.${entry.operation}`)}
+          </p>
+        ) : null}
+        {entry.checkedAt && !busy ? (
+          <p className="ed-provider__checked" title={format.absoluteTime(entry.checkedAt)}>
+            {t("providers.checked", { time: format.relativeTime(entry.checkedAt) })}
+          </p>
+        ) : null}
+        {editingKey ? <KeyForm entry={entry} onDone={() => onEditKey(false)} /> : null}
+      </div>
+      <div className="ed-provider__actions">
+        {actions.map((action) => (
+          <Button
+            key={action.id}
+            size="sm"
+            tone={action.tone}
+            icon={action.icon}
+            disabled={busy}
+            aria-expanded={action.id === "key" ? editingKey : undefined}
+            onClick={action.run}
+          >
+            {action.label}
+          </Button>
+        ))}
+      </div>
+    </li>
+  );
+}
+
+function KeyForm({ entry, onDone }: { readonly entry: ProviderEntry; readonly onDone: () => void }) {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const [key, setKey] = useState("");
+  const [baseUrl, setBaseUrl] = useState(entry.baseUrl ?? "");
+  const [busy, setBusy] = useState(false);
+  const keyId = useId();
+  const noteId = useId();
+  const needsBaseUrl = entry.brand.kind === "generic";
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!key.trim()) return;
+    setBusy(true);
+    const ok = await runtime.providers.setApiKey(entry.id, key, needsBaseUrl ? baseUrl.trim() : undefined);
+    setBusy(false);
+    if (ok) onDone();
+  };
+
+  return (
+    <form className="ed-keyform" onSubmit={submit}>
+      {needsBaseUrl ? (
+        <label className="ed-field">
+          <span className="ed-field__label">{t("providers.keyForm.baseUrl")}</span>
+          <input
+            className="ed-input ed-input--mono"
+            type="url"
+            value={baseUrl}
+            placeholder="https://"
+            onChange={(event) => setBaseUrl(event.target.value)}
+            spellCheck={false}
+          />
+        </label>
+      ) : null}
+      <label className="ed-field" htmlFor={keyId}>
+        <span className="ed-field__label">{t("providers.keyForm.label", { name: entry.name })}</span>
+      </label>
+      <div className="ed-keyform__row">
+        <input
+          id={keyId}
+          className="ed-input ed-input--mono"
+          type="password"
+          autoComplete="off"
+          spellCheck={false}
+          value={key}
+          placeholder={t("providers.keyForm.placeholder")}
+          aria-describedby={noteId}
+          onChange={(event) => setKey(event.target.value)}
+          autoFocus
+        />
+        <Button type="submit" tone="primary" size="sm" busy={busy} disabled={!key.trim()}>
+          {t("providers.keyForm.save")}
+        </Button>
+        <Button size="sm" tone="ghost" onClick={onDone}>
+          {t("providers.cancel")}
+        </Button>
+      </div>
+      <p id={noteId} className="ed-field__hint">
+        {t("providers.keyForm.note")}
+      </p>
+    </form>
+  );
+}
+
+function ConfirmOperation({ confirmation, onClose }: { readonly confirmation: Confirmation | null; readonly onClose: () => void }) {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const bodyId = useId();
+  const entry = confirmation?.entry;
+  const name = entry?.name ?? "";
+  const version = entry?.latestVersion ?? "";
+  const install = confirmation?.kind === "install";
+  return (
+    <Dialog
+      open={Boolean(confirmation)}
+      title={install ? t("providers.confirmInstall.title", { name }) : t("providers.confirmUpdate.title", { name, version })}
+      onClose={onClose}
+      role="alertdialog"
+      describedBy={bodyId}
+    >
+      <p id={bodyId} className="ed-dialog__body">
+        {install ? t("providers.confirmInstall.body", { name }) : t("providers.confirmUpdate.body", { name })}
+      </p>
+      <div className="ed-dialog__actions">
+        <Button tone="ghost" onClick={onClose} autoFocus>
+          {t("providers.cancel")}
+        </Button>
+        <Button
+          tone="primary"
+          icon={Download}
+          onClick={() => {
+            if (entry) void (install ? runtime.providers.install(entry.id) : runtime.providers.update(entry.id));
+            onClose();
+          }}
+        >
+          {install ? t("providers.confirmInstall.confirm") : t("providers.confirmUpdate.confirm")}
+        </Button>
+      </div>
+    </Dialog>
+  );
+}

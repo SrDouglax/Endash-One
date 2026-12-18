@@ -1,0 +1,307 @@
+import { createStore, type StoreApi } from "zustand/vanilla";
+import type { WorkspaceEvent } from "../data/events";
+import type {
+  Agent,
+  AgentId,
+  ApprovalRequest,
+  Attachment,
+  ConversationItem,
+  ConversationKind,
+  CreditLimit,
+  CreditPreset,
+  Link,
+  ModelOption,
+  Party,
+  PermissionMode,
+  WorkspaceSnapshot,
+} from "../data/types";
+
+export type WorkspaceStatus = "loading" | "ready" | "failed";
+
+export interface WorkspaceState {
+  readonly status: WorkspaceStatus;
+  readonly failure: string | null;
+  readonly sequence: number;
+  readonly mainAgentId: AgentId | null;
+  readonly agents: Readonly<Record<AgentId, Agent>>;
+  readonly agentOrder: readonly AgentId[];
+  readonly links: readonly Link[];
+  readonly conversation: Readonly<Record<AgentId, readonly ConversationItem[]>>;
+  readonly approvals: readonly ApprovalRequest[];
+  readonly permissionMode: PermissionMode;
+  readonly creditLimit: CreditLimit;
+  readonly models: readonly ModelOption[];
+  readonly creditPresets: readonly CreditPreset[];
+}
+
+interface ItemDraft {
+  readonly agentId: AgentId;
+  readonly direction: ConversationItem["direction"];
+  readonly kind: ConversationKind;
+  readonly counterpart: Party | null;
+  readonly text: string;
+  readonly attachments?: readonly Attachment[];
+}
+
+const EMPTY_STATE: WorkspaceState = {
+  status: "loading",
+  failure: null,
+  sequence: 0,
+  mainAgentId: null,
+  agents: {},
+  agentOrder: [],
+  links: [],
+  conversation: {},
+  approvals: [],
+  permissionMode: "readFreely",
+  creditLimit: { used: 0, limit: 0, window: "day" },
+  models: [],
+  creditPresets: [],
+};
+
+export class WorkspaceStore {
+  readonly api: StoreApi<WorkspaceState>;
+
+  constructor(initial: WorkspaceState = EMPTY_STATE) {
+    this.api = createStore<WorkspaceState>(() => initial);
+  }
+
+  get state(): WorkspaceState {
+    return this.api.getState();
+  }
+
+  markLoading(): void {
+    this.api.setState({ status: "loading", failure: null });
+  }
+
+  markFailed(reason: string): void {
+    this.api.setState({ status: "failed", failure: reason });
+  }
+
+  hydrate(snapshot: WorkspaceSnapshot): void {
+    const agents: Record<AgentId, Agent> = {};
+    for (const agent of snapshot.agents) agents[agent.id] = agent;
+    const conversation: Record<AgentId, ConversationItem[]> = {};
+    for (const item of snapshot.conversation) {
+      const list = conversation[item.agentId] ?? [];
+      list.push(item);
+      conversation[item.agentId] = list;
+    }
+    for (const list of Object.values(conversation)) list.sort((a, b) => a.at - b.at);
+    this.api.setState({
+      status: "ready",
+      failure: null,
+      sequence: snapshot.sequence,
+      mainAgentId: snapshot.mainAgentId,
+      agents,
+      agentOrder: snapshot.agents.map((agent) => agent.id),
+      links: [...snapshot.links],
+      conversation,
+      approvals: [...snapshot.approvals],
+      permissionMode: snapshot.permissionMode,
+      creditLimit: snapshot.creditLimit,
+      models: snapshot.models,
+      creditPresets: snapshot.creditPresets,
+    });
+  }
+
+  toSnapshot(): WorkspaceSnapshot {
+    const state = this.state;
+    return {
+      sequence: state.sequence,
+      mainAgentId: state.mainAgentId ?? "",
+      agents: state.agentOrder.map((id) => state.agents[id]).filter((agent): agent is Agent => Boolean(agent)),
+      links: state.links,
+      conversation: Object.values(state.conversation).flat(),
+      approvals: state.approvals,
+      permissionMode: state.permissionMode,
+      creditLimit: state.creditLimit,
+      models: state.models,
+      creditPresets: state.creditPresets,
+    };
+  }
+
+  apply(event: WorkspaceEvent): boolean {
+    if (event.sequence <= this.state.sequence) return false;
+    const next = this.reduce(this.state, event);
+    this.api.setState({ ...next, sequence: event.sequence });
+    return true;
+  }
+
+  private reduce(state: WorkspaceState, event: WorkspaceEvent): WorkspaceState {
+    switch (event.type) {
+      case "agentCreated": {
+        const items: ItemDraft[] = [];
+        if (event.by.kind === "agent") {
+          items.push({
+            agentId: event.by.id,
+            direction: "sent",
+            kind: "createAgent",
+            counterpart: { kind: "agent", id: event.agent.id },
+            text: event.agent.name,
+          });
+          items.push({
+            agentId: event.agent.id,
+            direction: "received",
+            kind: "createAgent",
+            counterpart: { kind: "agent", id: event.by.id },
+            text: event.agent.name,
+          });
+        }
+        return this.withItems(
+          {
+            ...state,
+            agents: { ...state.agents, [event.agent.id]: event.agent },
+            agentOrder: state.agentOrder.includes(event.agent.id)
+              ? state.agentOrder
+              : [...state.agentOrder, event.agent.id],
+          },
+          event,
+          items,
+        );
+      }
+      case "taskSent":
+        return this.withExchange(state, event, "sendTask", event.from, event.to, event.text);
+      case "resultReturned":
+        return this.withExchange(state, event, "returnResult", event.from, event.to, event.text);
+      case "questionAsked":
+        return this.withExchange(state, event, "askParent", event.from, event.to, event.text);
+      case "consulted": {
+        const withLink = this.ensureLink(state, event.from, event.to);
+        return this.withExchange(withLink, event, "consult", event.from, event.to, event.text);
+      }
+      case "messageSent": {
+        const items: ItemDraft[] = [];
+        if (event.from.kind === "agent") {
+          items.push({
+            agentId: event.from.id,
+            direction: "sent",
+            kind: "message",
+            counterpart: event.to,
+            text: event.text,
+            attachments: event.attachments,
+          });
+        }
+        if (event.to.kind === "agent") {
+          items.push({
+            agentId: event.to.id,
+            direction: "received",
+            kind: "message",
+            counterpart: event.from,
+            text: event.text,
+            attachments: event.attachments,
+          });
+        }
+        return this.withItems(state, event, items);
+      }
+      case "stateChanged": {
+        const agent = state.agents[event.agentId];
+        if (!agent) return state;
+        const updated = {
+          ...state,
+          agents: { ...state.agents, [agent.id]: { ...agent, state: event.state, activity: event.activity } },
+        };
+        if (event.cause !== "stoppedByYou") return updated;
+        return this.withItems(updated, event, [
+          { agentId: agent.id, direction: "received", kind: "stopped", counterpart: { kind: "user" }, text: "" },
+        ]);
+      }
+      case "creditChanged": {
+        const agent = state.agents[event.agentId];
+        if (!agent) return state;
+        return {
+          ...state,
+          agents: {
+            ...state.agents,
+            [agent.id]: { ...agent, credit: event.credit, contextUsage: event.contextUsage },
+          },
+        };
+      }
+      case "creditLimitChanged":
+        return { ...state, creditLimit: event.creditLimit };
+      case "approvalRequested":
+        if (state.approvals.some((approval) => approval.id === event.approval.id)) return state;
+        return { ...state, approvals: [...state.approvals, event.approval] };
+      case "approvalResolved": {
+        const approval = state.approvals.find((candidate) => candidate.id === event.approvalId);
+        if (!approval) return state;
+        const remaining = state.approvals.filter((candidate) => candidate.id !== event.approvalId);
+        return this.withItems({ ...state, approvals: remaining }, event, [
+          {
+            agentId: approval.agentId,
+            direction: "received",
+            kind: event.decision,
+            counterpart: { kind: "user" },
+            text: approval.subject,
+          },
+        ]);
+      }
+      case "noticeRaised":
+        return state;
+      case "linkCreated":
+        if (state.links.some((link) => link.id === event.link.id)) return state;
+        return { ...state, links: [...state.links, event.link] };
+      case "agentDeleted": {
+        const removed = new Set(event.agentIds);
+        const agents: Record<AgentId, Agent> = {};
+        for (const [id, agent] of Object.entries(state.agents)) {
+          if (!removed.has(id)) agents[id] = agent;
+        }
+        const conversation: Record<AgentId, readonly ConversationItem[]> = {};
+        for (const [id, items] of Object.entries(state.conversation)) {
+          if (!removed.has(id)) conversation[id] = items;
+        }
+        return {
+          ...state,
+          agents,
+          conversation,
+          agentOrder: state.agentOrder.filter((id) => !removed.has(id)),
+          links: state.links.filter((link) => !removed.has(link.from) && !removed.has(link.to)),
+          approvals: state.approvals.filter((approval) => !removed.has(approval.agentId)),
+        };
+      }
+    }
+  }
+
+  private ensureLink(state: WorkspaceState, from: AgentId, to: AgentId): WorkspaceState {
+    const exists = state.links.some(
+      (link) => (link.from === from && link.to === to) || (link.from === to && link.to === from),
+    );
+    if (exists) return state;
+    return { ...state, links: [...state.links, { id: `link:${from}:${to}`, from, to }] };
+  }
+
+  private withExchange(
+    state: WorkspaceState,
+    event: WorkspaceEvent,
+    kind: ConversationKind,
+    from: AgentId,
+    to: AgentId,
+    text: string,
+  ): WorkspaceState {
+    return this.withItems(state, event, [
+      { agentId: from, direction: "sent", kind, counterpart: { kind: "agent", id: to }, text },
+      { agentId: to, direction: "received", kind, counterpart: { kind: "agent", id: from }, text },
+    ]);
+  }
+
+  private withItems(state: WorkspaceState, event: WorkspaceEvent, drafts: readonly ItemDraft[]): WorkspaceState {
+    if (drafts.length === 0) return state;
+    const conversation: Record<AgentId, readonly ConversationItem[]> = { ...state.conversation };
+    for (const draft of drafts) {
+      if (!state.agents[draft.agentId]) continue;
+      const item: ConversationItem = {
+        id: `${event.sequence}:${draft.agentId}:${draft.direction}`,
+        agentId: draft.agentId,
+        direction: draft.direction,
+        kind: draft.kind,
+        counterpart: draft.counterpart,
+        text: draft.text,
+        attachments: draft.attachments ?? [],
+        at: event.at,
+      };
+      conversation[draft.agentId] = [...(conversation[draft.agentId] ?? []), item];
+    }
+    return { ...state, conversation };
+  }
+}
