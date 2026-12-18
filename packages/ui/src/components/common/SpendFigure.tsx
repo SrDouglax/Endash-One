@@ -34,6 +34,7 @@ export function SpendFigure({ agent, className }: { readonly agent: Agent; reado
   const spend = describeSpend(agent, t, format);
   const view = SpendView.of(agent);
   if (!spend.amount) return null;
+  const amount = spend.budget && view.figure()?.unit === "tokens" ? format.compact(view.spent) : spend.amount;
   return (
     <span
       className={["ed-spend", className].filter(Boolean).join(" ")}
@@ -42,7 +43,7 @@ export function SpendFigure({ agent, className }: { readonly agent: Agent; reado
       data-closed={view.closed || undefined}
       title={spend.label ?? undefined}
     >
-      <span className="ed-spend__amount">{spend.amount}</span>
+      <span className="ed-spend__amount">{amount}</span>
       {spend.budget ? <span className="ed-spend__budget">/ {spend.budget}</span> : null}
     </span>
   );

@@ -63,6 +63,7 @@ export function CanvasMenu() {
           key="menu"
           ref={ref}
           className="ed-popover ed-canvas-menu"
+          data-kind={menu.kind}
           style={{ left: position?.left ?? menu.screen.x, top: position?.top ?? menu.screen.y, visibility: position ? "visible" : "hidden" }}
           initial={{ opacity: 0, scale: 0.97, y: -4 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}

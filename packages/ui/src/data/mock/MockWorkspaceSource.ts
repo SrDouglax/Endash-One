@@ -347,8 +347,8 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
           parentId: "storefront",
           modelId: "claude-haiku-4-5",
           folder: "~/projects/shop/web/e2e",
-          budget: 0.5,
-          spent: 0.42,
+          budget: 1_000_000,
+          spent: 840_000,
           state: "usingTool",
           activity: say("activity.runningTests"),
           contextUsage: 0.71,
@@ -410,7 +410,7 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
           parentId: MAIN_ID,
           modelId: "gemini-2-5-pro",
           folder: "~/projects/shop/docs",
-          budget: 0.5,
+          budget: 1_000_000,
           spent: 0,
         }),
       });
@@ -464,7 +464,7 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
           parentId: "api",
           modelId: "deepseek-v3",
           folder: "~/projects/shop/api/prisma",
-          budget: 0.1,
+          budget: 200_000,
           spent: 0,
         }),
       });
