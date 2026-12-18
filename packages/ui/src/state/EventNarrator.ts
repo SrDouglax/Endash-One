@@ -44,3 +44,5 @@ export class EventNarrator {
     return party.kind === "user" ? this.i18n.t("app.you") : name(party.id);
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

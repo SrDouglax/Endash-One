@@ -118,3 +118,5 @@ export class AgentGraph {
       .filter((agent): agent is Agent => Boolean(agent && AgentGraph.isBusy(agent)));
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

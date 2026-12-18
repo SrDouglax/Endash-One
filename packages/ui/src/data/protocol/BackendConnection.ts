@@ -215,3 +215,5 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
     return new WorkspaceCommandError({ key: "connection.failed", params: { reason: fallback }, fallback });
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

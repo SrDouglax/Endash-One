@@ -142,3 +142,5 @@ export class ProtocolPreferences implements OnboardingProgressStore, FavoriteMod
       .catch(() => undefined);
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

@@ -284,3 +284,5 @@ export class ViewStore {
     this.timers.add(handle);
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

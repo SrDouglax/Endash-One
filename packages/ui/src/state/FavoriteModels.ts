@@ -58,3 +58,5 @@ export class FavoriteModels {
     for (const listener of this.listeners) listener();
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

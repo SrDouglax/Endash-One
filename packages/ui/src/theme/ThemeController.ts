@@ -97,3 +97,5 @@ export class ThemeController extends Observable {
     this.target.style.colorScheme = tokens.scheme;
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

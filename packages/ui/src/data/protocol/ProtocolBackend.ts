@@ -27,3 +27,5 @@ export class ProtocolBackend {
     this.connection.close();
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

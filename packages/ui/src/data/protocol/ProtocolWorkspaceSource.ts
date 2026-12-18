@@ -1061,3 +1061,5 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     return this.mirror.state.agents[agentId]?.name ?? agentId;
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

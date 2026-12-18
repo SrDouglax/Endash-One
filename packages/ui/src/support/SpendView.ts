@@ -76,3 +76,5 @@ export class SpendView {
     return this.spend.estimated;
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

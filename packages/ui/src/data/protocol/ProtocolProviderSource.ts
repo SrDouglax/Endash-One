@@ -337,3 +337,5 @@ export class ProtocolProviderSource implements ProviderSource {
     return { kind: "generic" };
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

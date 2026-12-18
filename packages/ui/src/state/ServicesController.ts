@@ -127,3 +127,5 @@ export class ServicesController {
     this.view.toast(this.i18n.t("toast.failed", { reason: this.describe(error) }), "danger", 5200);
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

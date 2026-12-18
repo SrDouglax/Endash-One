@@ -836,3 +836,5 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
     return new Promise((resolve) => this.clock.after(ms, resolve));
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

@@ -242,3 +242,5 @@ export class WorkspaceController {
     return this.workspace.state.agents[agentId]?.name ?? this.i18n.t("app.removedAgent");
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

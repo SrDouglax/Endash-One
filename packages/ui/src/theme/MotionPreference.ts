@@ -59,3 +59,5 @@ export class MotionPreference extends Observable {
     target.dataset.motion = this.snapshotValue.reduced ? "reduced" : "full";
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

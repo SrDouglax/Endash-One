@@ -11,3 +11,5 @@ export class MemoryOnboardingProgress implements OnboardingProgressStore {
     this.progress = progress;
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

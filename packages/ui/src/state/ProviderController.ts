@@ -114,3 +114,5 @@ export class ProviderController {
     return this.store.state.providers.find((entry) => entry.id === entryId)?.name ?? entryId;
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

@@ -23,3 +23,5 @@ export class MockWindowFrame extends Observable implements WindowFrame {
     this.notify();
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

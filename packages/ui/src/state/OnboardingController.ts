@@ -92,3 +92,5 @@ export class OnboardingController {
     void this.progress?.save({ step: this.state.step, completed: this.state.completed }).catch(() => undefined);
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

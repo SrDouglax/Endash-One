@@ -372,3 +372,5 @@ export class WorkspaceStore {
     return { ...state, conversation };
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

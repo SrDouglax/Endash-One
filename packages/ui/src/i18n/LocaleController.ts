@@ -87,3 +87,5 @@ export class LocaleController extends Observable {
     return FALLBACK_LOCALE;
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

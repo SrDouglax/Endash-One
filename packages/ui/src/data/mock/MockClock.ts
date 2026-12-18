@@ -38,3 +38,5 @@ export class MockClock {
     this.intervals.clear();
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

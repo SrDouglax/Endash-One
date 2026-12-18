@@ -98,3 +98,5 @@ export class WorkspaceCommandError extends Error implements LocalizedText {
     this.fallback = message.fallback ?? message.key;
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());

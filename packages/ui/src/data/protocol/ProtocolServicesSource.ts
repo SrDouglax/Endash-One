@@ -470,3 +470,5 @@ export class ProtocolServicesSource implements ServicesSource {
     if (topic) this.emit(topic);
   }
 }
+
+if (import.meta.hot) import.meta.hot.accept(() => window.location.reload());
