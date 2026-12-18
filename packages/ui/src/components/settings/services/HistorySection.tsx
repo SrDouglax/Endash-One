@@ -39,7 +39,7 @@ export function HistorySection() {
           {t("services.history.confirmBody", { description: target?.description ?? "" })}
         </p>
         <div className="ed-dialog__actions">
-          <Button tone="ghost" onClick={() => setTarget(null)} autoFocus>
+          <Button tone="ghost" onClick={() => setTarget(null)} data-autofocus="">
             {t("providers.cancel")}
           </Button>
           <Button

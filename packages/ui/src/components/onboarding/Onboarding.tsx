@@ -45,13 +45,13 @@ const TITLE: Variants = {
   shown: (sign: number) => ({ opacity: 1, x: 0, y: 0, transition: { duration: 0.42, ease: EASE_OUT, delay: sign === 0 ? INTRO.title : 0 } }),
 };
 
-export const INTRO = { mark: 0.1, cut: 0.22, title: 0.6, content: 0.7, footer: 0.8 } as const;
+export const INTRO = { mark: 0.1, cut: 0.22, title: 0.56, content: 0.66, footer: 0.76 } as const;
 
 const LOGO: Variants = {
   hidden: { opacity: 0, scale: 0.6 },
   shown: (sign: number) => {
     const delay = sign === 0 ? INTRO.mark : 0;
-    return { opacity: 1, scale: 1, transition: { ...SETTLE, delay, opacity: { duration: 0.06, delay } } };
+    return { opacity: 1, scale: 1, transition: { ...SETTLE, delay, opacity: { duration: 0.02, delay } } };
   },
 };
 
@@ -60,7 +60,7 @@ const FINISH: Variants = {
 };
 
 const FRAME: Variants = {
-  finish: { opacity: 0, y: -20, scale: 0.98, transition: { duration: 0.2, ease: EASE_IN } },
+  finish: { opacity: 0, y: -16, scale: 0.98, transition: { duration: 0.2, ease: EASE_IN_OUT } },
 };
 
 const DirectionContext = createContext(0);

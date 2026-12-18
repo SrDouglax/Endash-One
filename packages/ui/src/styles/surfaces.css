@@ -691,8 +691,8 @@ button.ed-approval__name:hover span {
 }
 
 .ed-composer:focus-within {
-  outline: 2px solid var(--ed-color-focus);
-  outline-offset: 1px;
+  outline: 1px solid var(--ed-color-focus);
+  outline-offset: 2px;
 }
 
 .ed-composer--node {
@@ -702,8 +702,9 @@ button.ed-approval__name:hover span {
 }
 
 .ed-composer--node:focus-within {
-  border-color: var(--ed-color-text-on-block);
-  outline-color: var(--ed-color-text-on-block);
+  border-color: color-mix(in srgb, var(--ed-color-text-on-block) 60%, transparent);
+  outline: 1px solid var(--ed-color-focus);
+  outline-offset: 2px;
 }
 
 .ed-composer--node .ed-composer__input::placeholder,
@@ -1076,9 +1077,20 @@ button.ed-approval__name:hover span {
   color: var(--ed-color-text-subtle);
 }
 
-.ed-import-group__more {
+.ed-import-group__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--ed-space-3);
+  min-height: 28px;
   margin: 2px 0 var(--ed-space-2) var(--ed-space-6);
-  padding: 4px 0;
+}
+
+.ed-import-group__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--ed-color-text-muted);
@@ -1087,8 +1099,28 @@ button.ed-approval__name:hover span {
   cursor: pointer;
 }
 
-.ed-import-group__more:hover {
+.ed-import-group__more:hover:not(:disabled) {
   color: var(--ed-color-text);
+}
+
+.ed-import-group__more:disabled {
+  cursor: default;
+}
+
+.ed-import-group__more-icon {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--ed-duration-micro) var(--ed-ease-out);
+}
+
+.ed-import-group__more[data-open] .ed-import-group__more-icon {
+  transform: rotate(180deg);
+}
+
+.ed-import-group__loaded {
+  color: var(--ed-color-text-subtle);
+  font-size: var(--ed-type-size-small);
+  font-variant-numeric: tabular-nums;
 }
 
 [data-motion="reduced"] .ed-import-group__chevron,
@@ -1155,4 +1187,16 @@ button.ed-approval__name:hover span {
   padding: 4px 0;
   color: var(--ed-color-text-subtle);
   font-size: var(--ed-type-size-small);
+}
+
+.ed-import-progress__cancel:disabled {
+  opacity: 0.6;
+}
+
+.ed-import-lock {
+  transition: opacity var(--ed-duration-micro) var(--ed-ease-out);
+}
+
+.ed-import-lock[data-locked] {
+  opacity: 0.5;
 }

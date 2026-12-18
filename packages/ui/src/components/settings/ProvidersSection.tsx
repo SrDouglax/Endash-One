@@ -367,7 +367,7 @@ function ConfirmOperation({ confirmation, onClose }: { readonly confirmation: Co
         {install ? t("providers.confirmInstall.body", { name }) : t("providers.confirmUpdate.body", { name })}
       </p>
       <div className="ed-dialog__actions">
-        <Button tone="ghost" onClick={onClose} autoFocus>
+        <Button tone="ghost" onClick={onClose} data-autofocus="">
           {t("providers.cancel")}
         </Button>
         <Button

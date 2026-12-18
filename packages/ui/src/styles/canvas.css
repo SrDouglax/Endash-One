@@ -485,14 +485,18 @@
   color: var(--ed-color-state-over-budget);
 }
 
-.ed-stage[data-arrive] .react-flow__edges {
+[data-arrive] .react-flow__edges {
   animation: ed-fade-in 280ms var(--ed-ease-out) 440ms both;
 }
 
-.ed-stage[data-arrive] .ed-approvals {
+[data-arrive] .ed-approvals {
   animation: ed-footer-in 320ms var(--ed-ease-out) 600ms both;
 }
 
-[data-motion="reduced"] .ed-stage[data-arrive] .ed-approvals {
+[data-motion="reduced"] [data-arrive] .ed-approvals {
   animation-name: ed-fade-in;
+}
+
+[data-arrive] .ed-topbar__side {
+  animation: ed-fade-in 320ms var(--ed-ease-out) 400ms both;
 }

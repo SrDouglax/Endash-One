@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import type { ImportProgress } from "../../../data/ServicesSource";
 import { Collapse } from "../../../motion/Collapse";
 import { useI18n, useRuntime } from "../../../runtime/context";
-import { Button } from "../../common/Button";
 
 const LIVE: ReadonlySet<ImportProgress["phase"]> = new Set(["started", "running"]);
 
@@ -50,9 +49,10 @@ export function ImportProgressLine({ total, running }: { readonly total: number;
       <div className="ed-import-progress" role="status">
         <div className="ed-import-progress__line">
           <span className="ed-import-progress__label">{t("services.imports.progress", { count: format.number(done), total: format.number(whole) })}</span>
-          <Button size="sm" tone="ghost" icon={X} busy={stopping} disabled={stopping || !progress} onClick={cancel}>
+          <button type="button" className="ed-import-group__more ed-import-progress__cancel" disabled={stopping || !progress} onClick={cancel}>
+            <X className="ed-import-group__more-icon" aria-hidden="true" />
             {t("services.imports.cancel")}
-          </Button>
+          </button>
         </div>
         <span className="ed-import-progress__track" aria-hidden="true">
           <span className="ed-import-progress__fill" style={{ transform: `scaleX(${ratio})` }} />

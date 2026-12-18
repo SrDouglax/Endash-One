@@ -136,15 +136,22 @@ function ImportGroup({
               ))}
             </ul>
             {long ? (
-              all && partial ? (
-                <button type="button" className="ed-import-group__more" disabled={more.loading} onClick={() => more.load()}>
-                  {more.loading ? t("services.imports.loadingMore") : t("services.imports.loadMore", { count: entries.length, total })}
-                </button>
-              ) : (
-                <button type="button" className="ed-import-group__more" onClick={() => (all ? setAll(false) : showMore())}>
-                  {all ? t("services.imports.showLess") : t("services.imports.showAll", { count: total })}
-                </button>
-              )
+              <div className="ed-import-group__foot">
+                {all && partial ? (
+                  <>
+                    <button type="button" className="ed-import-group__more" disabled={more.loading} onClick={() => more.load()}>
+                      {more.loading ? t("services.imports.loadingMore") : t("services.imports.loadMore")}
+                      <ChevronDown className="ed-import-group__more-icon" aria-hidden="true" />
+                    </button>
+                    <span className="ed-import-group__loaded">{t("services.imports.loaded", { count: format.number(entries.length), total: format.number(total) })}</span>
+                  </>
+                ) : (
+                  <button type="button" className="ed-import-group__more" data-open={all || undefined} onClick={() => (all ? setAll(false) : showMore())}>
+                    {all ? t("services.imports.showLess") : t("services.imports.showAll", { count: total })}
+                    <ChevronDown className="ed-import-group__more-icon" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
             ) : null}
           </motion.div>
         ) : null}

@@ -56,7 +56,6 @@ export function SettingsDialog() {
 
   return (
     <Dialog open={section !== null} title={t("settings.title")} onClose={close} size="lg" hideTitle>
-      <ApprovalStack placement="modal" />
       <div className="ed-settings">
         <nav className="ed-settings__nav">
           <p className="ed-settings__nav-title" aria-hidden="true">
@@ -95,6 +94,7 @@ export function SettingsDialog() {
         </div>
         <IconButton className="ed-settings__close" icon={X} label={t("settings.close")} onClick={close} tooltipSide="left" />
       </div>
+      <ApprovalStack placement="modal" />
     </Dialog>
   );
 }

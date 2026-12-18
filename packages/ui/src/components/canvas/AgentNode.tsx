@@ -99,8 +99,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
   const activity = agent.activity ? text(agent.activity) : null;
   const active = AgentGraph.isBusy(agent);
   const veiled = useOnboarding((state) => state.open);
-  const closedAt = useOnboarding((state) => state.closedAt);
-  const delay = useRef(veiled || performance.now() - closedAt < 700 ? arrival(data.isMain, data.depth) : 0).current;
+  const delay = useArrival() ? arrival(data.isMain, data.depth) : 0;
   const componentS = tokens.motion.durationComponent / 1000;
   const label = [
     agent.name,
@@ -287,7 +286,9 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
   const { tokens } = useThemeSnapshot();
   const flags = useNodeFlags(data.agentId);
   const onKeyDown = useNodeKeys(data.agentId, true);
+  const arriving = useArrival();
   if (!agent) return null;
+  const landing = arriving ? arrival(true, 0) : 0;
   const ratio = SpendView.of(agent).ratio;
   const stateLabel = t(`state.${agent.state}`);
   const activity = agent.activity ? text(agent.activity) : null;
@@ -315,9 +316,12 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
       onFocus={(event) => {
         if (event.target === event.currentTarget) runtime.view.focus(agent.id);
       }}
-      initial={{ opacity: 0, scale: 0.97 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
+      initial={{ opacity: 0, scale: 0.97, y: 8 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      transition={{
+        opacity: { duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut, delay: landing },
+        default: { ...SETTLE, delay: landing },
+      }}
     >
       <Handle id="in" type="target" position={Position.Top} className="ed-handle ed-handle--anchor" isConnectable={false} />
       <span className="ed-node__halo" aria-hidden="true" />
@@ -385,6 +389,12 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
 }
 
 export const MainNode = memo(MainNodeView);
+function useArrival(): boolean {
+  const veiled = useOnboarding((state) => state.open);
+  const closedAt = useOnboarding((state) => state.closedAt);
+  return useRef(veiled || performance.now() - closedAt < 700).current;
+}
+
 function arrival(main: boolean, depth: number): number {
   return main ? 0.34 : 0.34 + Math.max(1, Math.min(depth, 3)) * 0.07;
 }

@@ -19,7 +19,7 @@ export function DeleteDialog() {
         {t("deleteDialog.body", { name, count: descendants })}
       </p>
       <div className="ed-dialog__actions">
-        <Button tone="ghost" onClick={close} autoFocus>
+        <Button tone="ghost" onClick={close} data-autofocus="">
           {t("deleteDialog.cancel")}
         </Button>
         <Button

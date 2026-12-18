@@ -417,7 +417,7 @@
 
 .ed-mode:has(input:focus-visible) {
   outline: 2px solid var(--ed-color-focus);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .ed-mode input,
@@ -522,7 +522,7 @@
 }
 
 .ed-onboarding__footer[data-intro] > :not(.ed-onboarding__cut) {
-  animation: ed-footer-in 360ms var(--ed-ease-out) 800ms both;
+  animation: ed-footer-in 360ms var(--ed-ease-out) 760ms both;
 }
 
 [data-motion="reduced"] .ed-onboarding__footer[data-intro] > :not(.ed-onboarding__cut) {
@@ -534,4 +534,13 @@
     opacity: 0;
     transform: translateY(8px);
   }
+}
+
+.ed-onboarding__sources {
+  border-bottom: 0;
+  transition: opacity var(--ed-duration-micro) var(--ed-ease-out);
+}
+
+.ed-onboarding__sources[data-locked] {
+  opacity: 0.5;
 }

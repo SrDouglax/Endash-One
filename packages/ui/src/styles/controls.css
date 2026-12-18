@@ -314,6 +314,11 @@
   background: var(--ed-color-surface-hover);
 }
 
+.ed-select__option[aria-selected="true"] {
+  box-shadow: inset 2px 0 0 var(--ed-color-text);
+  color: var(--ed-color-text);
+}
+
 .ed-select__names {
   display: grid;
   min-width: 0;
@@ -490,6 +495,8 @@
 
 .ed-popover-anchor {
   position: relative;
+  display: flex;
+  align-items: center;
 }
 
 .ed-popover {
@@ -905,6 +912,11 @@
 
 .ed-language__option[data-active] {
   background: var(--ed-color-surface-hover);
+}
+
+.ed-language__option[aria-selected="true"] {
+  box-shadow: inset 2px 0 0 var(--ed-color-text);
+  color: var(--ed-color-text);
 }
 
 .ed-language__names {

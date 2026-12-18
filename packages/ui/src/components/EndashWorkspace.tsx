@@ -47,9 +47,9 @@ function WorkspaceShell() {
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "never"}>
       <ReactFlowProvider>
-        <div className="ed-shell">
+        <div className="ed-shell" data-arrive={arriving || undefined}>
           <TopBar />
-          <main className="ed-stage" data-arrive={arriving || undefined}>
+          <main className="ed-stage">
             {onboarding ? null : (
               <>
                 {status === "ready" ? <AgentCanvas /> : <StageState failed={status === "failed"} />}

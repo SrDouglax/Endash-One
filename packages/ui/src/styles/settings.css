@@ -604,7 +604,7 @@
 
 .ed-choice:has(input:focus-visible) {
   outline: 2px solid var(--ed-color-focus);
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .ed-choice input {

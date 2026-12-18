@@ -114,13 +114,15 @@ export function ImportsSection() {
           {counts.length === 0 ? (
             <p className="ed-settings__empty">{t("services.imports.nothing")}</p>
           ) : preview.report.totalItems > 0 && pick ? (
-            <ImportItems
-              items={preview.report.items}
-              counts={preview.report.counts}
-              pick={pick}
-              onChange={setPick}
-              more={preview.report.nextOffset === null ? null : { loading: paging, load: () => void loadMore() }}
-            />
+            <div className="ed-import-lock" data-locked={busy === "run" || undefined} inert={busy === "run"}>
+              <ImportItems
+                items={preview.report.items}
+                counts={preview.report.counts}
+                pick={pick}
+                onChange={setPick}
+                more={preview.report.nextOffset === null ? null : { loading: paging, load: () => void loadMore() }}
+              />
+            </div>
           ) : (
             <ul className="ed-facts">
               {counts.map(([kind, count]) => (

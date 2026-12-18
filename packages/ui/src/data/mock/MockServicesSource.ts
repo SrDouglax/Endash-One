@@ -52,6 +52,22 @@ const MOCK_IMPORTS: Readonly<Record<ImportSource, Readonly<Record<string, number
 
 const MOCK_PAGE = 24;
 
+const MOCK_TITLES: Readonly<Record<string, readonly string[]>> = {
+  memory: ["Preferências de código", "Convenções do repositório", "Como rodar os testes", "Decisões de arquitetura", "Glossário do produto", "Contatos do time"],
+  skill: ["revisar-pr", "gerar-changelog", "migrar-banco"],
+  configuration: ["config.toml"],
+  session: ["Corrigir login no checkout", "Refatorar o carrinho", "Investigar lentidão na busca", "Atualizar dependências", "Escrever testes do pagamento", "Revisar textos da landing"],
+  events: ["Deploy da API em produção", "Falha no build do app", "Revisão aprovada no checkout", "Migração do banco concluída", "Alerta de uso da Anthropic", "Novo pedido de aprovação"],
+};
+
+function mockTitle(kind: string, index: number): string {
+  const titles = MOCK_TITLES[kind];
+  if (!titles) return `${kind} ${index + 1}`;
+  const title = titles[index % titles.length] ?? kind;
+  const round = Math.floor(index / titles.length);
+  return round === 0 ? title : `${title} ${round + 1}`;
+}
+
 export interface MockServicesOptions {
   readonly clock?: MockClock;
   readonly onAgentMode?: (agentId: AgentId, mode: PermissionMode) => void;
@@ -302,7 +318,7 @@ export class MockServicesSource implements ServicesSource {
       Array.from({ length: count }, (_, index) => ({
         id: `${source}-${kind}-${index}`,
         kind,
-        name: kind === "instructions" ? "CLAUDE.md" : `${kind} ${index + 1}`,
+        name: kind === "instructions" ? "CLAUDE.md" : kind === "memory" ? `${mockTitle(kind, index)}.md` : mockTitle(kind, index),
         scope: index % 2 === 0 ? ("home" as const) : ("project" as const),
       })),
     );

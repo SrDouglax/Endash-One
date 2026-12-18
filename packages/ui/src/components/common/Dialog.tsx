@@ -24,7 +24,7 @@ export function Dialog({ open, title, onClose, children, size = "sm", role = "di
     if (open && !dialog.open) {
       returnRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       dialog.showModal();
-      if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
+      (dialog.querySelector<HTMLElement>("[data-autofocus]") ?? dialog).focus({ preventScroll: true });
     }
     if (!open && dialog.open) {
       dialog.close();

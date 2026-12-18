@@ -295,7 +295,7 @@ export function ImportStep() {
 
   return (
     <StepContent>
-      <ul className="ed-rows ed-onboarding__sources">
+      <ul className="ed-rows ed-onboarding__sources" data-locked={running || undefined} inert={running}>
         {SOURCES.map((source) => {
           const preview = previews[source];
           const counts = typeof preview === "object" ? Object.entries(preview.counts).filter(([, count]) => count > 0) : [];
@@ -362,10 +362,12 @@ export function PrivacyStep() {
   const runtime = useRuntime();
   const { t } = useI18n();
   const [enabled, setEnabled] = useState<boolean | null>(null);
+  const stored = useRef<boolean | null>(null);
 
   useEffect(() => {
     let live = true;
     void runtime.services.quiet((services) => services.telemetry()).then((status) => {
+      stored.current = status?.enabled ?? null;
       if (live) setEnabled(status?.enabled ?? true);
     });
     return () => {
@@ -374,10 +376,10 @@ export function PrivacyStep() {
   }, [runtime]);
 
   useStepCommit(async () => {
-    if (enabled === null) return true;
-    const status = await runtime.services.quiet((services) => services.telemetry());
-    if (status && status.enabled === enabled) return true;
-    return runtime.services.attempt((services) => services.setTelemetry(enabled));
+    if (enabled === null || enabled === stored.current) return true;
+    const saved = await runtime.services.attempt((services) => services.setTelemetry(enabled));
+    if (saved) stored.current = enabled;
+    return saved;
   });
 
   return (
