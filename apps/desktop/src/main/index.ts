@@ -1,3 +1,4 @@
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, dialog, Menu, Tray, nativeImage, type BrowserWindow } from 'electron'
 import { BackendSupervisor, SystemKeyring } from './backend.js'
@@ -180,6 +181,11 @@ class Desktop {
     this.window?.show()
     this.window?.focus()
   }
+}
+
+if (!app.isPackaged) {
+  app.setPath('userData', join(app.getPath('appData'), 'Endash One Dev'))
+  process.env.ENDASH_HOME ||= join(homedir(), '.endash-dev')
 }
 
 if (!app.requestSingleInstanceLock()) {
