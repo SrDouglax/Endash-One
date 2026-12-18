@@ -269,8 +269,13 @@
 }
 
 .ed-models__filters .ed-select {
-  width: auto;
+  flex: 0 1 220px;
   min-width: 180px;
+}
+
+.ed-select--row {
+  width: 220px;
+  max-width: 100%;
 }
 
 .ed-models__table-wrap {
@@ -488,6 +493,7 @@
 
 .ed-textarea {
   min-height: 88px;
+  padding: 10px 12px;
   resize: vertical;
   line-height: var(--ed-type-line-body);
 }
@@ -639,7 +645,7 @@
   height: 22px;
   border: 1.5px solid var(--ed-color-control-stroke);
   border-radius: 0;
-  background: var(--ed-color-surface-pressed);
+  background: var(--ed-color-surface-hover);
   transition:
     background-color var(--ed-duration-micro) var(--ed-ease-out),
     border-color var(--ed-duration-micro) var(--ed-ease-out);
@@ -647,10 +653,10 @@
 
 .ed-toggle__thumb {
   position: absolute;
-  top: 2.5px;
-  left: 2.5px;
-  width: 14px;
-  height: 14px;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
   border-radius: 0;
   background: var(--ed-color-text-muted);
   transition:

@@ -5,7 +5,7 @@ import { Checkbox } from "../../common/Checkbox";
 import { importKind } from "../../../data/importKinds";
 import type { ImportItem } from "../../../data/ServicesSource";
 import { useI18n } from "../../../runtime/context";
-import { EASE_IN_OUT } from "../../../motion/presets";
+import { useCollapse } from "../../../motion/Collapse";
 
 export interface ImportItemsProps {
   readonly items: readonly ImportItem[];
@@ -41,12 +41,6 @@ export function friendlyName(name: string, kind: string, when: (at: number) => s
   const title = words || bare;
   return title.charAt(0).toLocaleUpperCase() + title.slice(1);
 }
-
-export const REVEAL = {
-  initial: { height: 0, opacity: 0 },
-  animate: { height: "auto", opacity: 1, transition: { height: { duration: 0.32, ease: EASE_IN_OUT }, opacity: { duration: 0.2, delay: 0.1 } } },
-  exit: { height: 0, opacity: 0, transition: { height: { duration: 0.32, ease: EASE_IN_OUT }, opacity: { duration: 0.3, ease: EASE_IN_OUT } } },
-} as const;
 
 export function ImportItems({ items, selected, onChange }: ImportItemsProps) {
   const groups = new Map<string, ImportItem[]>();
@@ -85,6 +79,7 @@ function ImportGroup({
   const panel = useId();
   const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
+  const collapse = useCollapse();
   const ids = entries.map((entry) => entry.id);
   const chosen = ids.filter((value) => selected.has(value)).length;
   const group = importKind(kind);
@@ -110,7 +105,7 @@ function ImportGroup({
       </div>
       <AnimatePresence initial={false}>
         {open ? (
-          <motion.div key="items" id={panel} className="ed-import-group__panel" {...REVEAL}>
+          <motion.div key="items" id={panel} className="ed-import-group__panel" {...collapse}>
             <ul className="ed-import-group__items">
               {shown.map((entry) => (
                 <li key={entry.id}>

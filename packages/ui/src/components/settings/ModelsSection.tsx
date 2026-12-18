@@ -6,6 +6,7 @@ import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
 import { useI18n, useProviders, useRuntime } from "../../runtime/context";
 import { Button } from "../common/Button";
 import { catalogToPicker, matchesQuery } from "../models/pickerModels";
+import { Select } from "../common/Select";
 
 export function ModelsSection() {
   const runtime = useRuntime();
@@ -70,14 +71,13 @@ export function ModelsSection() {
         <label htmlFor={filterId} className="ed-visually-hidden">
           {t("models.provider")}
         </label>
-        <select id={filterId} className="ed-input ed-select" value={entryId} onChange={(event) => setEntryId(event.target.value)}>
-          <option value="all">{t("models.allProviders")}</option>
-          {sources.map((entry) => (
-            <option key={entry.id} value={entry.id}>
-              {providerName(entry, text)}
-            </option>
-          ))}
-        </select>
+        <Select
+          id={filterId}
+          className="ed-models__provider"
+          value={entryId}
+          options={[{ value: "all", label: t("models.allProviders") }, ...sources.map((entry) => ({ value: entry.id as string, label: providerName(entry, text) }))]}
+          onChange={setEntryId}
+        />
         <span id={countId} className="ed-settings__note" role="status">
           {t("models.count", { count: rows.length })}
         </span>

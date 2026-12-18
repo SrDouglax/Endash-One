@@ -5,19 +5,20 @@ import { AnimatePresence, motion, type Variants } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TrackMarker } from "../../motion/TrackMarker";
 import { useTrack } from "../../motion/useTrack";
-import { EASE_IN, EASE_OUT, rise } from "../../motion/presets";
+import { EASE_OUT, rise } from "../../motion/presets";
 import { importKind } from "../../data/importKinds";
 import type { ImportReport, ImportSource } from "../../data/ServicesSource";
 import type { PermissionMode } from "../../data/types";
 import { useI18n, useProviders, useRuntime, useWorkspace } from "../../runtime/context";
-import { Button } from "../common/Button";
 import { LanguagePicker } from "../common/LanguagePicker";
 import { ModelPicker } from "../models/ModelPicker";
 import { catalogToPicker } from "../models/pickerModels";
 import { ProviderGroups, ProvidersCheck } from "../settings/ProvidersSection";
-import { ImportItems, REVEAL as ACCORDION } from "../settings/services/ImportItems";
+import { ImportItems } from "../settings/services/ImportItems";
+import { Collapse, useCollapse } from "../../motion/Collapse";
 import { Toggle } from "../settings/services/kit";
 import { INTRO, useStepCommit, useStepDirection } from "./Onboarding";
+import { Select } from "../common/Select";
 
 const PERIODS = ["day", "month"] as const;
 const MODES: readonly PermissionMode[] = ["askEverything", "readFreely", "freeInFolder", "fullAccess"];
@@ -30,12 +31,6 @@ const CONTENT: Variants = {
     y: 0,
     transition: { duration: 0.34, ease: EASE_OUT, staggerChildren: 0.05, delayChildren: 0.06, delay: sign === 0 ? INTRO.content : 0 },
   }),
-};
-
-const REVEAL = {
-  initial: { opacity: 0, y: -6 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.24, ease: EASE_OUT } },
-  exit: { opacity: 0, y: -6, transition: { duration: 0.14, ease: EASE_IN } },
 };
 
 function StepContent({ children }: { readonly children: ReactNode }) {
@@ -158,26 +153,18 @@ export function PermissionsStep() {
           detail={t("onboarding.permissions.limitDetail")}
           onChange={setLimited}
         />
-        <AnimatePresence initial={false}>
-          {limited ? (
-            <motion.div className="ed-form__row" {...REVEAL}>
+        <Collapse open={limited}>
+          <div className="ed-form__row ed-onboarding__spend">
               <label className="ed-field">
                 <span className="ed-field__label">{t("onboarding.permissions.limitAmount")}</span>
                 <input className="ed-input" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
               </label>
               <label className="ed-field">
                 <span className="ed-field__label">{t("onboarding.permissions.limitPeriod")}</span>
-                <select className="ed-select" value={period} onChange={(event) => setPeriod(event.target.value as (typeof PERIODS)[number])}>
-                  {PERIODS.map((value) => (
-                    <option key={value} value={value}>
-                      {t(`onboarding.permissions.period.${value}`)}
-                    </option>
-                  ))}
-                </select>
+                <Select value={period} options={PERIODS.map((value) => ({ value, label: t(`onboarding.permissions.period.${value}`) }))} onChange={setPeriod} />
               </label>
-            </motion.div>
-          ) : null}
-        </AnimatePresence>
+          </div>
+        </Collapse>
       </motion.div>
     </StepContent>
   );
@@ -203,6 +190,7 @@ function previewOnce(runtime: ReturnType<typeof useRuntime>, source: ImportSourc
 export function ImportStep() {
   const runtime = useRuntime();
   const { t } = useI18n();
+  const collapse = useCollapse();
   const [previews, setPreviews] = useState<Readonly<Partial<Record<ImportSource, Preview>>>>({});
   const [chosen, setChosen] = useState<ReadonlySet<ImportSource> | null>(null);
   const [picks, setPicks] = useState<Readonly<Partial<Record<ImportSource, ReadonlySet<string>>>>>({});
@@ -295,7 +283,7 @@ export function ImportStep() {
               </div>
               <AnimatePresence initial={false}>
                 {choosable && expanded ? (
-                  <motion.div key="items" id={`ed-import-${source}`} className="ed-onboarding__items" {...ACCORDION}>
+                  <motion.div key="items" id={`ed-import-${source}`} className="ed-onboarding__items" {...collapse}>
                     <ImportItems
                       items={preview.items}
                       selected={picks[source] ?? new Set(preview.items.map((item) => item.id))}

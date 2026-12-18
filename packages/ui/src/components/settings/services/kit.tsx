@@ -6,6 +6,7 @@ import type { ServicesSource, ServicesTopic } from "../../../data/ServicesSource
 import type { AgentId } from "../../../data/types";
 import { useI18n, useRuntime, useWorkspace } from "../../../runtime/context";
 import { Button } from "../../common/Button";
+import { Select } from "../../common/Select";
 
 export interface ServiceData<T> {
   readonly data: T | null;
@@ -229,14 +230,11 @@ export function AgentSelect({
   return (
     <label className="ed-field">
       <span className="ed-field__label">{label}</span>
-      <select className="ed-select" value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
-        {allowAll ? <option value="">{allowAll}</option> : null}
-        {agents.map((agent) => (
-          <option key={agent.id} value={agent.id}>
-            {agent.name}
-          </option>
-        ))}
-      </select>
+      <Select
+        value={value ?? ""}
+        options={[...(allowAll ? [{ value: "", label: allowAll }] : []), ...agents.map((agent) => ({ value: agent.id as string, label: agent.name }))]}
+        onChange={(next) => onChange(next ? (next as AgentId) : null)}
+      />
     </label>
   );
 }

@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type K
 import type { LocalePreference } from "../../i18n/LocaleController";
 import { SUPPORTED_LOCALES, type LocaleInfo } from "../../i18n/locales";
 import { useI18n } from "../../runtime/context";
+import { scrollBounds } from "../../support/scrollBounds";
 
 interface LanguageOption {
   readonly value: LocalePreference;
@@ -19,19 +20,6 @@ export interface LanguagePickerProps {
   readonly onChange: (value: LocalePreference) => void;
   readonly label: string;
   readonly locales?: readonly LocaleInfo[];
-}
-
-function scrollBounds(element: HTMLElement | null): { top: number; bottom: number } {
-  let node = element?.parentElement ?? null;
-  while (node) {
-    const overflow = getComputedStyle(node).overflowY;
-    if (overflow === "auto" || overflow === "scroll") {
-      const rect = node.getBoundingClientRect();
-      return { top: rect.top, bottom: rect.bottom };
-    }
-    node = node.parentElement;
-  }
-  return { top: 0, bottom: window.innerHeight };
 }
 
 function fold(value: string): string {
@@ -188,9 +176,9 @@ export function LanguagePicker({ value, onChange, label, locales = SUPPORTED_LOC
         {open ? (
           <motion.div
             className="ed-language__popup"
-            initial={{ opacity: 0, y: placement === "top" ? 6 : -6, scale: 0.98 }}
-            animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.2, ease: EASE_OUT } }}
-            exit={{ opacity: 0, y: placement === "top" ? 4 : -4, scale: 0.98, transition: { duration: 0.12, ease: EASE_IN } }}
+            initial={{ opacity: 0, scaleY: 0.9 }}
+            animate={{ opacity: 1, scaleY: 1, transition: { opacity: { duration: 0.06, ease: EASE_OUT }, scaleY: { duration: 0.2, ease: EASE_OUT } } }}
+            exit={{ opacity: 0, scaleY: 0.96, transition: { duration: 0.1, ease: EASE_IN } }}
             style={{ transformOrigin: placement === "top" ? "50% 100%" : "50% 0%" }}
           >
             <div className="ed-language__search">

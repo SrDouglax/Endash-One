@@ -493,3 +493,18 @@
     margin-top: 0;
   }
 }
+
+.ed-onboarding__footer[data-intro] > :not(.ed-onboarding__cut) {
+  animation: ed-footer-in 360ms var(--ed-ease-out) 800ms both;
+}
+
+[data-motion="reduced"] .ed-onboarding__footer[data-intro] > :not(.ed-onboarding__cut) {
+  animation-name: ed-fade-in;
+}
+
+@keyframes ed-footer-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

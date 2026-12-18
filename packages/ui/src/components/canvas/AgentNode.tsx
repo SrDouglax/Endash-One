@@ -2,13 +2,13 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { ChevronDown, ChevronUp, Folder, Square } from "lucide-react";
 import { SETTLE, SNAP } from "../../motion/presets";
 import { motion } from "motion/react";
-import { memo, type KeyboardEvent } from "react";
+import { memo, useRef, type KeyboardEvent } from "react";
 import { useBottomAnchor } from "./useBottomAnchor";
 import type { Agent, AgentId } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
 import { TreeNavigator } from "../../layout/TreeNavigator";
-import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
+import { useI18n, useOnboarding, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import { SpendView } from "../../support/SpendView";
 import { SpendFigure, describeSpend } from "../common/SpendFigure";
@@ -98,6 +98,8 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
   const stateLabel = t(`state.${agent.state}`);
   const activity = agent.activity ? text(agent.activity) : null;
   const active = AgentGraph.isBusy(agent);
+  const veiled = useOnboarding((state) => state.open);
+  const delay = useRef(veiled).current ? arrival(data.isMain, data.depth) : 0;
   const componentS = tokens.motion.durationComponent / 1000;
   const label = [
     agent.name,
@@ -132,11 +134,20 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
       onKeyDown={onKeyDown}
       onFocus={() => runtime.view.focus(agent.id)}
       initial={{ opacity: 0, scale: data.isMain ? 0.86 : 0.92, y: data.isMain ? 0 : -8 }}
-      animate={data.departing ? { opacity: 0, scale: 0.92, y: -8 } : { opacity: 1, scale: 1, y: 0 }}
-      transition={
+      animate={
         data.departing
+          ? { opacity: 0, scale: 0.92, y: -8 }
+          : veiled
+            ? { opacity: 0, scale: data.isMain ? 0.86 : 0.92, y: data.isMain ? 0 : -8 }
+            : { opacity: 1, scale: 1, y: 0 }
+      }
+      transition={
+        data.departing || veiled
           ? { duration: componentS * 0.8, ease: tokens.motion.easeIn }
-          : { opacity: { duration: componentS, ease: tokens.motion.easeOut }, default: data.isMain ? SETTLE : SNAP }
+          : {
+              opacity: { duration: componentS, ease: tokens.motion.easeOut, delay },
+              default: { ...(data.isMain ? SETTLE : SNAP), delay },
+            }
       }
     >
       <Handle id="in" type="target" position={Position.Top} className="ed-handle ed-handle--anchor" isConnectable={false} />
@@ -373,5 +384,9 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
 }
 
 export const MainNode = memo(MainNodeView);
+function arrival(main: boolean, depth: number): number {
+  return main ? 0.22 : 0.34 + Math.min(depth, 3) * 0.06;
+}
+
 export const AgentNode = memo(AgentNodeView);
 export const CompactNode = memo(CompactNodeView);

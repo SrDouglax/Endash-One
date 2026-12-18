@@ -6,6 +6,7 @@ import type { AgentId, BudgetPresetId, BudgetPresets, BudgetUnit, PermissionMode
 import { useI18n, useProviders, useRuntime, useWorkspace } from "../../../runtime/context";
 import { Button, IconButton } from "../../common/Button";
 import { AgentSelect, Empty, Group, Row, Rows, Section, ServiceStatus, Toggle, useAgentOptions, useServiceData } from "./kit";
+import { Select } from "../../common/Select";
 
 const MODES: readonly PermissionMode[] = ["askEverything", "readFreely", "freeInFolder", "fullAccess"];
 const KINDS: readonly PolicyRuleKind[] = ["folder", "command", "domain"];
@@ -78,18 +79,13 @@ function ModeGroup() {
               ) : null
             }
             actions={
-              <select
-                className="ed-select"
-                aria-label={t("services.core.modeFor", { name: agent.name })}
+              <Select
+                className="ed-select--row"
+                label={t("services.core.modeFor", { name: agent.name })}
                 value={modes[agent.id]?.permissionMode ?? "readFreely"}
-                onChange={(event) => change(agent.id, event.target.value as PermissionMode)}
-              >
-                {MODES.map((mode) => (
-                  <option key={mode} value={mode}>
-                    {t(`permission.mode.${mode}`)}
-                  </option>
-                ))}
-              </select>
+                options={MODES.map((mode) => ({ value: mode, label: t(`permission.mode.${mode}`) }))}
+                onChange={(mode) => change(agent.id, mode)}
+              />
             }
           />
         ))}
@@ -397,16 +393,11 @@ function PolicyGroup() {
           <div className="ed-form__row">
             <label className="ed-field">
               <span className="ed-field__label">{t("services.core.ruleKind")}</span>
-              <select className="ed-select" value={rule.kind} onChange={(event) => {
-                  const kind = event.target.value as PolicyRuleKind;
-                  setRule({ ...rule, kind, action: rule.action && ACTIONS[kind].includes(rule.action) ? rule.action : null });
-                }}>
-                {KINDS.map((kind) => (
-                  <option key={kind} value={kind}>
-                    {t(`services.core.kind.${kind}`)}
-                  </option>
-                ))}
-              </select>
+              <Select
+                value={rule.kind}
+                options={KINDS.map((kind) => ({ value: kind, label: t(`services.core.kind.${kind}`) }))}
+                onChange={(kind) => setRule({ ...rule, kind, action: rule.action && ACTIONS[kind].includes(rule.action) ? rule.action : null })}
+              />
             </label>
             <label className="ed-field ed-field--grow">
               <span className="ed-field__label">{t("services.core.ruleValue")}</span>
@@ -416,28 +407,22 @@ function PolicyGroup() {
           <div className="ed-form__row">
             <label className="ed-field">
               <span className="ed-field__label">{t("services.core.ruleAction")}</span>
-              <select
-                className="ed-select"
+              <Select
                 value={rule.action ?? ""}
-                onChange={(event) => setRule({ ...rule, action: (event.target.value || null) as PolicyAction | null })}
-              >
-                <option value="">{t("services.core.anyAction")}</option>
-                {ACTIONS[rule.kind].map((action) => (
-                  <option key={action} value={action}>
-                    {t(`services.core.action.${action}`)}
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: t("services.core.anyAction") },
+                  ...ACTIONS[rule.kind].map((action) => ({ value: action, label: t(`services.core.action.${action}`) })),
+                ]}
+                onChange={(action) => setRule({ ...rule, action: (action || null) as PolicyAction | null })}
+              />
             </label>
             <label className="ed-field">
               <span className="ed-field__label">{t("services.core.ruleDecision")}</span>
-              <select className="ed-select" value={rule.decision} onChange={(event) => setRule({ ...rule, decision: event.target.value as PolicyDecision })}>
-                {DECISIONS.map((decision) => (
-                  <option key={decision} value={decision}>
-                    {t(`services.core.decision.${decision}`)}
-                  </option>
-                ))}
-              </select>
+              <Select
+                value={rule.decision}
+                options={DECISIONS.map((decision) => ({ value: decision, label: t(`services.core.decision.${decision}`) }))}
+                onChange={(decision) => setRule({ ...rule, decision })}
+              />
             </label>
             <AgentSelect value={rule.agentId} label={t("services.core.ruleAgent")} allowAll={t("services.core.allAgents")} onChange={(agentId) => setRule({ ...rule, agentId })} />
           </div>

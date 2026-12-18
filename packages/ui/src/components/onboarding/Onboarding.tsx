@@ -45,19 +45,22 @@ const TITLE: Variants = {
   shown: (sign: number) => ({ opacity: 1, x: 0, y: 0, transition: { duration: 0.42, ease: EASE_OUT, delay: sign === 0 ? INTRO.title : 0 } }),
 };
 
-export const INTRO = { mark: 0.1, cut: 0.28, title: 0.6, content: 0.7, footer: 0.8 } as const;
+export const INTRO = { mark: 0.1, cut: 0.22, title: 0.6, content: 0.7, footer: 0.8 } as const;
 
 const LOGO: Variants = {
   hidden: { opacity: 0, scale: 0.6 },
-  shown: (sign: number) => ({ opacity: 1, scale: 1, transition: { ...SETTLE, delay: sign === 0 ? INTRO.mark : 0 } }),
+  shown: (sign: number) => {
+    const delay = sign === 0 ? INTRO.mark : 0;
+    return { opacity: 1, scale: 1, transition: { ...SETTLE, delay, opacity: { duration: 0.06, delay } } };
+  },
 };
 
 const FINISH: Variants = {
-  finish: { opacity: 0, transition: { duration: 0.46, ease: EASE_IN_OUT } },
+  finish: { opacity: 0, transition: { duration: 0.4, ease: EASE_IN_OUT, delay: 0.12 } },
 };
 
 const FRAME: Variants = {
-  finish: { opacity: 0, y: -28, scale: 0.97, transition: { duration: 0.32, ease: EASE_IN } },
+  finish: { opacity: 0, y: -20, scale: 0.98, transition: { duration: 0.24, ease: EASE_IN } },
 };
 
 const DirectionContext = createContext(0);
@@ -94,6 +97,7 @@ export function Onboarding() {
     first.current = false;
   }, []);
   const sign = first.current ? 0 : direction;
+  const [intro] = useState(() => step === "welcome");
   const bodyRef = useRef<HTMLDivElement>(null);
   const anchor = useCallback(() => {
     const body = bodyRef.current;
@@ -126,7 +130,7 @@ export function Onboarding() {
 
   return (
     <motion.div className="ed-onboarding" variants={FINISH} exit="finish">
-      <motion.div className="ed-onboarding__frame" variants={FRAME}>
+      <motion.div className="ed-onboarding__frame" variants={FRAME} exit="finish">
         <div className="ed-onboarding__top">
           <p className="ed-visually-hidden" aria-live="polite">
             {t("onboarding.progress", { step: index + 1, total: steps.length })}, {t(`onboarding.${step}.title`)}
@@ -154,11 +158,7 @@ export function Onboarding() {
             </motion.section>
           </AnimatePresence>
         </div>
-        <motion.footer
-          className="ed-onboarding__footer"
-          initial={sign === 0 ? { opacity: 0, y: 8 } : false}
-          animate={{ opacity: 1, y: 0, transition: { duration: 0.36, ease: EASE_OUT, delay: INTRO.footer } }}
-        >
+        <footer className="ed-onboarding__footer" data-intro={intro || undefined}>
           <span className="ed-onboarding__cut" aria-hidden="true" />
           <Button tone="ghost" icon={ArrowLeft} className="ed-onboarding__back" hidden={index === 0} onClick={() => runtime.onboarding.back()}>
             {t("onboarding.back")}
@@ -174,7 +174,7 @@ export function Onboarding() {
               {last ? t("onboarding.finish") : t("onboarding.continue")}
             </Button>
           </div>
-        </motion.footer>
+        </footer>
       </motion.div>
     </motion.div>
   );
