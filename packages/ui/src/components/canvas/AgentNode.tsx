@@ -1,5 +1,5 @@
-import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { ChevronDown, Folder, Square } from "lucide-react";
+import { Handle, Position, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
+import { ChevronDown, ChevronsDown, ChevronsUp, Folder, Square } from "lucide-react";
 import { EASE_IN, EASE_OUT, SETTLE, SNAP } from "../../motion/presets";
 import { AnimatePresence, motion } from "motion/react";
 import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
@@ -18,7 +18,7 @@ import { Composer } from "../composer/Composer";
 import { StatusLine } from "../status/StatusLine";
 import { useCanvasApi } from "./CanvasContext";
 import { NodeModelSwitch } from "./NodeModelSwitch";
-import { NodeReply, useLatestReply } from "./NodeReply";
+import { NodeReply, ReplyText, useLatestReply, useLatestReplySource } from "./NodeReply";
 import { ProviderCompanies } from "../../data/providerCompanies";
 
 export interface AgentNodeData extends Record<string, unknown> {
@@ -313,10 +313,12 @@ function MainNodeView({ data, positionAbsoluteY, dragging }: NodeProps<MainFlowN
   const flags = useNodeFlags(data.agentId);
   const onKeyDown = useNodeKeys(data.agentId, true);
   const arriving = useArrival();
-  const reply = useLatestReply(data.agentId);
+  const reply = useLatestReplySource(data.agentId);
   const press = useNodePress();
   const dropping = useLanding(Boolean(dragging));
   const [settled, setSettled] = useState(false);
+  const [replyOpen, setReplyOpen] = useState(false);
+  const keepTop = useTopRoom(anchorRef, tokens.motion.durationComponent);
   if (!agent) return null;
   const landing = arriving ? arrival(true, 0) : 0;
   const lift = dragging ? 1.008 : press.pressed ? 0.992 : 1;
@@ -334,7 +336,7 @@ function MainNodeView({ data, positionAbsoluteY, dragging }: NodeProps<MainFlowN
       data-approval={flags.pendingApprovals > 0 || undefined}
       data-connecting={flags.connecting ? (flags.connecting === agent.id ? "source" : "target") : undefined}
       role="treeitem"
-      aria-label={[agent.name, agent.model.name, activity ? `${stateLabel}, ${activity}` : stateLabel, reply].filter(Boolean).join(", ")}
+      aria-label={[agent.name, agent.model.name, activity ? `${stateLabel}, ${activity}` : stateLabel, ReplyText.plain(reply)].filter(Boolean).join(", ")}
       aria-level={1}
       aria-setsize={data.setSize}
       aria-posinset={data.posInSet}
@@ -376,7 +378,16 @@ function MainNodeView({ data, positionAbsoluteY, dragging }: NodeProps<MainFlowN
         <SpendFigure agent={agent} className="ed-node__credit" />
       </div>
       <NodeStatus state={agent.state} size="md" label={stateLabel} activity={activity} />
-      <LatestReply text={reply} follow />
+      <LatestReply
+        text={reply}
+        follow
+        open={replyOpen}
+        onToggle={() => {
+          if (!replyOpen) keepTop();
+          setReplyOpen(!replyOpen);
+        }}
+        toggleLabel={replyOpen ? t("node.collapseReply") : t("node.expandReply")}
+      />
       <div className="ed-node__composer nodrag nopan nowheel">
         <Composer agentId={agent.id} variant="node" />
       </div>
@@ -471,11 +482,41 @@ function useOverflowMark(text: string) {
   return ref;
 }
 
-function LatestReply({ text, follow = false }: { readonly text: string; readonly follow?: boolean }) {
+const REPLY_OPEN_LINES = 18;
+const TOP_ROOM = 24;
+
+function useTopRoom(anchorRef: { readonly current: HTMLElement | null }, duration: number) {
+  const flow = useReactFlow();
+  return () => {
+    const node = anchorRef.current;
+    const reply = node?.querySelector<HTMLElement>(".ed-node__reply");
+    const stage = node?.closest<HTMLElement>(".react-flow");
+    if (!node || !reply || !stage) return;
+    const zoom = node.getBoundingClientRect().height / Math.max(1, node.offsetHeight);
+    const line = Number.parseFloat(getComputedStyle(reply).lineHeight) || 0;
+    const growth = (Math.min(reply.scrollHeight, line * REPLY_OPEN_LINES) - reply.clientHeight) * zoom;
+    const shortfall = stage.getBoundingClientRect().top + TOP_ROOM - (node.getBoundingClientRect().top - growth);
+    if (growth <= 0 || shortfall <= 0) return;
+    const viewport = flow.getViewport();
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    void flow.setViewport({ ...viewport, y: viewport.y + shortfall }, { duration: reduced ? 0 : duration });
+  };
+}
+
+interface LatestReplyProps {
+  readonly text: string;
+  readonly follow?: boolean;
+  readonly open?: boolean;
+  readonly onToggle?: () => void;
+  readonly toggleLabel?: string;
+}
+
+function LatestReply({ text, follow = false, open = false, onToggle, toggleLabel }: LatestReplyProps) {
   const thread = useRef<ReplyThread | null>(null);
   thread.current ??= new ReplyThread();
   const key = thread.current.next(text);
   const overflowRef = useOverflowMark(text);
+  const Toggle = open ? ChevronsDown : ChevronsUp;
   return (
     <AnimatePresence initial={false} mode="popLayout">
       {text ? (
@@ -483,11 +524,28 @@ function LatestReply({ text, follow = false }: { readonly text: string; readonly
           key={key}
           ref={overflowRef}
           className="ed-node__latest"
+          data-open={open || undefined}
           initial={{ opacity: 0, y: 4 }}
           animate={{ opacity: 1, y: 0, transition: { duration: 0.22, ease: EASE_OUT, delay: 0.12 } }}
           exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_IN } }}
         >
           <NodeReply text={text} follow={follow} />
+          {onToggle ? (
+            <button
+              type="button"
+              className="ed-node__reply-toggle nodrag"
+              aria-label={toggleLabel}
+              aria-expanded={open}
+              data-tooltip={toggleLabel}
+              data-tooltip-side="left"
+              onClick={(event) => {
+                event.stopPropagation();
+                onToggle();
+              }}
+            >
+              <Toggle size={14} aria-hidden="true" />
+            </button>
+          ) : null}
         </motion.div>
       ) : null}
     </AnimatePresence>

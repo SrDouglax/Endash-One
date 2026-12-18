@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "re
 import { ACTION_STYLES } from "../../actions/actionCatalog";
 import type { Agent, ConversationItem, Party } from "../../data/types";
 import { withAgentNames } from "../../support/AgentNames";
+import { PanelWidth } from "../../support/PanelWidth";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
 import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
@@ -22,21 +23,98 @@ export function AgentPanel() {
   const selectedId = useView((state) => state.selectedAgentId);
   const agent = useWorkspace((state) => (selectedId ? state.agents[selectedId] : undefined));
   const { tokens } = useThemeSnapshot();
+  const [width, setWidth] = useState(() => PanelWidth.clamp(PanelWidth.load(), window.innerWidth));
+  useEffect(() => {
+    document.documentElement.style.setProperty("--ed-panel-width", `${width}px`);
+  }, [width]);
+  useEffect(() => {
+    const onResize = () => setWidth((current) => PanelWidth.clamp(current, window.innerWidth));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   return (
     <AnimatePresence>
       {agent ? (
         <motion.aside
           key="panel"
           className="ed-panel"
+          style={{ width }}
           initial={{ opacity: 0, x: 24 }}
           animate={{ opacity: 1, x: 0 }}
           exit={{ opacity: 0, x: 24, transition: { duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeIn } }}
           transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
         >
+          <PanelResizer width={width} onChange={setWidth} />
           <PanelContent agent={agent} />
         </motion.aside>
       ) : null}
     </AnimatePresence>
+  );
+}
+
+function PanelResizer({ width, onChange }: { readonly width: number; readonly onChange: (width: number) => void }) {
+  const { t } = useI18n();
+  const drag = useRef<{ readonly x: number; readonly width: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const latest = useRef(width);
+  latest.current = width;
+  const commit = (next: number) => {
+    const clamped = PanelWidth.clamp(next, window.innerWidth);
+    latest.current = clamped;
+    onChange(clamped);
+    PanelWidth.save(clamped);
+  };
+  useEffect(() => {
+    if (!dragging) return;
+    document.documentElement.dataset.resizing = "panel";
+    return () => {
+      delete document.documentElement.dataset.resizing;
+    };
+  }, [dragging]);
+  return (
+    <div
+      className="ed-panel__resize"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={t("panel.resize")}
+      aria-valuemin={PanelWidth.MIN}
+      aria-valuemax={PanelWidth.MAX}
+      aria-valuenow={width}
+      tabIndex={0}
+      data-dragging={dragging || undefined}
+      onPointerDown={(event) => {
+        if (event.button !== 0) return;
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { x: event.clientX, width };
+        setDragging(true);
+      }}
+      onPointerMove={(event) => {
+        if (!drag.current) return;
+        onChange(PanelWidth.clamp(drag.current.width + drag.current.x - event.clientX, window.innerWidth));
+      }}
+      onPointerUp={(event) => {
+        if (!drag.current) return;
+        commit(drag.current.width + drag.current.x - event.clientX);
+        drag.current = null;
+        setDragging(false);
+      }}
+      onPointerCancel={() => {
+        if (drag.current) commit(drag.current.width);
+        drag.current = null;
+        setDragging(false);
+      }}
+      onDoubleClick={() => commit(PanelWidth.DEFAULT)}
+      onKeyDown={(event) => {
+        const step = event.shiftKey ? PanelWidth.STEP * 4 : PanelWidth.STEP;
+        if (event.key === "ArrowLeft") commit(latest.current + step);
+        else if (event.key === "ArrowRight") commit(latest.current - step);
+        else if (event.key === "Home") commit(PanelWidth.MAX);
+        else if (event.key === "End") commit(PanelWidth.MIN);
+        else return;
+        event.preventDefault();
+      }}
+    />
   );
 }
 

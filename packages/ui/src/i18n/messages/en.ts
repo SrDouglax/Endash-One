@@ -76,6 +76,8 @@ export const en = {
     hidden: { one: "{count} hidden", other: "{count} hidden" },
     collapse: "Collapse branch",
     expand: "Expand branch",
+    expandReply: "Show the whole reply",
+    collapseReply: "Show less",
     stop: "Stop {name}",
     needsApproval: "Needs approval",
     folder: "folder {folder}",
@@ -138,6 +140,7 @@ export const en = {
     hint: "Enter to send, Shift and Enter for a new line",
   },
   panel: {
+    resize: "Resize sidebar",
     noModel: "No model",
     needsModel: "This agent's model is no longer available. Choose another to continue.",
     chooseModel: "Choose model",

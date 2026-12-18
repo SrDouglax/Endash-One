@@ -166,7 +166,7 @@
 }
 
 .ed-stage:has(.ed-panel) .ed-approvals {
-  transform: translateX(-408px);
+  transform: translateX(calc(-1 * var(--ed-panel-width, 408px)));
 }
 
 [data-motion="reduced"] .ed-stage .ed-approvals {
@@ -394,6 +394,49 @@ button.ed-approval__name:hover span {
   max-width: 100%;
   border-left: 2px solid var(--ed-color-border-strong);
   background: var(--ed-color-sidebar);
+}
+
+.ed-panel__resize {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: -6px;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.ed-panel__resize::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 4px;
+  width: 2px;
+  background: var(--ed-color-focus);
+  content: "";
+  opacity: 0;
+  transition: opacity var(--ed-duration-micro) var(--ed-ease-out);
+}
+
+.ed-panel__resize:hover::after,
+.ed-panel__resize[data-dragging]::after,
+.ed-panel__resize:focus-visible::after {
+  opacity: 1;
+}
+
+.ed-panel__resize:focus-visible {
+  outline: none;
+}
+
+:root[data-resizing="panel"],
+:root[data-resizing="panel"] * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+
+:root[data-resizing="panel"] .ed-stage .ed-approvals {
+  transition: none;
 }
 
 .ed-panel .ed-composer,

@@ -79,6 +79,8 @@ export const es = {
     hidden: { one: "{count} oculto", other: "{count} ocultos" },
     collapse: "Contraer rama",
     expand: "Expandir rama",
+    expandReply: "Ver la respuesta completa",
+    collapseReply: "Ver menos",
     stop: "Detener {name}",
     needsApproval: "Necesita aprobación",
     folder: "carpeta {folder}",
@@ -141,6 +143,7 @@ export const es = {
     hint: "Intro para enviar, Mayús e Intro para una nueva línea",
   },
   panel: {
+    resize: "Cambiar el ancho de la barra lateral",
     noModel: "Sin modelo",
     needsModel: "El modelo de este agente ya no está disponible. Elige otro para continuar.",
     chooseModel: "Elegir modelo",

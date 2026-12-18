@@ -154,7 +154,7 @@
 }
 
 .ed-stage:has(.ed-panel) .ed-fallback--stage {
-  padding-right: calc(408px + var(--ed-space-8));
+  padding-right: calc(var(--ed-panel-width, 408px) + var(--ed-space-8));
 }
 
 .ed-fallback--app .ed-fallback__title {

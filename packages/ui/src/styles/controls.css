@@ -729,11 +729,11 @@
 }
 
 .ed-root:has(.ed-stage > .ed-panel) {
-  --ed-toasts-clear: 408px;
+  --ed-toasts-clear: var(--ed-panel-width, 408px);
 }
 
 .ed-root:has(.ed-stage > .ed-panel):has(.ed-stage > .ed-approvals) {
-  --ed-toasts-clear: calc(408px + min(360px, 100%) + 2 * var(--ed-space-5));
+  --ed-toasts-clear: calc(var(--ed-panel-width, 408px) + min(360px, 100%) + 2 * var(--ed-space-5));
 }
 
 @media (max-width: 820px) {

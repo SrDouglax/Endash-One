@@ -79,6 +79,8 @@ export const ru = {
     hidden: { one: "{count} скрыт", few: "{count} скрыто", many: "{count} скрыто", other: "{count} скрыто" },
     collapse: "Свернуть ветку",
     expand: "Развернуть ветку",
+    expandReply: "Показать ответ целиком",
+    collapseReply: "Свернуть ответ",
     stop: "Остановить {name}",
     needsApproval: "Нужно одобрение",
     folder: "папка {folder}",
@@ -146,6 +148,7 @@ export const ru = {
     hint: "Enter отправляет, Shift и Enter переносят строку",
   },
   panel: {
+    resize: "Изменить ширину боковой панели",
     noModel: "Нет модели",
     needsModel: "Модель этого агента больше недоступна. Выберите другую, чтобы продолжить.",
     chooseModel: "Выбрать модель",

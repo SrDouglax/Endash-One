@@ -79,6 +79,8 @@ export const ptBR = {
     hidden: { one: "{count} oculto", other: "{count} ocultos" },
     collapse: "Recolher ramo",
     expand: "Expandir ramo",
+    expandReply: "Ver a resposta inteira",
+    collapseReply: "Ver menos",
     stop: "Parar {name}",
     needsApproval: "Precisa de aprovação",
     folder: "pasta {folder}",
@@ -141,6 +143,7 @@ export const ptBR = {
     hint: "Enter envia, Shift e Enter quebram a linha",
   },
   panel: {
+    resize: "Ajustar a largura da barra lateral",
     noModel: "Sem modelo",
     needsModel: "O modelo deste agente não está mais disponível. Escolha outro para continuar.",
     chooseModel: "Escolher modelo",

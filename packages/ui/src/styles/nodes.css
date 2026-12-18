@@ -65,10 +65,64 @@
 }
 
 .ed-node__latest {
+  position: relative;
   min-width: 0;
 }
 
-.ed-node__latest:not([data-overflow]) .ed-node__reply--follow {
+.ed-node--main .ed-node__status {
+  padding-right: var(--ed-space-8);
+}
+
+.ed-node__reply-toggle {
+  position: absolute;
+  top: -34px;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1.5px solid var(--ed-color-border);
+  border-radius: 0;
+  background: var(--ed-color-surface);
+  color: var(--ed-color-text-muted);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--ed-duration-micro) var(--ed-ease-out),
+    color var(--ed-duration-micro) var(--ed-ease-out),
+    border-color var(--ed-duration-micro) var(--ed-ease-out);
+}
+
+.ed-node__latest:is([data-overflow], [data-open]) .ed-node__reply-toggle {
+  pointer-events: auto;
+}
+
+.ed-node:hover .ed-node__latest:is([data-overflow], [data-open]) .ed-node__reply-toggle,
+.ed-node__reply-toggle:focus-visible {
+  opacity: 1;
+}
+
+.ed-node__reply-toggle:hover {
+  border-color: var(--ed-color-border-strong);
+  color: var(--ed-color-text);
+}
+
+.ed-node__reply-toggle:focus-visible {
+  outline: 2px solid var(--ed-color-focus);
+  outline-offset: 2px;
+}
+
+.ed-node__reply-toggle:active {
+  transform: scale(0.9);
+}
+
+.ed-node__latest[data-open] .ed-node__reply--follow {
+  max-height: calc(1.5em * 18);
+}
+
+.ed-node__latest:not([data-overflow]) .ed-node__reply--follow,
+.ed-node__reply--follow[data-top] {
   mask-image: none;
 }
 
@@ -224,15 +278,19 @@
 .ed-node__reply--follow {
   display: block;
   max-height: calc(1.5em * 4);
+  transition: max-height var(--ed-duration-component) var(--ed-ease-out);
   overflow-y: auto;
   scrollbar-width: none;
-  white-space: pre-wrap;
   -webkit-line-clamp: unset;
-  mask-image: linear-gradient(to bottom, transparent 0, #000 0.75em);
+  mask-image: linear-gradient(to bottom, transparent 0, rgb(0 0 0 / 0.35) 0.5em, #000 1.75em);
 }
 
 .ed-node__reply--follow::-webkit-scrollbar {
   display: none;
+}
+
+[data-motion="reduced"] .ed-node__reply--follow {
+  transition: none;
 }
 
 .ed-node[data-state="error"] .ed-node__state {
