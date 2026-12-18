@@ -1,3 +1,4 @@
+import { ProviderSetup } from '../providers/setup/service.js'
 import { BaseCore } from '../core/index.js'
 import { EncryptedVault, type Encryption } from '../core/vault.js'
 import { CreditPolicy } from '../core/limit.js'
@@ -16,6 +17,7 @@ import { Runtime } from './runtime.js'
 export class AIService {
   readonly core: BaseCore
   readonly runtime: Runtime
+  readonly setup: ProviderSetup
 
   constructor(home: Home, store: Store, events: EventBus, extensions: ExtensionService, encryption?: Encryption) {
     const { methods, registry, plugins, history } = extensions
@@ -25,26 +27,33 @@ export class AIService {
     const inbox = new Inbox(events)
     const vault = new EncryptedVault(store.credentials, encryption)
     this.core = new BaseCore(vault, history, permissions, inbox, limit)
-    const ledger = new Ledger(events, limit)
+    const providers = new Providers(events, vault)
+    this.setup = new ProviderSetup(home, providers, vault, events, methods, inbox)
+    const ledger = new Ledger(events, limit, this.setup.catalog)
     const runtime = new Runtime(graph, ledger, this.core, events, new ModelLoop(registry, ledger))
     this.runtime = runtime
-    const providers = new Providers(events, vault)
     plugins.registerBuiltin(providers)
     plugins.registerBuiltin(new BuiltinTools(home, this.core, (agentId, content) => {
       events.publish({ type: 'agent.suggestion', agentId, payload: { agentId, content } })
     }))
 
-    methods.register('providers.list', () => providers.list(registry))
+    methods.register('providers.list', () => providers.list(registry).map(provider => {
+      const ids = this.setup.catalog.ids(provider.id)
+      return ids.length ? { ...provider, models: ids } : provider
+    }))
     methods.register('providers.configure', config => {
       providers.configure(config)
+      this.setup.changed(config.id)
       return true
     })
     methods.register('providers.setKey', async ({ id, key }) => {
       await providers.key(id, key)
+      this.setup.changed(id)
       return true as const
     })
     methods.register('providers.deleteKey', async ({ id }) => {
       await providers.key(id)
+      this.setup.changed(id)
       return true as const
     })
     methods.register('agents.list', () => graph.list())

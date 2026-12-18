@@ -1,3 +1,4 @@
+import type { Catalog } from '../providers/setup/catalog.js'
 import { randomUUID } from 'node:crypto'
 import type { Agent, Balance, Preset, Usage } from '@endash/protocol'
 import type { EventBus } from '../events.js'
@@ -7,7 +8,7 @@ import { notice, Rejected } from './errors.js'
 export class Ledger {
   private readonly accounts = new Map<string, Balance>()
 
-  constructor(private readonly events: EventBus, readonly policy: CreditPolicy) {
+  constructor(private readonly events: EventBus, readonly policy: CreditPolicy, private readonly catalog: Catalog) {
     events.subscribe(0, e => {
       if (e.type === 'task.started') {
         const task = e.payload
@@ -78,7 +79,7 @@ export class Ledger {
     const { agentId } = this.get(taskId)
     const before = this.level(taskId)
     const { prices } = this.policy.settings
-    const rate = prices[provider + '/' + model] ?? prices[model] ?? prices[model.split('/').at(-1)!]
+    const rate = prices[provider + '/' + model] ?? this.catalog.price(provider, model) ?? prices[model] ?? prices[model.split('/').at(-1)!]
     let credits = 1 + usage.milliseconds / 60000
     let source: 'tokens' | 'reported' | 'estimate' = 'estimate'
     if (usage.usd !== undefined) {

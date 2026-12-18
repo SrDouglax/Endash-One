@@ -94,7 +94,7 @@ export class Runtime {
     const target = to ?? actor.parent
     if (!target) throw new Rejected('agent.noParent')
     const agent = this.graph.get(target)
-    if (['endash.providers.acp','endash.providers.codex'].includes(agent.provider)) {
+    if (['endash.providers.acp','endash.providers.codex','endash.providers.opencode','endash.providers.gemini'].includes(agent.provider)) {
       throw new Rejected('providers.readOnlyUnavailable')
     }
     return agent
@@ -175,11 +175,11 @@ export class Runtime {
       delta: text => {
         if (!signal.aborted) this.events.publish({ type: 'agent.delta', agentId, payload: { taskId, agentId, text } })
       },
-      authorize: async (action, target) => {
+      authorize: async (action, target, scope) => {
         if (readOnly) return false
         await wait()
         if (this.ledger.level(taskId) === 'overBudget' && action !== 'read') return false
-        const request = { action, target, agentId }
+        const request = { action, target, agentId, ...scope }
         const decision = this.core.permissions.check(request)
         if (decision !== 'ask') return decision === 'allow'
         this.graph.status(agentId, 'waiting')

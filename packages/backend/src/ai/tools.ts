@@ -17,7 +17,7 @@ const schemas = {
   read: z.strictObject({ path: text }),
   write: z.strictObject({ path: text, content: z.string() }),
   edit: z.strictObject({ path: text, before: text, after: z.string() }),
-  shell: z.strictObject({ command: text, cwd: text.optional() }),
+  shell: z.strictObject({ command: text, cwd: text.optional(), network: z.boolean().optional() }),
   delegate: z.strictObject({
     message: text, provider: text.optional(), model: text.optional(), childId: text.optional(),
     folder: text.optional(), depth: z.int().nonnegative().optional(), preset: z.enum(['small','medium','large']),
@@ -34,7 +34,7 @@ const descriptions: Record<Tool, string> = {
   read: 'Read a UTF-8 file. Relative paths use your folder. Sensitive locations require authorization.',
   write: 'Create or replace a UTF-8 file. Prefer edit for a targeted change. User layer changes are committed.',
   edit: 'Replace one exact, unique occurrence of before with after. Read first to check the original text.',
-  shell: 'Run a shell command in the isolated folder mounted at /work. Use cwd to narrow the folder. Choose a project subfolder when working from home. No network or host credentials.',
+  shell: 'Run a command in cwd, defaulting to your folder. Outside paths require permission. Request network explicitly for commands needing connectivity. Full access runs on the host. Protected application data stays restricted.',
   delegate: 'Give a child a focused task, model, remaining depth and credit preset. A credit estimates USD 0.01. At USD 2 per million input tokens, 5000 tokens cost one credit. Output can cost more. Reserve small for short lookups and large for longer work. A child can only narrow your folder, mode, depth and balance. Unspent credits return after the task. Reuse a child by childId.',
   askParent: 'Ask your direct parent for clarification. The response uses its existing context.',
   consult: 'Ask a connected agent for information only. Your task pays for its answer. It cannot take actions for you.',
@@ -69,7 +69,7 @@ export class BuiltinTools implements TrustedPlugin {
           if (!ctx || ctx.readOnly) throw new Rejected('permissions.denied')
           const data = schemas[name].parse(input)
           switch (name) {
-            case 'shell': return this.shell.run(String(input.command), ctx, typeof input.cwd === 'string' ? input.cwd : undefined)
+            case 'shell': return this.shell.run(String(input.command), ctx, typeof input.cwd === 'string' ? input.cwd : undefined, input.network === true)
             case 'delegate': return ctx.delegate(data)
             case 'askParent': return ctx.question(String(input.question))
             case 'consult': return ctx.question(String(input.question), String(input.to))

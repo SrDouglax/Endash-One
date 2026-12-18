@@ -1,15 +1,16 @@
 import { spawn } from 'node:child_process'
-import { accessSync, constants } from 'node:fs'
+import { accessSync, constants, statSync } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
 import { Rejected } from '../ai/errors.js'
 
 export function executable(name: string) {
-  for (const dir of (process.env.PATH ?? '').split(':')) {
+  const directories = isAbsolute(name) ? ['/'] : (process.env.PATH ?? '').split(':')
+  for (const dir of directories) {
     if (!isAbsolute(dir)) continue
     const file = isAbsolute(name) ? name : join(dir, name)
     try {
       accessSync(file, constants.X_OK)
-      return file
+      if (statSync(file).isFile()) return file
     } catch {}
   }
 }

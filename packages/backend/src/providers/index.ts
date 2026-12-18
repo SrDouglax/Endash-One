@@ -1,3 +1,4 @@
+import { locate, isHarness } from './setup/harnesses.js'
 import { isAbsolute } from 'node:path'
 import { defineManifest } from '@endash/plugin-sdk'
 import type { ProviderConfig, Result } from '@endash/protocol'
@@ -15,7 +16,7 @@ import { acp } from './acp.js'
 const adapters = { claude, codex, acp }
 const models = {
   openai: ['gpt-4.1-mini','gpt-5'], anthropic: ['claude-sonnet-4-5'], google: ['gemini-2.5-flash'],
-  openrouter: [], compatible: [], claude: ['sonnet'], codex: ['gpt-5.2-codex'], acp: [],
+  openrouter: [], compatible: [], opencode: [], gemini: [], claude: ['sonnet'], codex: ['gpt-5.2-codex'], acp: [],
 }
 const owner = 'endash.providers'
 
@@ -34,9 +35,13 @@ export class Providers implements TrustedPlugin {
     })
   }
 
-  private binary(name: string) {
+  config(id: string) {
+    return this.configs.get(id)
+  }
+
+  binary(name: string) {
     const custom = this.configs.get(owner + '.' + name)?.executable
-    return name === 'acp' ? custom && executable(custom) : executable(name)
+    return name === 'acp' ? custom && executable(custom) : locate(name)
   }
 
   activate(registry: Extensions) {
@@ -46,10 +51,12 @@ export class Providers implements TrustedPlugin {
       const id = owner + '.' + name
       registry.add('provider', { id, owner, declaration, invoke: async (input, _, ctx) => {
         if (!ctx) throw new Rejected('agent.contextRequired')
-        if (Object.hasOwn(adapters, name)) {
+        if (name === 'acp' || isHarness(name)) {
           const path = this.binary(name)
           if (!path) throw new Rejected('providers.notInstalled', { provider: name })
           const prompt = input.messages.map(m => JSON.stringify(m)).join('\n')
+          if (name === 'opencode') return acp(ctx, prompt, path, ['acp'])
+          if (name === 'gemini') return acp(ctx, prompt, path, ['--acp'])
           if (name === 'acp') return acp(ctx, prompt, path, this.configs.get(id)?.args)
           return adapters[name as 'claude' | 'codex'](ctx, prompt, path)
         }
@@ -64,11 +71,11 @@ export class Providers implements TrustedPlugin {
     return registry.list('provider').map(entry => {
       const { id, declaration } = entry
       const name = declaration.id
-      const harness = entry.owner === owner && Object.hasOwn(adapters, name)
+      const harness = entry.owner === owner && (name === 'acp' || isHarness(name))
       const limitations = harness ? ['externalTools','externalContext','reportedUsage','noDelegation'] : []
       if (harness && name === 'codex') limitations.push('readOnlySandbox', 'noConsultation')
       if (harness && name === 'claude') limitations.push('restrictedTools')
-      if (harness && name === 'acp') limitations.push('externalPermissions', 'noConsultation')
+      if (harness && ['opencode','gemini','acp'].includes(name)) limitations.push('externalPermissions', 'noConsultation')
       return {
         id, ...this.configs.get(id), models: declaration.models,
         kind: harness ? 'harness' : entry.owner === owner ? 'api' : 'plugin',
@@ -91,7 +98,7 @@ export class Providers implements TrustedPlugin {
 
   async key(id: string, key?: string) {
     const name = id.slice(owner.length + 1)
-    if (!id.startsWith(owner + '.') || !Object.hasOwn(models, name) || Object.hasOwn(adapters, name)) {
+    if (!id.startsWith(owner + '.') || !Object.hasOwn(models, name) || (name === 'acp' || isHarness(name))) {
       throw new Rejected('providers.invalidKeyTarget')
     }
     if (key) await this.vault.set(id, key)

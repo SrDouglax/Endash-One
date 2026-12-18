@@ -11,7 +11,7 @@ export interface Invocation {
   tools: ToolSet
   readOnly: boolean
   delta(text: string): void
-  authorize(action: PermissionRequest['action'], target: string): Promise<boolean>
+  authorize(action: PermissionRequest['action'], target: string, scope?: Pick<PermissionRequest, 'cwd' | 'network'>): Promise<boolean>
   activity(tool: string, id: string, done?: boolean): void
   wait(): Promise<void>
   delegate(input: Record<string, Json>): Promise<Json>

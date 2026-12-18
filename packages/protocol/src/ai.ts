@@ -22,7 +22,7 @@ const agent = options.extend({
 const link = obj({ from: id, to: id })
 const local = obj({ agentId: id, taskId: id })
 const message = local.extend({ role: z.enum(['user','assistant','tool']), content: z.string(), notice: notice.optional() })
-const request = target.extend({ action, target: text })
+const request = target.extend({ action, target: text, cwd: text.optional(), network: z.boolean().optional() })
 const approval = request.extend({ id, notice })
 const policy = obj({
   sensitive: z.array(text),

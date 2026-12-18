@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
-import type { Approval, PermissionRequest, Policy } from '@endash/protocol'
+import type { Approval, PermissionRequest, Policy, Notice } from '@endash/protocol'
 import type { Graph } from '../ai/graph.js'
 import { within } from '../ai/graph.js'
 import { notice, Rejected } from '../ai/errors.js'
@@ -23,10 +23,10 @@ const source = resolve(import.meta.dirname, '../../../..')
 
 export class PermissionEngine {
   policy: Policy = { sensitive: [...defaults.map(path => join(user, path)), '.env'], rules: [] }
-  private readonly protected: string[]
+  readonly protectedPaths: string[]
 
   constructor(private readonly graph: Graph, private readonly home: Home, private readonly events: EventBus) {
-    this.protected = [home.state,home.logs,join(home.app,'.git'),join(user,'.codex','auth.json'),
+    this.protectedPaths = [home.state,home.logs,join(home.app,'.git'),join(user,'.codex','auth.json'),
       join(user,'.claude','.credentials.json'),'/proc','/sys','/dev']
     events.subscribe(0, event => {
       if (event.type === 'permissions.changed') this.policy = event.payload
@@ -46,6 +46,26 @@ export class PermissionEngine {
       : path.split('/').some(part => part === value || part.startsWith(value + '.')))
   }
 
+  shellMask(agentId: string) {
+    const ids = new Set<string>()
+    let current: string | null = agentId
+    while (current) {
+      ids.add(current)
+      current = this.graph.get(current).parent
+    }
+    const blocked = new Set(this.protectedPaths)
+    const names = new Set(['.git'])
+    for (const value of this.policy.sensitive) {
+      if (value.includes('/')) blocked.add(this.absolute(value))
+      else names.add(value)
+    }
+    for (const rule of this.policy.rules) {
+      if (rule.kind !== 'folder' || rule.decision !== 'deny' || rule.agentId && !ids.has(rule.agentId)) continue
+      if (!rule.action || rule.action === 'write' || rule.action === 'read') blocked.add(this.absolute(rule.value))
+    }
+    return { blocked, names }
+  }
+
   check(request: PermissionRequest): 'allow' | 'ask' | 'deny' {
     let agent = this.graph.get(request.agentId)
     const file = request.action === 'read' || request.action === 'write'
@@ -59,11 +79,12 @@ export class PermissionEngine {
     return decision
   }
 
-  private decide({ agentId, action, target }: PermissionRequest): 'allow' | 'ask' | 'deny' {
+  private decide({ agentId, action, target, cwd, network }: PermissionRequest): 'allow' | 'ask' | 'deny' {
     const agent = this.graph.get(agentId)
     const file = action === 'write' || action === 'read'
-    const path = file ? canonical(resolve(agent.folder, target)) : agent.folder
-    if (file && this.protected.some(dir => within(dir, path))) return 'deny'
+    const path = file ? canonical(resolve(agent.folder, target)) : canonical(cwd ?? agent.folder)
+    if (cwd && this.protectedPaths.some(dir => within(dir, path))) return 'deny'
+    if (file && this.protectedPaths.some(dir => within(dir, path))) return 'deny'
     const layer = within(this.home.app, path)
     if (action === 'write' && !layer && (within(source, path) || within(dirname(this.home.app), path))) return 'deny'
     if (action === 'write' && layer && path.slice(this.home.app.length).split('/').includes('.git')) return 'deny'
@@ -75,11 +96,12 @@ export class PermissionEngine {
       if (rule.kind === 'command') return action === 'execute' &&
         (target === rule.value || (target.startsWith(rule.value + ' ') && !/[;&|<>$\x60\n]/.test(target)))
       if (action !== 'network') return false
+      if (network) return rule.decision === 'deny'
       const host = new URL(target.includes('://') ? target : 'https://' + target).hostname
       return host === rule.value || host.endsWith('.' + rule.value)
     })
     if (rules.some(r => r.decision === 'deny')) return 'deny'
-    if (agent.mode !== 'full' && file && this.sensitive(path)) return 'ask'
+    if (agent.mode !== 'full' && (file || cwd) && this.sensitive(path)) return 'ask'
     if (rules.some(r => r.decision === 'ask')) return 'ask'
     if (rules.length || agent.mode === 'full') return 'allow'
     if (agent.mode === 'folder' && !layer && action !== 'network' && within(agent.folder, path)) return 'allow'
@@ -107,10 +129,12 @@ export class Inbox {
     return [...this.requests.values()].map(item => item.approval)
   }
 
-  ask(request: PermissionRequest, signal: AbortSignal): Promise<boolean> {
+  ask(request: PermissionRequest, signal: AbortSignal, label?: Notice): Promise<boolean> {
     signal.throwIfAborted()
     const id = randomUUID()
-    const approval = { ...request, id, notice: notice('approval.' + request.action, { target: request.target }) }
+    const key = request.action === 'network' && request.network ? 'approval.shellNetwork' : 'approval.' + request.action
+    const params = { target: request.target, ...(request.cwd ? { cwd: request.cwd } : {}) }
+    const approval = { ...request, id, notice: label ?? notice(key, params) }
     return new Promise(resolve => {
       const abort = () => this.resolve(id, false)
       this.requests.set(id, { approval, settle: value => {
