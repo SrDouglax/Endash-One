@@ -201,7 +201,7 @@ export interface BudgetPresets {
 
 export const DEFAULT_PRESETS: BudgetPresets = {
   usd: { small: 0.1, medium: 0.5, large: 2 },
-  percent: { small: 1, medium: 5, large: 10 },
+  percent: { small: 10, medium: 25, large: 50 },
 };
 
 export const EMPTY_USAGE: UsageOverview = { providers: [], presets: DEFAULT_PRESETS, usdDay: null, usdMonth: null, paused: false };

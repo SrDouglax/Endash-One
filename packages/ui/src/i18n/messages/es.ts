@@ -551,7 +551,6 @@ export const es = {
       money: "Claves de API",
       noLimit: "Sin límite",
       planSilent: { one: "{names} no informa el uso del plan", other: "{names} no informan el uso del plan" },
-      planActivity: { one: "{name}, {count} turno en {time}", other: "{name}, {count} turnos en {time}" },
       planLimit: "Límite en %",
       planLimitFor: "Límite en % para {window}",
       plans: "Suscripciones",

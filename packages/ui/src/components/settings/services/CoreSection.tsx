@@ -129,6 +129,7 @@ function UsageGroup() {
   const { t, text, format } = useI18n();
   const entries = useProviders((state) => state.providers);
   const status = useServiceData(["usage"], (source) => source.usageStatus());
+  const live = useWorkspace((state) => state.usage);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
   const settings = status.data?.settings ?? null;
@@ -145,10 +146,11 @@ function UsageGroup() {
     const entry = entries.find((candidate) => candidate.id === provider);
     return entry ? providerName(entry, text) : provider;
   };
-  const plans = status.data.providers.filter((entry) => entry.kind === "plan");
+  const providers = live.providers.length > 0 ? live.providers : status.data.providers;
+  const plans = providers.filter((entry) => entry.kind === "plan");
   const measured = plans.filter((plan) => plan.windows.length > 0);
   const silent = plans.filter((plan) => plan.windows.length === 0);
-  const api = status.data.providers.filter((entry) => entry.kind === "api");
+  const api = providers.filter((entry) => entry.kind === "api");
   const today = api.reduce((sum, entry) => sum + (entry.day ?? 0), 0);
   const month = api.reduce((sum, entry) => sum + (entry.month ?? 0), 0);
 
@@ -185,7 +187,7 @@ function UsageGroup() {
           </Button>
         </div>
       ) : null}
-      <form className="ed-form" onSubmit={save}>
+      <form className="ed-form ed-usage-form" onSubmit={save}>
         {plans.length > 0 ? (
           <fieldset className="ed-form__set">
             <legend className="ed-form__legend">{t("services.core.plans")}</legend>
@@ -235,14 +237,9 @@ function UsageGroup() {
               );
             })}
             {silent.length > 0 ? (
-              <div className="ed-usage-plan__silent">
-                <p>{t("services.core.planSilent", { names: format.list(silent.map((plan) => nameOf(plan.provider))), count: silent.length })}</p>
-                {silent
-                  .filter((plan) => plan.turns > 0)
-                  .map((plan) => (
-                    <p key={plan.provider}>{t("services.core.planActivity", { name: nameOf(plan.provider), count: plan.turns, time: format.duration(plan.milliseconds) })}</p>
-                  ))}
-              </div>
+              <p className="ed-usage-plan__silent">
+                {t("services.core.planSilent", { names: format.list(silent.map((plan) => nameOf(plan.provider))), count: silent.length })}
+              </p>
             ) : null}
           </fieldset>
         ) : null}

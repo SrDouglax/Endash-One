@@ -598,7 +598,6 @@ export const ru = {
       money: "API-ключи",
       noLimit: "Без лимита",
       planSilent: { one: "{names} не сообщает использование плана", other: "{names} не сообщают использование плана" },
-      planActivity: { one: "{name}, {count} ход за {time}", few: "{name}, {count} хода за {time}", many: "{name}, {count} ходов за {time}", other: "{name}, {count} хода за {time}" },
       planLimit: "Лимит в %",
       planLimitFor: "Лимит в % для окна {window}",
       plans: "Подписки",

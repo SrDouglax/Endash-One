@@ -548,7 +548,6 @@ export const en = {
       money: "API keys",
       noLimit: "No limit",
       planSilent: { one: "{names} does not report plan usage", other: "{names} do not report plan usage" },
-      planActivity: { one: "{name}, {count} turn in {time}", other: "{name}, {count} turns in {time}" },
       planLimit: "Limit in %",
       planLimitFor: "Limit in % for {window}",
       plans: "Subscriptions",

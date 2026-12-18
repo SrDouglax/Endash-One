@@ -551,7 +551,6 @@ export const ptBR = {
       money: "Chaves de API",
       noLimit: "Sem limite",
       planSilent: { one: "{names} não informa o uso do plano", other: "{names} não informam o uso do plano" },
-      planActivity: { one: "{name}, {count} turno em {time}", other: "{name}, {count} turnos em {time}" },
       planLimit: "Limite em %",
       planLimitFor: "Limite em % para {window}",
       plans: "Assinaturas",
