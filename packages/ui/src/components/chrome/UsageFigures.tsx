@@ -86,13 +86,13 @@ export function UsageFigures() {
 function Rolling({ value }: { readonly value: string }) {
   return (
     <span className="ed-rolling">
-      <AnimatePresence mode="popLayout" initial={false}>
+      <AnimatePresence initial={false}>
         <motion.span
           key={value}
           className="ed-rolling__value"
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0, transition: { duration: 0.22, ease: EASE_OUT } }}
-          exit={{ opacity: 0, y: -6, transition: { duration: 0.14 } }}
+          initial={{ opacity: 0, y: "100%" }}
+          animate={{ opacity: 1, y: "0%", transition: { duration: 0.24, ease: EASE_OUT } }}
+          exit={{ opacity: 0, y: "-100%", transition: { duration: 0.16, ease: EASE_OUT } }}
         >
           {value}
         </motion.span>

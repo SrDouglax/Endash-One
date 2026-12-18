@@ -1,6 +1,8 @@
 import { ACTION_STYLES, tintEnvelope } from "../../actions/actionCatalog";
 import type { ActionKind } from "../../data/types";
 
+const BADGE_FLOOR = 0.4;
+
 export interface PulseView {
   readonly id: string;
   readonly kind: ActionKind;
@@ -92,7 +94,7 @@ export class RopeAnimator {
     }
     const latest = active[active.length - 1];
     const tint = latest ? tintEnvelope(latest.t) : 0;
-    if (this.badge) this.badge.style.opacity = tint.toFixed(3);
+    if (this.badge) this.badge.style.opacity = Math.max(0, (tint - BADGE_FLOOR) / (1 - BADGE_FLOOR)).toFixed(3);
     if (!this.reduced) {
       const color = latest ? ACTION_STYLES[latest.pulse.kind].color : "";
       this.line.style.stroke = `color-mix(in srgb, ${color} ${(tint * 100).toFixed(0)}%, var(--ed-color-edge))`;
