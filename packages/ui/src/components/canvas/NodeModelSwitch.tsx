@@ -90,12 +90,13 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
       close();
       return;
     }
+    const keyboard = popoverRef.current?.querySelector(":focus-visible") != null;
     setBusy(true);
     const done = await runtime.services.attempt((source) => source.setAgentModel(agent.id, modelId));
     setBusy(false);
     if (done) {
       close();
-      buttonRef.current?.focus();
+      if (keyboard) buttonRef.current?.focus();
     }
   };
 
@@ -125,7 +126,17 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
         }}
       >
         {agent.needsModel ? <CircleAlert className="ed-node__model-alert" aria-hidden="true" /> : null}
-        <span className="ed-node__model-name">{name}</span>
+        <AnimatePresence initial={false} mode="popLayout">
+          <motion.span
+            key={name}
+            className="ed-node__model-name"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: tokens.motion.easeOut } }}
+            exit={{ opacity: 0, y: -4, transition: { duration: 0.12, ease: tokens.motion.easeIn } }}
+          >
+            {name}
+          </motion.span>
+        </AnimatePresence>
         {agent.needsModel ? null : (
           <span className="ed-node__model-kind" title={connection}>
             {kind}
@@ -152,10 +163,11 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
               }
             }}
             data-side={side}
-            initial={{ opacity: 0, y: reduced ? 0 : side === "below" ? -4 : 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: reduced ? 0 : side === "below" ? -2 : 2, transition: { duration: 0.08, ease: tokens.motion.easeIn } }}
-            transition={{ opacity: { duration: 0.06, ease: tokens.motion.easeOut }, y: { duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut } }}
+            style={{ transformOrigin: side === "below" ? "16px 0px" : "16px 100%" }}
+            initial={{ opacity: 0, y: reduced ? 0 : side === "below" ? -6 : 6, scale: reduced ? 1 : 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: reduced ? 0 : side === "below" ? -3 : 3, scale: reduced ? 1 : 0.98, transition: { duration: 0.1, ease: tokens.motion.easeIn } }}
+            transition={{ opacity: { duration: 0.1, ease: tokens.motion.easeOut }, default: { duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut } }}
           >
             <ModelPicker label={t("node.changeModel")} hideLabel tall models={models} value={selected} onChange={(id) => void choose(id)} />
           </motion.div>
