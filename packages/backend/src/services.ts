@@ -17,6 +17,7 @@ export class Services {
   readonly memory: MemoryEngine
   readonly context: ContextManager
   readonly workspaces: Workspaces
+  readonly catalog: Catalog
   private readonly imports: Importers
   private readonly hub: Hub
   private readonly feedback: Feedback
@@ -35,6 +36,7 @@ export class Services {
     const memory = (this.memory = new MemoryEngine(home, events, registry, core.credentials, ledger))
     const context = (this.context = new ContextManager(graph, memory, events, catalog))
     this.workspaces = work
+    this.catalog = catalog
     const imports = (this.imports = new Importers(graph, events, registry, memory, work, home))
     const hub = (this.hub = new Hub(graph, core, registry, events, work.sandbox))
     const feedback = (this.feedback = new Feedback(home, events))

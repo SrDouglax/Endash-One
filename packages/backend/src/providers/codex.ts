@@ -58,7 +58,7 @@ export async function codex(
         model: ctx.agent.model,
         cwd: ctx.agent.folder,
         ephemeral: true,
-        developerInstructions: AgentStyle.text,
+        developerInstructions: AgentStyle.for(ctx.agent, ctx.readOnly),
         sandbox: writable ? 'workspace-write' : 'read-only',
         approvalPolicy,
         config: {

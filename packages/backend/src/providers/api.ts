@@ -31,7 +31,7 @@ export class ApiProvider {
   async run(ctx: Invocation, apiKey: string, baseURL?: string): Promise<Answer> {
     const stream = streamText({
       model: this.model(apiKey, ctx.agent.model, baseURL),
-      system: AgentStyle.text,
+      system: AgentStyle.for(ctx.agent, ctx.readOnly),
       messages: ctx.messages,
       tools: ctx.tools,
       toolChoice: ctx.decideBudget ? { type: 'tool', toolName: 'budgetdecision' } : undefined,

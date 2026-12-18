@@ -43,6 +43,7 @@ const schemas = {
   }),
   delegate: z.strictObject({
     message: text,
+    name: z.string().trim().min(1).max(40).optional(),
     provider: text.optional(),
     model: text.optional(),
     childId: text.optional(),
@@ -54,6 +55,7 @@ const schemas = {
   askParent: z.strictObject({ question: text }),
   consult: z.strictObject({ to: text, question: text }),
   connect: z.strictObject({ from: text, to: text }),
+  models: z.strictObject({ provider: text.optional(), query: z.string().max(80).optional() }),
   finish: z.strictObject({ answer: text }),
   deleteAgent: z.strictObject({ childId: text }),
   suggest: z.strictObject({ content: text }),
@@ -77,12 +79,14 @@ const descriptions: Record<Tool, string> = {
   shell:
     'Run a command in cwd, defaulting to your folder. Outside paths require permission. Request network explicitly for commands needing connectivity. Full access uses a protected host view. Default timeout is 120000 milliseconds. Protected application data stays restricted.',
   delegate:
-    'Delegate a focused task with a model, depth and preset. API budgets count tokens, input plus output. Reading a 5000 token file uses about 5000 tokens before output. Plan budgets are percentage points in each window of that subscription. A move from 40 to 42 uses two points. Never infer plan usage from tokens. Use small for lookups and larger presets for deeper work and review. Fixed presets reserve at most your remaining budget in the same unit and return the rest. Use unlimited only when the work truly needs your entire remaining budget, since the child shares your balance, warnings and finish signal without a separate cap. Without a matching parent budget only global limits apply. Narrow folders, mode and depth. Reuse a child by childId.',
+    'Delegate a focused task with a model, depth and preset. Give each new child a short name that says its role, since the user sees it on the canvas. API budgets count tokens, input plus output. Reading a 5000 token file uses about 5000 tokens before output. Plan budgets are percentage points in each window of that subscription. A move from 40 to 42 uses two points. Never infer plan usage from tokens. Use small for lookups and larger presets for deeper work and review. Fixed presets reserve at most your remaining budget in the same unit and return the rest. Use unlimited only when the work truly needs your entire remaining budget, since the child shares your balance, warnings and finish signal without a separate cap. Without a matching parent budget only global limits apply. Narrow folders, mode and depth. Reuse a child by childId.',
   askParent: 'Ask your direct parent for clarification. The response uses its existing context.',
   consult: 'Ask a connected agent for information only. Your task pays for its answer. It cannot take actions for you.',
   connect:
     'Connect two of your direct children by id so they can consult each other. Use it when they must share findings or coordinate.',
   finish: 'Return the final answer and end this task. Available even over budget.',
+  models:
+    'List models you can give a child, optionally for one provider or matching a query. To switch a child to another model, delegate to it again with its childId, provider and model.',
   deleteAgent:
     'Delete a finished delegated child only when you will not need it again. Canvas agents belong to the user.',
   suggest: 'Propose a protected setting change for the user to apply. This never applies the change.',
@@ -175,6 +179,10 @@ export class BuiltinTools implements TrustedPlugin {
               return ctx.question(String(input.question))
             case 'consult':
               return ctx.question(String(input.question), String(input.to))
+            case 'models':
+              return this.services.catalog
+                .search({ provider: typeof input.provider === 'string' ? input.provider : undefined, query: typeof input.query === 'string' ? input.query : '', limit: 40 })
+                .models.map(({ provider, id, name, contextSize }) => ({ provider, model: id, name, contextSize }))
             case 'connect':
               ctx.link(String(input.from), String(input.to))
               return true

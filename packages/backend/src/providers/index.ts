@@ -102,7 +102,7 @@ export class Providers implements TrustedPlugin {
             const path = this.binary(name)
             if (!path) throw new Rejected('providers.notInstalled', { provider: name })
             const lines = input.messages.map((m) => JSON.stringify(m))
-            const prompt = (name === 'codex' ? lines : [AgentStyle.message(), ...lines]).join('\n')
+            const prompt = (name === 'codex' ? lines : [AgentStyle.message(ctx.agent, ctx.readOnly), ...lines]).join('\n')
             const nativeCodexWrites =
               name === 'codex' && !ctx.readOnly && !ctx.mediatedBudget && this.workspaces.nativeCodexWrites(ctx.agent)
             const run = async (folder: string) => {

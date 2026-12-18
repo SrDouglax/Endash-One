@@ -43,6 +43,8 @@ export async function bridge(ctx: Invocation, registry: Extensions, workspaceToo
                   'askparent',
                   'consult',
                   'connect',
+                  'models',
+                  'deleteagent',
                   'compact',
                   'skills',
                   'skill',

@@ -362,8 +362,9 @@ export class Runtime {
           this.graph.status(agentId, 'thinking')
         }
       },
-      delegate: async (input) => {
-        const params = aiMethods['agents.delegate'].params.parse({ ...input, agentId })
+      delegate: async ({ name, ...input }) => {
+        const label = typeof name === 'string' && name.trim() ? { profile: { name: name.trim(), preset: input.preset } } : {}
+        const params = aiMethods['agents.delegate'].params.parse({ ...input, ...label, agentId })
         this.graph.status(agentId, 'delegating')
         const child = this.delegate(params, turn)
         const answer = await child.result
