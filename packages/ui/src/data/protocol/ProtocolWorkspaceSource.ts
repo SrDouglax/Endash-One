@@ -926,6 +926,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     if (task.query || task.parentAgent) return;
     this.flush(task, at);
     task.replied = true;
+    task.streamed = "";
     this.emit({ type: "messageSent", from: { kind: "agent", id: task.agentId }, to: { kind: "user" }, text: content, attachments: [] }, at);
   }
 

@@ -8,13 +8,13 @@ type Block =
   | { readonly kind: "list"; readonly ordered: boolean; readonly start: number; readonly items: readonly string[] }
   | { readonly kind: "rule" };
 
-const FENCE = /^\s{0,3}(```|~~~)\s*([\w+-]*)\s*$/;
-const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/;
+const FENCE = /^\s{0,3}(`{3,}|~{3,})\s*([\w+-]*)\s*$/;
+const HEADING = /^\s{0,3}(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/;
 const BULLET = /^\s{0,3}[-*+]\s+(.*)$/;
 const NUMBERED = /^\s{0,3}(\d{1,9})[.)]\s+(.*)$/;
 const QUOTE = /^\s{0,3}>\s?(.*)$/;
 const RULE = /^\s{0,3}([-*_])(\s*\1){2,}\s*$/;
-const INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\[([^\]]+)\]\(([^)\s]+)\)|(\*\*|__)(?=\S)([\s\S]*?\S)\5|(\*|_)(?=\S)([\s\S]*?\S)\7|~~(?=\S)([\s\S]*?\S)~~|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/;
+const INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|\[([^\]]+)\]\(([^)\s]+)\)|(\*\*|(?<!\w)__)(?=\S)([\s\S]*?\S)\5(?!(?<=_)\w)|(\*|(?<!\w)_)(?=\S)([\s\S]*?\S)\7(?!(?<=_)\w)|~~(?=\S)([\s\S]*?\S)~~|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])/;
 
 export class MarkdownParser {
   static blocks(source: string): Block[] {
@@ -27,7 +27,12 @@ export class MarkdownParser {
       if (fence) {
         const body: string[] = [];
         index += 1;
-        while (index < lines.length && !(lines[index] ?? "").trim().startsWith(fence[1] ?? "```")) {
+        const marker = fence[1] ?? "```";
+        const close = (candidate: string) => {
+          const bare = FENCE.exec(candidate);
+          return Boolean(bare && !bare[2] && bare[1]?.[0] === marker[0] && (bare[1]?.length ?? 0) >= marker.length);
+        };
+        while (index < lines.length && !close(lines[index] ?? "")) {
           body.push(lines[index] ?? "");
           index += 1;
         }

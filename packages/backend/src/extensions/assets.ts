@@ -76,9 +76,9 @@ export class Assets implements SkillRegistry {
             : loadSkill(realpathSync(join(root, folder)), 'SKILL.md', source)
           const removable = !folder.startsWith('.system')
           const skill = { ...loaded, enabled: !disabled.has(loaded.id), removable }
-          if (removable) this.folders.set(skill.id, join(root, folder))
           this.extensions.add('skill', { owner: 'files', id: skill.id, skill,
             declaration: { kind: 'skill', id: skill.id, folder } })
+          if (removable) this.folders.set(skill.id, join(root, folder))
         } catch {
           this.log.error('Invalid skill file')
         }

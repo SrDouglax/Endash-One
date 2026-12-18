@@ -143,7 +143,7 @@ export class Ledger {
     const values = t.spending.flatMap((row) =>
       t.unit === 'usd' && row.usd !== null
         ? [row.usd]
-        : t.unit === 'tokens' && row.tokens > 0
+        : t.unit === 'tokens' && row.tokens > 0 && !plans.has(row.provider)
           ? [row.tokens]
           : t.unit === 'percent' && row.provider === t.provider
           ? Object.values(row.percent)
