@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { BrowserWindow, ipcMain, net, protocol } from 'electron'
+import { BrowserWindow, ipcMain, net, protocol, type IpcMainInvokeEvent } from 'electron'
 import type { Connection } from '@endash/protocol'
 
 const development = import.meta.env.DEV && process.env.ELECTRON_RENDERER_URL
@@ -41,12 +41,24 @@ export function createWindow(connection: Connection) {
   })
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
   window.webContents.on('will-navigate', event => event.preventDefault())
-  ipcMain.handle('backend.connection', event => {
+  const trusted = (event: IpcMainInvokeEvent) => {
     if (event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame
       || event.senderFrame.url !== page) {
       throw new Error('Untrusted renderer')
     }
+  }
+  ipcMain.handle('backend.connection', event => {
+    trusted(event)
     return connection
+  })
+  ipcMain.handle('window.capture', async event => {
+    trusted(event)
+    const image = await window.webContents.capturePage()
+    const { width } = image.getSize()
+    const scaled = width > 1600 ? image.resize({ width: 1600, quality: 'good' }) : image
+    const encoded = scaled.toPNG().toString('base64')
+    if (encoded.length > 8_000_000) throw new Error('Screenshot too large')
+    return encoded
   })
   void window.loadURL(page)
   return window

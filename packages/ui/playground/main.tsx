@@ -1,15 +1,44 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { EndashWorkspace, MockProviderSource, MockWorkspaceSource, WorkspaceRuntime } from "../src";
+import {
+  EndashWorkspace,
+  I18n,
+  MockProviderSource,
+  MockServicesSource,
+  MockWorkspaceSource,
+  ProtocolBackend,
+  WorkspaceRuntime,
+} from "../src";
 import { StatusGallery } from "./StatusGallery";
 import "./playground.css";
 
 const params = new URLSearchParams(window.location.search);
 const speed = Number(params.get("speed") ?? "1") || 1;
 
-const providers = new MockProviderSource({ speed });
-const source = new MockWorkspaceSource({ speed, resolveModel: (modelId) => providers.modelOption(modelId) });
-const runtime = new WorkspaceRuntime({ source, providers });
+const i18n = new I18n();
+const backendUrl = params.get("backend");
+const token = params.get("token");
+
+function createRuntime(): WorkspaceRuntime {
+  if (backendUrl && token) {
+    const backend = new ProtocolBackend(
+      { url: backendUrl, token },
+      { label: (origin, index) => (origin === "main" ? i18n.t("agentLabel.main") : i18n.t("agentLabel.numbered", { index })) },
+    );
+    return new WorkspaceRuntime({
+      source: backend.workspace,
+      providers: backend.providers,
+      services: backend.services,
+      connection: backend.connection,
+      i18n,
+    });
+  }
+  const providers = new MockProviderSource({ speed });
+  const source = new MockWorkspaceSource({ speed, resolveModel: (modelId) => providers.modelOption(modelId) });
+  return new WorkspaceRuntime({ source, providers, services: new MockServicesSource(), i18n });
+}
+
+const runtime = createRuntime();
 const motion = params.get("motion");
 if (motion === "reduced" || motion === "full") runtime.motion.setChoice(motion);
 const theme = params.get("theme");

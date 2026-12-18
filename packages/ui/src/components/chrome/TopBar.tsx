@@ -1,8 +1,8 @@
-import { Inbox, OctagonX, PlugZap, Settings2, ShieldCheck } from "lucide-react";
+import { Inbox, OctagonX, Settings, Settings2, ShieldCheck, WifiOff } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useRef, useState } from "react";
 import { SUPPORTED_LOCALES, type LocaleCode } from "../../i18n/locales";
-import { useI18n, useMotionSnapshot, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
+import { useConnectionState, useI18n, useMotionSnapshot, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import type { ThemePreference } from "../../theme/ThemeController";
 import type { MotionChoice } from "../../theme/MotionPreference";
@@ -20,8 +20,11 @@ export function TopBar() {
   const limit = useWorkspace((state) => state.creditLimit);
   const inboxOpen = useView((state) => state.inboxOpen);
   const inboxRef = useRef<HTMLButtonElement>(null);
-  const ratio = limit.limit > 0 ? Math.min(1, limit.used / limit.limit) : 0;
-  const usage = t(`credit.usage.${limit.window}`, { used: format.credits(limit.used), limit: format.credits(limit.limit) });
+  const ratio = limit.limit !== null && limit.limit > 0 ? Math.min(1, limit.used / limit.limit) : 0;
+  const usage =
+    limit.limit === null
+      ? t("credit.unlimited", { used: format.credits(limit.used) })
+      : t(`credit.usage.${limit.window}`, { used: format.credits(limit.used), limit: format.credits(limit.limit) });
 
   return (
     <header className="ed-topbar">
@@ -30,25 +33,28 @@ export function TopBar() {
         <span className="ed-topbar__name">{t("app.name")}</span>
       </div>
       <div className="ed-topbar__side">
+        <ConnectionChip />
         <div className="ed-topbar__credit" title={ratio >= 0.85 ? t("credit.nearLimit") : undefined}>
           <span className="ed-topbar__credit-text">{usage}</span>
-          <span
-            className="ed-meter"
-            role="meter"
-            aria-label={t("credit.label")}
-            aria-valuemin={0}
-            aria-valuemax={limit.limit}
-            aria-valuenow={limit.used}
-            aria-valuetext={usage}
-          >
-            <motion.span
-              className="ed-meter__fill"
-              data-high={ratio >= 0.85 || undefined}
-              initial={false}
-              animate={{ scaleX: ratio }}
-              transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
-            />
-          </span>
+          {limit.limit !== null ? (
+            <span
+              className="ed-meter"
+              role="meter"
+              aria-label={t("credit.label")}
+              aria-valuemin={0}
+              aria-valuemax={limit.limit}
+              aria-valuenow={limit.used}
+              aria-valuetext={usage}
+            >
+              <motion.span
+                className="ed-meter__fill"
+                data-high={ratio >= 0.85 || undefined}
+                initial={false}
+                animate={{ scaleX: ratio }}
+                transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
+              />
+            </span>
+          ) : null}
         </div>
         <PermissionChip />
         <div className="ed-topbar__inbox">
@@ -78,14 +84,27 @@ export function TopBar() {
         >
           {t("topBar.stopAll")}
         </Button>
-        <IconButton icon={PlugZap} label={t("settings.open")} onClick={() => runtime.view.openSettings("providers")} />
+        <IconButton icon={Settings} label={t("settings.open")} onClick={() => runtime.view.openSettings("providers")} />
         <DisplaySettings />
       </div>
     </header>
   );
 }
 
+function ConnectionChip() {
+  const { t } = useI18n();
+  const state = useConnectionState();
+  if (state === "connected") return null;
+  return (
+    <span className="ed-chip ed-topbar__connection" data-tone={state === "disconnected" ? "danger" : "warn"} role="status">
+      <WifiOff aria-hidden="true" />
+      {t(`connection.${state}`)}
+    </span>
+  );
+}
+
 function PermissionChip() {
+  const runtime = useRuntime();
   const { t } = useI18n();
   const { tokens } = useThemeSnapshot();
   const { reduced } = useMotionSnapshot();
@@ -125,6 +144,18 @@ function PermissionChip() {
           <h2 className="ed-popover__title">{t(`permission.mode.${mode}`)}</h2>
           <p className="ed-popover__body">{t(`permission.detail.${mode}`)}</p>
           <p className="ed-popover__note">{t("permission.note")}</p>
+          {runtime.services.available ? (
+            <Button
+              size="sm"
+              icon={ShieldCheck}
+              onClick={() => {
+                close();
+                runtime.view.openSettings("core");
+              }}
+            >
+              {t("permission.open")}
+            </Button>
+          ) : null}
         </motion.div>
       ) : null}
     </div>

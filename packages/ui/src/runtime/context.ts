@@ -1,5 +1,6 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
+import type { ConnectionState } from "../data/ConnectionMonitor";
 import type { I18nSnapshot } from "../i18n/I18n";
 import type { ProviderState } from "../state/ProviderStore";
 import type { ViewState } from "../state/ViewStore";
@@ -37,6 +38,14 @@ export function useThemeSnapshot(): ThemeSnapshot {
 export function useMotionSnapshot(): MotionSnapshot {
   const { motion } = useRuntime();
   return useSyncExternalStore(motion.subscribe, motion.getSnapshot);
+}
+
+const OFFLINE = () => "connected" as const;
+const NO_SUBSCRIPTION = () => () => {};
+
+export function useConnectionState(): ConnectionState {
+  const { connection } = useRuntime();
+  return useSyncExternalStore(connection?.subscribe ?? NO_SUBSCRIPTION, connection?.getSnapshot ?? OFFLINE);
 }
 
 export function useProviders<T>(selector: (state: ProviderState) => T): T {

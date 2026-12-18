@@ -621,3 +621,8 @@
 .ed-status[data-state="overBudget"] {
   color: var(--ed-color-state-over-budget);
 }
+
+.ed-brand--generic {
+  flex: none;
+  color: var(--ed-color-text-muted);
+}

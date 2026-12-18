@@ -22,6 +22,17 @@ export interface AgentCreatedEvent extends EventBase {
   readonly by: Party;
 }
 
+export interface AgentUpdatedEvent extends EventBase {
+  readonly type: "agentUpdated";
+  readonly agent: Agent;
+}
+
+export interface LinkRemovedEvent extends EventBase {
+  readonly type: "linkRemoved";
+  readonly from: AgentId;
+  readonly to: AgentId;
+}
+
 export interface TaskSentEvent extends EventBase {
   readonly type: "taskSent";
   readonly from: AgentId;
@@ -87,7 +98,7 @@ export interface ApprovalRequestedEvent extends EventBase {
 export interface ApprovalResolvedEvent extends EventBase {
   readonly type: "approvalResolved";
   readonly approvalId: string;
-  readonly decision: "approved" | "denied";
+  readonly decision: "approved" | "denied" | "expired";
 }
 
 export interface LinkCreatedEvent extends EventBase {
@@ -109,6 +120,8 @@ export interface AgentDeletedEvent extends EventBase {
 
 export type WorkspaceEvent =
   | AgentCreatedEvent
+  | AgentUpdatedEvent
+  | LinkRemovedEvent
   | TaskSentEvent
   | ResultReturnedEvent
   | QuestionAskedEvent

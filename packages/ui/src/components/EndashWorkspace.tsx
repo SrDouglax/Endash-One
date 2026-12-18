@@ -1,7 +1,7 @@
 import { ReactFlowProvider } from "@xyflow/react";
 import { MotionConfig } from "motion/react";
-import { useEffect, useRef } from "react";
-import { RuntimeContext, useI18n, useMotionSnapshot, useRuntime, useWorkspace } from "../runtime/context";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { RuntimeContext, useI18n, useMotionSnapshot, useRuntime, useView, useWorkspace } from "../runtime/context";
 import type { WorkspaceRuntime } from "../runtime/WorkspaceRuntime";
 import { AgentCanvas } from "./canvas/AgentCanvas";
 import { DeleteDialog } from "./chrome/DeleteDialog";
@@ -10,8 +10,9 @@ import { Button } from "./common/Button";
 import { LiveRegion } from "./common/LiveRegion";
 import { Toasts } from "./common/Toasts";
 import { AgentPanel } from "./panel/AgentPanel";
-import { SettingsDialog } from "./settings/SettingsDialog";
 import { StatusLine } from "./status/StatusLine";
+
+const SettingsDialog = lazy(() => import("./settings/SettingsDialog").then((module) => ({ default: module.SettingsDialog })));
 
 export interface EndashWorkspaceProps {
   readonly runtime: WorkspaceRuntime;
@@ -47,12 +48,24 @@ function WorkspaceShell() {
             <AgentPanel />
           </main>
         </div>
-        <SettingsDialog />
+        <DeferredSettings />
         <DeleteDialog />
         <Toasts />
         <LiveRegion />
       </ReactFlowProvider>
     </MotionConfig>
+  );
+}
+
+function DeferredSettings() {
+  const open = useView((state) => state.settings !== null);
+  const [wanted, setWanted] = useState(open);
+  if (open && !wanted) setWanted(true);
+  if (!wanted) return null;
+  return (
+    <Suspense fallback={null}>
+      <SettingsDialog />
+    </Suspense>
   );
 }
 

@@ -656,3 +656,34 @@
     display: none;
   }
 }
+
+.ed-topbar__connection .lucide {
+  width: 12px;
+  height: 12px;
+}
+
+@media (max-width: 640px) {
+  .ed-topbar {
+    gap: var(--ed-space-2);
+    padding-left: var(--ed-space-3);
+  }
+
+  .ed-topbar__side {
+    flex-wrap: nowrap;
+    gap: var(--ed-space-1);
+  }
+
+  .ed-topbar__side .ed-button__label,
+  .ed-permission > span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .ed-permission {
+    padding: 0 8px;
+  }
+}

@@ -54,7 +54,7 @@ const EMPTY_STATE: WorkspaceState = {
   conversation: {},
   approvals: [],
   permissionMode: "readFreely",
-  creditLimit: { used: 0, limit: 0, window: "day" },
+  creditLimit: { used: 0, limit: null, window: "day" },
   models: [],
   creditPresets: [],
 };
@@ -160,6 +160,22 @@ export class WorkspaceStore {
           items,
         );
       }
+      case "agentUpdated": {
+        const current = state.agents[event.agent.id];
+        if (!current) return state;
+        return {
+          ...state,
+          agents: { ...state.agents, [current.id]: event.agent },
+          permissionMode: event.agent.origin === "main" ? event.agent.permissionMode : state.permissionMode,
+        };
+      }
+      case "linkRemoved":
+        return {
+          ...state,
+          links: state.links.filter(
+            (link) => !((link.from === event.from && link.to === event.to) || (link.from === event.to && link.to === event.from)),
+          ),
+        };
       case "taskSent":
         return this.withExchange(state, event, "sendTask", event.from, event.to, event.text);
       case "resultReturned":
@@ -226,6 +242,7 @@ export class WorkspaceStore {
         const approval = state.approvals.find((candidate) => candidate.id === event.approvalId);
         if (!approval) return state;
         const remaining = state.approvals.filter((candidate) => candidate.id !== event.approvalId);
+        if (event.decision === "expired") return { ...state, approvals: remaining };
         return this.withItems({ ...state, approvals: remaining }, event, [
           {
             agentId: approval.agentId,

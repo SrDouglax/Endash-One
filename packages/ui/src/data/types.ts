@@ -19,7 +19,8 @@ export type ProviderId =
   | "xai"
   | "meta"
   | "qwen"
-  | "ollama";
+  | "ollama"
+  | "generic";
 
 export type HarnessId = "claudeCode" | "codex" | "geminiCli" | "opencode" | "acp";
 
@@ -118,7 +119,7 @@ export type CreditWindow = "day" | "month" | "sinceStart";
 
 export interface CreditLimit {
   readonly used: number;
-  readonly limit: number;
+  readonly limit: number | null;
   readonly window: CreditWindow;
 }
 

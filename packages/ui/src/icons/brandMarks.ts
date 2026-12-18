@@ -21,6 +21,7 @@ export interface BrandMark {
   readonly name: string;
   readonly src: string | null;
   readonly monochrome: boolean;
+  readonly generic?: boolean;
 }
 
 export const PROVIDER_MARKS: Readonly<Record<ProviderId, BrandMark>> = {
@@ -35,6 +36,7 @@ export const PROVIDER_MARKS: Readonly<Record<ProviderId, BrandMark>> = {
   meta: { name: "Meta", src: metaMark, monochrome: false },
   qwen: { name: "Qwen", src: qwenMark, monochrome: false },
   ollama: { name: "Ollama", src: ollamaMark, monochrome: true },
+  generic: { name: "Custom provider", src: null, monochrome: true, generic: true },
 };
 
 export const HARNESS_MARKS: Readonly<Record<HarnessId, BrandMark>> = {

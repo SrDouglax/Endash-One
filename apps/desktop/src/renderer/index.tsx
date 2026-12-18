@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { Client, type Status } from '@endash/protocol'
+import { EndashWorkspace, I18n, ProtocolBackend, WorkspaceRuntime } from '@endash/ui'
 import type { Bridge } from '../preload/index.js'
 import './style.css'
 
@@ -10,33 +10,37 @@ declare global {
   }
 }
 
-const labels: Record<Status, string> = {
-  connecting: 'Connecting',
-  connected: 'Connected',
-  disconnected: 'Disconnected',
+class DesktopApp {
+  private readonly i18n = new I18n()
+  private readonly backend = new ProtocolBackend(() => window.endash.connection(), {
+    label: (origin, index) => origin === 'main'
+      ? this.i18n.t('agentLabel.main')
+      : this.i18n.t('agentLabel.numbered', { index }),
+  })
+  readonly runtime = new WorkspaceRuntime({
+    source: this.backend.workspace,
+    providers: this.backend.providers,
+    services: this.backend.services,
+    connection: this.backend.connection,
+    capture: () => window.endash.capture(),
+    i18n: this.i18n,
+  })
+
+  mount(element: HTMLElement) {
+    createRoot(element).render(
+      <StrictMode>
+        <EndashWorkspace runtime={this.runtime} />
+      </StrictMode>,
+    )
+    window.addEventListener('pagehide', () => this.dispose(), { once: true })
+  }
+
+  private dispose() {
+    this.runtime.dispose()
+    this.backend.dispose()
+  }
 }
 
-function App() {
-  const [status, setStatus] = useState<Status>('connecting')
-  useEffect(() => {
-    let client: Client | undefined
-    let disposed = false
-    window.endash.connection().then(connection => {
-      if (disposed) return
-      client = new Client(connection, setStatus)
-      return client.connect()
-    }).catch(() => setStatus('disconnected'))
-    return () => {
-      disposed = true
-      client?.close()
-    }
-  }, [])
-  return (
-    <>
-      <h1>Endash One</h1>
-      <p role="status" data-status={status}>{labels[status]}</p>
-    </>
-  )
-}
-
-createRoot(document.getElementById('root')!).render(<App />)
+const root = document.getElementById('root')
+if (!root) throw new Error('Missing #root element')
+new DesktopApp().mount(root)

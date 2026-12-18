@@ -1,0 +1,193 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { ServicesSource, ServicesTopic } from "../../../data/ServicesSource";
+import type { AgentId } from "../../../data/types";
+import { useI18n, useRuntime, useWorkspace } from "../../../runtime/context";
+
+export interface ServiceData<T> {
+  readonly data: T | null;
+  readonly loading: boolean;
+  readonly reload: () => void;
+}
+
+export function useServiceData<T>(
+  topics: readonly ServicesTopic[],
+  load: (source: ServicesSource) => Promise<T>,
+  key = "",
+): ServiceData<T> {
+  const runtime = useRuntime();
+  const [data, setData] = useState<T | null>(null);
+  const [loading, setLoading] = useState(true);
+  const loader = useRef(load);
+  loader.current = load;
+  const generation = useRef(0);
+  const topicKey = topics.join(",");
+
+  const reload = useCallback(() => {
+    const current = ++generation.current;
+    setLoading(true);
+    void runtime.services.run((source) => loader.current(source)).then((result) => {
+      if (current !== generation.current) return;
+      setData(result);
+      setLoading(false);
+    });
+  }, [runtime]);
+
+  useEffect(() => {
+    reload();
+    return runtime.services.watch(topicKey.split(",") as ServicesTopic[], reload);
+  }, [runtime, reload, topicKey, key]);
+
+  return { data, loading, reload };
+}
+
+export interface SectionProps {
+  readonly id: string;
+  readonly title: string;
+  readonly detail?: string;
+  readonly actions?: ReactNode;
+  readonly children: ReactNode;
+}
+
+export function Section({ id, title, detail, actions, children }: SectionProps) {
+  return (
+    <section className="ed-settings__section" aria-labelledby={id}>
+      <header className="ed-settings__head">
+        <h3 id={id} className="ed-settings__title">
+          {title}
+        </h3>
+        {actions ? <div className="ed-settings__head-side">{actions}</div> : null}
+      </header>
+      {detail ? <p className="ed-settings__note">{detail}</p> : null}
+      {children}
+    </section>
+  );
+}
+
+export function Group({ title, detail, children }: { readonly title: string; readonly detail?: string; readonly children: ReactNode }) {
+  return (
+    <div className="ed-group">
+      <div className="ed-group__head">
+        <h4 className="ed-group__title">{title}</h4>
+        {detail ? <p className="ed-group__detail">{detail}</p> : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export interface RowProps {
+  readonly title: ReactNode;
+  readonly meta?: ReactNode;
+  readonly body?: ReactNode;
+  readonly aside?: ReactNode;
+  readonly actions?: ReactNode;
+  readonly muted?: boolean;
+}
+
+export function Row({ title, meta, body, aside, actions, muted }: RowProps) {
+  return (
+    <li className="ed-row" data-muted={muted || undefined}>
+      <div className="ed-row__main">
+        <div className="ed-row__line">
+          <span className="ed-row__title">{title}</span>
+          {aside}
+        </div>
+        {meta ? <p className="ed-row__meta">{meta}</p> : null}
+        {body ? <div className="ed-row__body">{body}</div> : null}
+      </div>
+      {actions ? <div className="ed-row__actions">{actions}</div> : null}
+    </li>
+  );
+}
+
+export function Rows({ children, label }: { readonly children: ReactNode; readonly label?: string }) {
+  return (
+    <ul className="ed-rows" aria-label={label}>
+      {children}
+    </ul>
+  );
+}
+
+export function Empty({ children }: { readonly children: ReactNode }) {
+  return <p className="ed-settings__empty">{children}</p>;
+}
+
+export function Loading() {
+  const { t } = useI18n();
+  return (
+    <p className="ed-settings__empty" role="status">
+      {t("services.loading")}
+    </p>
+  );
+}
+
+export interface ToggleProps {
+  readonly checked: boolean;
+  readonly label: string;
+  readonly detail?: string;
+  readonly disabled?: boolean;
+  readonly onChange: (checked: boolean) => void;
+}
+
+export function Toggle({ checked, label, detail, disabled, onChange }: ToggleProps) {
+  return (
+    <label className="ed-toggle">
+      <input
+        type="checkbox"
+        role="switch"
+        className="ed-toggle__input"
+        checked={checked}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      <span className="ed-toggle__track" aria-hidden="true">
+        <span className="ed-toggle__thumb" />
+      </span>
+      <span className="ed-toggle__text">
+        <span className="ed-toggle__label">{label}</span>
+        {detail ? <span className="ed-toggle__detail">{detail}</span> : null}
+      </span>
+    </label>
+  );
+}
+
+export function useAgentOptions(): readonly { readonly id: AgentId; readonly name: string }[] {
+  const agents = useWorkspace((state) => state.agents);
+  const order = useWorkspace((state) => state.agentOrder);
+  return useMemo(
+    () => order.map((id) => agents[id]).filter((agent) => agent !== undefined).map((agent) => ({ id: agent.id, name: agent.name })),
+    [agents, order],
+  );
+}
+
+export function AgentSelect({
+  value,
+  onChange,
+  label,
+  allowAll,
+}: {
+  readonly value: AgentId | null;
+  readonly onChange: (value: AgentId | null) => void;
+  readonly label: string;
+  readonly allowAll?: string;
+}) {
+  const agents = useAgentOptions();
+  return (
+    <label className="ed-field">
+      <span className="ed-field__label">{label}</span>
+      <select className="ed-select" value={value ?? ""} onChange={(event) => onChange(event.target.value || null)}>
+        {allowAll ? <option value="">{allowAll}</option> : null}
+        {agents.map((agent) => (
+          <option key={agent.id} value={agent.id}>
+            {agent.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function Unavailable() {
+  const { t } = useI18n();
+  return <Empty>{t("services.unavailable")}</Empty>;
+}

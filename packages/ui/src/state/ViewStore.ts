@@ -1,7 +1,17 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { ActionKind, Agent, AgentId } from "../data/types";
 
-export type SettingsSection = "providers" | "models";
+export type SettingsSection =
+  | "providers"
+  | "models"
+  | "core"
+  | "memory"
+  | "work"
+  | "mcp"
+  | "imports"
+  | "extensions"
+  | "history"
+  | "privacy";
 
 export type BranchMode = "expanded" | "minimized" | "collapsed";
 

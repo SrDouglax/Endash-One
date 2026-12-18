@@ -1,21 +1,46 @@
-import { Boxes, PlugZap, X } from "lucide-react";
-import type { KeyboardEvent } from "react";
+import { Boxes, Brain, Cable, FolderInput, GitBranch, History, Lock, PlugZap, Puzzle, ShieldCheck, X } from "lucide-react";
+import type { KeyboardEvent, ReactNode } from "react";
 import { useI18n, useRuntime, useView } from "../../runtime/context";
 import type { SettingsSection } from "../../state/ViewStore";
 import { IconButton } from "../common/Button";
 import { Dialog } from "../common/Dialog";
 import { ModelsSection } from "./ModelsSection";
 import { ProvidersSection } from "./ProvidersSection";
+import { CoreSection } from "./services/CoreSection";
+import { ExtensionsSection } from "./services/ExtensionsSection";
+import { HistorySection } from "./services/HistorySection";
+import { ImportsSection } from "./services/ImportsSection";
+import { McpSection } from "./services/McpSection";
+import { MemorySection } from "./services/MemorySection";
+import { PrivacySection } from "./services/PrivacySection";
+import { WorkSection } from "./services/WorkSection";
 
-const SECTIONS: readonly { readonly id: SettingsSection; readonly icon: typeof PlugZap }[] = [
-  { id: "providers", icon: PlugZap },
-  { id: "models", icon: Boxes },
+interface SectionEntry {
+  readonly id: SettingsSection;
+  readonly icon: typeof PlugZap;
+  readonly services: boolean;
+  readonly view: () => ReactNode;
+}
+
+const ALL_SECTIONS: readonly SectionEntry[] = [
+  { id: "providers", icon: PlugZap, services: false, view: () => <ProvidersSection /> },
+  { id: "models", icon: Boxes, services: false, view: () => <ModelsSection /> },
+  { id: "core", icon: ShieldCheck, services: true, view: () => <CoreSection /> },
+  { id: "memory", icon: Brain, services: true, view: () => <MemorySection /> },
+  { id: "work", icon: GitBranch, services: true, view: () => <WorkSection /> },
+  { id: "mcp", icon: Cable, services: true, view: () => <McpSection /> },
+  { id: "imports", icon: FolderInput, services: true, view: () => <ImportsSection /> },
+  { id: "extensions", icon: Puzzle, services: true, view: () => <ExtensionsSection /> },
+  { id: "history", icon: History, services: true, view: () => <HistorySection /> },
+  { id: "privacy", icon: Lock, services: true, view: () => <PrivacySection /> },
 ];
 
 export function SettingsDialog() {
   const runtime = useRuntime();
   const { t } = useI18n();
   const section = useView((state) => state.settings);
+  const SECTIONS = ALL_SECTIONS.filter((entry) => !entry.services || runtime.services.available);
+  const active = SECTIONS.find((entry) => entry.id === section) ?? SECTIONS[0];
   const close = () => runtime.view.openSettings(null);
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -53,14 +78,14 @@ export function SettingsDialog() {
                   onKeyDown={(event) => onTabKey(event, index)}
                 >
                   <Icon aria-hidden="true" />
-                  {t(entry.id === "providers" ? "providers.title" : "models.title")}
+                  {t(`settings.section.${entry.id}`)}
                 </button>
               );
             })}
           </div>
         </nav>
-        <div id="ed-settings-panel" role="tabpanel" aria-labelledby={`ed-settings-tab-${section ?? "providers"}`} className="ed-settings__panel">
-          {section === "models" ? <ModelsSection /> : <ProvidersSection />}
+        <div id="ed-settings-panel" role="tabpanel" aria-labelledby={`ed-settings-tab-${active?.id ?? "providers"}`} className="ed-settings__panel">
+          {section !== null && active ? <div key={active.id}>{active.view()}</div> : null}
         </div>
         <IconButton className="ed-settings__close" icon={X} label={t("settings.close")} onClick={close} tooltipSide="left" />
       </div>

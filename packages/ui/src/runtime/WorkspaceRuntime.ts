@@ -1,11 +1,14 @@
 import { cubicBezier } from "motion";
 import type { AgentWorkspaceSource } from "../data/AgentWorkspaceSource";
+import type { ConnectionMonitor } from "../data/ConnectionMonitor";
 import type { ProviderSource } from "../data/ProviderSource";
+import type { ServicesSource } from "../data/ServicesSource";
 import { I18n } from "../i18n/I18n";
 import { LayoutAnimator } from "../layout/LayoutAnimator";
 import { defaultLayoutMetrics, TreeLayout, type LayoutMetrics } from "../layout/TreeLayout";
 import { ProviderController } from "../state/ProviderController";
 import { ProviderStore } from "../state/ProviderStore";
+import { ServicesController, type ScreenCapture } from "../state/ServicesController";
 import { ViewStore } from "../state/ViewStore";
 import { WorkspaceController } from "../state/WorkspaceController";
 import { WorkspaceStore } from "../state/WorkspaceStore";
@@ -15,6 +18,9 @@ import { ThemeController } from "../theme/ThemeController";
 export interface WorkspaceRuntimeOptions {
   readonly source: AgentWorkspaceSource;
   readonly providers?: ProviderSource;
+  readonly services?: ServicesSource;
+  readonly connection?: ConnectionMonitor;
+  readonly capture?: ScreenCapture;
   readonly i18n?: I18n;
   readonly theme?: ThemeController;
   readonly motion?: MotionPreference;
@@ -30,6 +36,8 @@ export class WorkspaceRuntime {
   readonly controller: WorkspaceController;
   readonly providerStore: ProviderStore;
   readonly providers: ProviderController;
+  readonly services: ServicesController;
+  readonly connection: ConnectionMonitor | null;
   readonly layout: TreeLayout;
   readonly animator: LayoutAnimator;
   readonly metrics: LayoutMetrics;
@@ -47,6 +55,8 @@ export class WorkspaceRuntime {
     this.controller = new WorkspaceController(options.source, this.workspace, this.view, this.i18n);
     this.providerStore = new ProviderStore(Boolean(options.providers));
     this.providers = new ProviderController(options.providers ?? null, this.providerStore, this.view, this.i18n);
+    this.services = new ServicesController(options.services ?? null, this.view, this.i18n, this.theme, options.capture ?? null);
+    this.connection = options.connection ?? null;
   }
 
   attach(element: HTMLElement): () => void {
@@ -55,9 +65,11 @@ export class WorkspaceRuntime {
     const detachLocale = this.i18n.locales.attach(element);
     void this.controller.start();
     void this.providers.start();
+    this.services.start();
     return () => {
       this.controller.stop();
       this.providers.stop();
+      this.services.stop();
       detachLocale();
       detachMotion();
       detachTheme();
@@ -68,5 +80,6 @@ export class WorkspaceRuntime {
     this.animator.dispose();
     this.controller.dispose();
     this.providers.dispose();
+    this.services.dispose();
   }
 }

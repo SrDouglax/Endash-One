@@ -1,5 +1,6 @@
 import { BrowserMediaQuery, type MediaQuerySource } from "../support/MediaQuery";
 import { Observable } from "../support/Observable";
+import { BackendThemeMapper, type ThemeOverride } from "./BackendThemeMapper";
 import { defaultThemes, type ThemePair, type ThemeTokens } from "./tokens";
 import { TokenSerializer } from "./TokenSerializer";
 
@@ -8,6 +9,7 @@ export type ThemePreference = "system" | "light" | "dark";
 export interface ThemeSnapshot {
   readonly preference: ThemePreference;
   readonly tokens: ThemeTokens;
+  readonly override: ThemeOverride | null;
 }
 
 export class ThemeController extends Observable {
@@ -15,6 +17,8 @@ export class ThemeController extends Observable {
   private snapshotValue: ThemeSnapshot;
   private stopWatching: (() => void) | null = null;
   private target: HTMLElement | null = null;
+  private overrideValue: ThemeOverride | null = null;
+  private readonly mapper = new BackendThemeMapper();
 
   constructor(
     private themes: ThemePair = defaultThemes,
@@ -50,6 +54,11 @@ export class ThemeController extends Observable {
     this.refresh();
   }
 
+  setOverride(override: ThemeOverride | null): void {
+    this.overrideValue = override;
+    this.refresh();
+  }
+
   setThemes(themes: ThemePair): void {
     this.themes = themes;
     this.refresh();
@@ -68,9 +77,14 @@ export class ThemeController extends Observable {
   }
 
   private resolve(): ThemeSnapshot {
+    const override = this.overrideValue;
+    if (override) {
+      const base = override.mode === "dark" ? this.themes.dark : this.themes.light;
+      return { preference: this.preferenceValue, tokens: this.mapper.apply(base, override), override };
+    }
     const dark =
       this.preferenceValue === "dark" || (this.preferenceValue === "system" && this.systemDark.matches());
-    return { preference: this.preferenceValue, tokens: dark ? this.themes.dark : this.themes.light };
+    return { preference: this.preferenceValue, tokens: dark ? this.themes.dark : this.themes.light, override: null };
   }
 
   private write(): void {

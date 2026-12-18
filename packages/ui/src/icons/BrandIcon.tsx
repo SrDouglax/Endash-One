@@ -1,3 +1,4 @@
+import { Plug } from "lucide-react";
 import type { CSSProperties } from "react";
 import type { BrandMark } from "./brandMarks";
 
@@ -9,6 +10,18 @@ export interface BrandIconProps {
 
 export function BrandIcon({ mark, size = 16, decorative = true }: BrandIconProps) {
   const label = decorative ? undefined : mark.name;
+  if (mark.generic) {
+    return (
+      <Plug
+        className="ed-brand ed-brand--generic"
+        width={size}
+        height={size}
+        role={decorative ? undefined : "img"}
+        aria-label={label}
+        aria-hidden={decorative || undefined}
+      />
+    );
+  }
   if (!mark.src) {
     return (
       <span
