@@ -168,7 +168,7 @@ A settings area lets you connect model providers in two ways.
 Connecting a provider should feel automatic, in the spirit of T3 Code.
 
 - **Detection.** The app finds installed harnesses (Claude Code, Codex, Antigravity CLI and ACP agents such as OpenCode) on its own, with their version and whether you are logged in, using each tool's official status commands and never reading their credential files.
-- **Install and update.** When a harness is missing or outdated, the app offers to install or update it through its official installer, after your approval.
+- **Install and update.** When a harness is missing or outdated, the app offers to install or update it through its official installer. Your click is the approval, so nothing else asks again.
 - **Login.** Signing in runs each harness's own official login flow.
 - **Model catalog.** Models are discovered from each provider (the provider APIs, OpenRouter's catalog, and the models each harness reports), with names, context size, capabilities and prices, cached, refreshed periodically and on demand, and searchable when you pick a model.
 - **Health.** Each provider shows whether it is ready, needs login, needs an update or is unreachable.

@@ -39,7 +39,7 @@ export class ProviderSetup {
     this.cwd = cwd
     this.catalog = new Catalog(home)
     this.probe = new Probe(cwd, this.controller.signal, providers, (provider, windows) => limit.observe(provider, windows))
-    this.actions = new SetupActions(inbox,events,cwd,providers,async id => {
+    this.actions = new SetupActions(events,cwd,providers,async id => {
       this.providers.binary(id.slice(prefix.length),true)
       await this.active.get(id)
       return this.refresh(id)

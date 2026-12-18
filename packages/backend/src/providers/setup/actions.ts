@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import type { ProviderHealth, SetupEvent } from '@endash/protocol'
 import { Rejected } from '../../ai/errors.js'
-import type { Inbox } from '../../core/inbox.js'
 import type { EventBus } from '../../events.js'
 import { environment, harnesses, isHarness, locate, prefix, type Harness } from './harnesses.js'
 
@@ -39,7 +38,6 @@ export class SetupActions {
   private readonly jobs = new Map<string, { id: string; controller: AbortController }>()
 
   constructor(
-    private readonly inbox: Inbox,
     private readonly events: EventBus,
     private readonly cwd: string,
     private readonly providers: Providers,
@@ -97,15 +95,6 @@ export class SetupActions {
     signal: AbortSignal,
     report: (phase: SetupEvent['phase']) => void,
   ) {
-    if (action !== 'login' || id === prefix + 'antigravity') {
-      report('pending')
-      const target = [cmd.path, ...cmd.args].join(' ')
-      const approved = await this.inbox.ask({ agentId: 'main', action: 'execute', target }, signal, {
-        key: 'approval.provider.' + action,
-        params: { provider: id, command: target },
-      })
-      if (!approved) return report('denied')
-    }
     signal.throwIfAborted()
     const name = id.slice(prefix.length)
     const interpreters = this.providers.pins.resolve(cmd.binary, cmd.path)
