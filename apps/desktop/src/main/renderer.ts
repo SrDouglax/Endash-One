@@ -1,10 +1,11 @@
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { BrowserWindow, ipcMain, nativeTheme, net, Notification, protocol, type IpcMainInvokeEvent } from 'electron'
+import { app, BrowserWindow, ipcMain, nativeTheme, net, Notification, protocol, type IpcMainInvokeEvent } from 'electron'
 import type { Connection } from '@endash/protocol'
 
 const development = import.meta.env.DEV && process.env.ELECTRON_RENDERER_URL
 export const origin = development ? new URL(development).origin : 'endash://desktop'
+if (development) app.commandLine.appendSwitch('disable-http-cache')
 const page = origin + '/'
 const LOCALES = new Set(['en', 'es', 'ru', 'pt-BR'])
 

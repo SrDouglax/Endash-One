@@ -1,3 +1,6 @@
+import { SoundSynth } from "../audio/SoundSynth";
+import { AgentSounds } from "../state/AgentSounds";
+import { SoundPreference } from "../theme/SoundPreference";
 import { ClientLog } from "../support/ClientLog";
 import { FavoriteModels, type FavoriteModelsStore } from "../state/FavoriteModels";
 import { cubicBezier } from "motion";
@@ -35,6 +38,7 @@ export interface WorkspaceRuntimeOptions {
   readonly i18n?: I18n;
   readonly theme?: ThemeController;
   readonly motion?: MotionPreference;
+  readonly sound?: SoundPreference;
   readonly layoutMetrics?: LayoutMetrics;
 }
 
@@ -44,6 +48,9 @@ export class WorkspaceRuntime {
   readonly i18n: I18n;
   readonly theme: ThemeController;
   readonly motion: MotionPreference;
+  readonly sound: SoundPreference;
+  private readonly sounds: AgentSounds;
+  private readonly synth = new SoundSynth();
   readonly controller: WorkspaceController;
   readonly providerStore: ProviderStore;
   readonly providers: ProviderController;
@@ -64,6 +71,7 @@ export class WorkspaceRuntime {
     this.i18n = options.i18n ?? new I18n();
     this.theme = options.theme ?? new ThemeController();
     this.motion = options.motion ?? new MotionPreference();
+    this.sound = options.sound ?? new SoundPreference();
     this.metrics = options.layoutMetrics ?? defaultLayoutMetrics;
     this.layout = new TreeLayout(this.metrics);
     const tokens = this.theme.tokens.motion;
@@ -80,6 +88,7 @@ export class WorkspaceRuntime {
     this.onboarding = new OnboardingController(options.onboarding ?? null, this.view, exclude);
     this.favorites = new FavoriteModels(options.favorites ?? null);
     this.approvals = new ApprovalNotifier(this.workspace, this.view, this.i18n, options.notifier ?? null);
+    this.sounds = new AgentSounds(this.workspace, this.sound, this.synth);
   }
 
   attach(element: HTMLElement): () => void {
@@ -92,7 +101,9 @@ export class WorkspaceRuntime {
     void this.onboarding.start();
     this.favorites.start();
     this.approvals.start();
+    this.sounds.start();
     return () => {
+      this.sounds.stop();
       this.favorites.stop();
       this.approvals.stop();
       this.controller.stop();

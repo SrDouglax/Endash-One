@@ -10,16 +10,20 @@ interface ReportFormProps {
   readonly deliverable: boolean;
   readonly autoFocus?: boolean;
   readonly conceal?: RefObject<HTMLElement | null>;
+  readonly initialDescription?: string;
+  readonly size?: "sm" | "md";
+  readonly rows?: number;
+  readonly onCancel?: () => void;
 }
 
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
 
-export function ReportForm({ deliverable, autoFocus, conceal }: ReportFormProps) {
+export function ReportForm({ deliverable, autoFocus, conceal, initialDescription = "", size = "sm", rows = 4, onCancel }: ReportFormProps) {
   const runtime = useRuntime();
   const { t } = useI18n();
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState(initialDescription);
   const [screenshot, setScreenshot] = useState(false);
   const [logs, setLogs] = useState(true);
   const [busy, setBusy] = useState<"create" | "send" | null>(null);
@@ -67,7 +71,7 @@ export function ReportForm({ deliverable, autoFocus, conceal }: ReportFormProps)
           <span className="ed-field__label">{t("services.privacy.what")}</span>
           <textarea
             className="ed-input ed-textarea"
-            rows={4}
+            rows={rows}
             autoFocus={autoFocus}
             placeholder={t("services.privacy.whatHint")}
             value={description}
@@ -79,7 +83,12 @@ export function ReportForm({ deliverable, autoFocus, conceal }: ReportFormProps)
           <Toggle checked={screenshot} label={t("services.privacy.screenshot")} detail={t("services.privacy.screenshotDetail")} onChange={setScreenshot} />
         ) : null}
         <div className="ed-form__actions">
-          <Button type="submit" size="sm" busy={busy === "create"} disabled={!description.trim()}>
+          {onCancel ? (
+            <Button size={size} tone="ghost" onClick={onCancel}>
+              {t("app.crash.cancelReport")}
+            </Button>
+          ) : null}
+          <Button type="submit" size={size} tone={onCancel ? "primary" : "secondary"} busy={busy === "create"} disabled={!description.trim()}>
             {t("services.privacy.create")}
           </Button>
         </div>

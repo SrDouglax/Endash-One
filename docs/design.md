@@ -122,11 +122,11 @@ The line is free to change shape, but it is always one single continuous line, l
 
 ## Sound
 
-Agents make small sounds as they work, so you can follow them without looking. Sounds are quiet, short and satisfying, never alarming.
+Agents make small sounds as they work, so you can follow them without looking. Each sound is a short, natural noise whose meaning matches its action, quiet and never alarming.
 
-- Every sound is synthesized in the app (soft sine and triangle tones with a quick attack and a gentle decay), with no audio files. They sit far below normal system volume.
-- Each action has its own cue. A message you send gets a light tap, and an agent starting work gets a soft pluck. Delegating plays two rising notes, and each tool call gets a faint tick. A request for your approval gets a gentle two note chime, the only cue meant to catch your attention. Finishing gets a warm resolved chord, and an error or a budget running out gets a low, soft tone.
-- Sounds never pile up. Repeats of the same cue are merged, tool ticks are spaced out, and only a few sounds play per second however many agents are working. While the window is in the background, only approvals and finishes play.
+- Every sound is synthesized in the app from filtered noise and pitched bodies, with a little room and a slight random variation each time, so nothing sounds electronic or identical twice. There are no audio files, and every cue sits far below normal system volume.
+- A message you send leaves with a soft paper swish. An agent starting work gives a light switch click, and each tool call a faint tick. Delegating plays a quick swish that lands on a click, like handing something over. A request for your approval knocks twice on wood, the only cue meant to catch your attention. Finishing gives a small satisfying pop, and an error or a budget running out a soft low thud.
+- Sounds are short, from about 20 to 250 ms. They never pile up. Repeats of the same cue are merged, tool ticks are spaced out, and only a few sounds play per second however many agents are working. While the window is in the background, only approvals, finishes and errors play.
 - Sounds are on by default and can be turned off next to theme and motion. The choice is saved with your other preferences.
 
 ## Accessibility

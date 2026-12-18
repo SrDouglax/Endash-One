@@ -37,6 +37,7 @@ class DesktopApp {
     i18n: this.i18n,
     theme: this.runtime.theme,
     motion: this.runtime.motion,
+    sound: this.runtime.sound,
   })
 
   private readonly detachLocale = this.i18n.locales.subscribe(() => {

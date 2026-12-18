@@ -13,6 +13,7 @@ export class UserPreferences {
     locale: 'system',
     theme: 'system',
     motion: 'system',
+    sound: 'on',
     onboarding: null,
   }
 

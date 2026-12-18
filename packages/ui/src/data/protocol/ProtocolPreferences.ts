@@ -4,6 +4,7 @@ import type { OnboardingProgress, OnboardingProgressStore } from "../OnboardingP
 import type { FavoriteModelsStore } from "../../state/FavoriteModels";
 import type { I18n } from "../../i18n/I18n";
 import type { MotionPreference } from "../../theme/MotionPreference";
+import type { SoundPreference } from "../../theme/SoundPreference";
 import type { ThemeController } from "../../theme/ThemeController";
 import type { BackendConnection } from "./BackendConnection";
 import { isSettingsConflict, noteNewer } from "./revisions";
@@ -16,6 +17,7 @@ export interface PreferenceTargets {
   readonly i18n: I18n;
   readonly theme: ThemeController;
   readonly motion: MotionPreference;
+  readonly sound?: SoundPreference;
 }
 
 export class ProtocolPreferences implements OnboardingProgressStore, FavoriteModelsStore {
@@ -43,10 +45,13 @@ export class ProtocolPreferences implements OnboardingProgressStore, FavoriteMod
     const detachLocale = targets.i18n.locales.subscribe(() => this.push({ locale: targets.i18n.locales.getSnapshot().preference }));
     const detachTheme = targets.theme.subscribe(() => this.push({ theme: targets.theme.preference }));
     const detachMotion = targets.motion.subscribe(() => this.push({ motion: targets.motion.getSnapshot().choice }));
+    const sound = targets.sound;
+    const detachSound = sound ? sound.subscribe(() => this.push({ sound: sound.getSnapshot() })) : () => undefined;
     this.detachTargets = () => {
       detachLocale();
       detachTheme();
       detachMotion();
+      detachSound();
     };
     void this.fetch()
       .then((preferences) => this.apply(preferences))
@@ -124,12 +129,13 @@ export class ProtocolPreferences implements OnboardingProgressStore, FavoriteMod
       targets.i18n.setPreference(preferences.locale);
       targets.theme.setPreference(preferences.theme);
       targets.motion.setChoice(preferences.motion);
+      targets.sound?.setChoice(preferences.sound ?? "on");
     } finally {
       this.applying = false;
     }
   }
 
-  private push(change: Partial<Pick<InterfacePreferences, "locale" | "theme" | "motion">>): void {
+  private push(change: Partial<Pick<InterfacePreferences, "locale" | "theme" | "motion" | "sound">>): void {
     if (this.applying || !this.applied) return;
     const current = this.applied;
     const differs = (Object.keys(change) as (keyof typeof change)[]).some((key) => change[key] !== current[key]);

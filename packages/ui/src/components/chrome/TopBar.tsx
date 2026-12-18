@@ -1,10 +1,11 @@
 import { Bug, Settings, Settings2, ShieldCheck, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { useConnectionState, useI18n, useMotionSnapshot, useOnboarding, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import type { ThemePreference } from "../../theme/ThemeController";
 import type { MotionChoice } from "../../theme/MotionPreference";
+import type { SoundChoice } from "../../theme/SoundPreference";
 import { Button, IconButton } from "../common/Button";
 import { LanguagePicker } from "../common/LanguagePicker";
 import { ReportForm } from "../common/ReportForm";
@@ -207,6 +208,8 @@ function DisplaySettings() {
   useDismiss(popoverRef, open, close, buttonRef);
   const themes: readonly ThemePreference[] = ["system", "light", "dark"];
   const motions: readonly MotionChoice[] = ["system", "reduced", "full"];
+  const sounds: readonly SoundChoice[] = ["on", "off"];
+  const sound = useSyncExternalStore(runtime.sound.subscribe, runtime.sound.getSnapshot);
   return (
     <div className="ed-popover-anchor">
       <IconButton
@@ -242,6 +245,12 @@ function DisplaySettings() {
             value={motionSnapshot.choice}
             onChange={(value) => runtime.motion.setChoice(value)}
             options={motions.map((value) => ({ value, label: t(`topBar.motionChoice.${value}`) }))}
+          />
+          <Segmented
+            label={t("topBar.sound")}
+            value={sound}
+            onChange={(value) => runtime.sound.setChoice(value)}
+            options={sounds.map((value) => ({ value, label: t(`topBar.soundChoice.${value}`) }))}
           />
           <LanguagePicker label={t("topBar.language")} value={i18n.preference} onChange={(value) => runtime.i18n.setPreference(value)} />
         </motion.div>
