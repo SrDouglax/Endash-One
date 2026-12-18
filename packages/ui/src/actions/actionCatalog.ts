@@ -43,9 +43,9 @@ export const ACTION_STYLES: Readonly<Record<ActionKind, ActionStyle>> = {
     icon: Plus,
     durationMs: 1100,
     motion: {
-      drawn: (t) => easeOut(t / 0.7),
+      drawn: (t) => easeOut(t / 0.45),
       displacement: (s, t) => {
-        const tip = easeOut(t / 0.7);
+        const tip = easeOut(t / 0.45);
         return 6 * (1 - smoothstep(0.55, 1, t)) * Math.sin(TAU * 2.5 * s) * Math.exp(-(((s - tip) / 0.14) ** 2));
       },
     },

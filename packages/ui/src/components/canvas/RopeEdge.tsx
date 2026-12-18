@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type CSSProperties } from "react";
 import { ACTION_STYLES } from "../../actions/actionCatalog";
 import { useMotionSnapshot } from "../../runtime/context";
 import { RopeAnimator, type PulseView } from "./RopeAnimator";
@@ -8,9 +8,12 @@ export interface RopeEdgeProps {
   readonly pulses: readonly PulseView[];
   readonly className: string;
   readonly shape?: string;
+  readonly draw?: "in" | "out";
+  readonly drawDelay?: number;
+  readonly leaving?: boolean;
 }
 
-export function RopeEdge({ path, pulses, className, shape }: RopeEdgeProps) {
+export function RopeEdge({ path, pulses, className, shape, draw, drawDelay, leaving }: RopeEdgeProps) {
   const lineRef = useRef<SVGPathElement>(null);
   const measureRef = useRef<SVGPathElement>(null);
   const badgeRef = useRef<SVGGElement>(null);
@@ -38,7 +41,7 @@ export function RopeEdge({ path, pulses, className, shape }: RopeEdgeProps) {
     animatorRef.current?.setBadge(badgeRef.current);
   }, [latest?.kind]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     animatorRef.current?.play(pulses, reduced);
   }, [pulses, reduced]);
 
@@ -46,9 +49,15 @@ export function RopeEdge({ path, pulses, className, shape }: RopeEdgeProps) {
   const Icon = style?.icon;
 
   return (
-    <g className={className} data-shape={shape}>
+    <g
+      className={className}
+      data-shape={shape}
+      data-draw={draw}
+      data-leaving={leaving || undefined}
+      style={drawDelay ? ({ "--ed-draw-delay": `${drawDelay}s` } as CSSProperties) : undefined}
+    >
       <path ref={measureRef} d={path} className="ed-edge__measure" />
-      <path ref={lineRef} d={path} className="ed-edge__line" />
+      <path ref={lineRef} d={path} className="ed-edge__line" pathLength={1} />
       {style && Icon ? (
         <g ref={badgeRef} className="ed-edge__badge" data-kind={style.kind} style={{ opacity: 0 }}>
           <circle r={9} style={{ fill: style.color }} />

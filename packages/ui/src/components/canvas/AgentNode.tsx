@@ -1,8 +1,9 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { ChevronDown, Folder, Square } from "lucide-react";
-import { FOLD, SETTLE, SNAP } from "../../motion/presets";
-import { motion } from "motion/react";
-import { memo, useRef, type KeyboardEvent } from "react";
+import { EASE_IN, EASE_OUT, SETTLE, SNAP } from "../../motion/presets";
+import { AnimatePresence, motion } from "motion/react";
+import { memo, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { NodeMotion, useLanding, useNodePress, type NodeEntry, type Reach } from "./NodeMotion";
 import { useBottomAnchor } from "./useBottomAnchor";
 import type { Agent, AgentId } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
@@ -30,6 +31,8 @@ export interface AgentNodeData extends Record<string, unknown> {
   readonly hasChildren: boolean;
   readonly expanded: boolean;
   readonly isMain: boolean;
+  readonly entry: NodeEntry;
+  readonly exit: Reach | null;
 }
 
 export type AgentFlowNode = Node<AgentNodeData, "agent">;
@@ -84,7 +87,7 @@ function useNodeKeys(agentId: AgentId, isMain: boolean) {
   };
 }
 
-function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
+function AgentNodeView({ data, dragging }: NodeProps<AgentFlowNode>) {
   const agent = useAgent(data.agentId);
   const { t, text, format } = useI18n();
   const runtime = useRuntime();
@@ -92,6 +95,12 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
   const flags = useNodeFlags(data.agentId);
   const onKeyDown = useNodeKeys(data.agentId, data.isMain);
   const reply = useLatestReply(data.agentId);
+  const veiled = useOnboarding((state) => state.open);
+  const arriving = useArrival();
+  const entry = useRef(data.entry).current;
+  const press = useNodePress();
+  const landing = useLanding(Boolean(dragging));
+  const [settled, setSettled] = useState(false);
   if (!agent) return null;
 
   const provider = PROVIDER_MARKS[agent.model.provider];
@@ -100,9 +109,21 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
   const stateLabel = t(`state.${agent.state}`);
   const activity = agent.activity ? text(agent.activity) : null;
   const active = AgentGraph.isBusy(agent);
-  const veiled = useOnboarding((state) => state.open);
-  const delay = useArrival() ? arrival(data.isMain, data.depth) : 0;
   const componentS = tokens.motion.durationComponent / 1000;
+  const motionPlan = new NodeMotion({
+    main: data.isMain,
+    entry,
+    exit: data.exit,
+    departing: data.departing,
+    veiled,
+    pressed: press.pressed,
+    lifted: Boolean(dragging),
+    settled,
+    arrivalDelay: arriving ? arrival(data.isMain, data.depth) : 0,
+    componentS,
+    easeOut: tokens.motion.easeOut,
+    easeIn: tokens.motion.easeIn,
+  });
   const label = [
     agent.name,
     agent.model.name,
@@ -133,29 +154,22 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
       aria-posinset={data.posInSet}
       aria-selected={flags.selected}
       aria-expanded={data.hasChildren ? data.expanded : undefined}
+      data-lifted={dragging || undefined}
+      data-landing={landing || undefined}
       tabIndex={flags.tabbable ? 0 : -1}
       onKeyDown={onKeyDown}
       onFocus={() => runtime.view.focus(agent.id)}
-      initial={{ opacity: 0, scale: data.isMain ? 0.86 : 0.92, y: data.isMain ? 0 : -8 }}
-      animate={
-        data.departing
-          ? { opacity: 0, scale: 0.92, y: -8 }
-          : veiled
-            ? { opacity: 0, scale: data.isMain ? 0.86 : 0.92, y: data.isMain ? 0 : -8 }
-            : { opacity: 1, scale: 1, y: 0 }
-      }
-      transition={
-        data.departing
-          ? FOLD
-          : veiled
-          ? { duration: componentS * 0.8, ease: tokens.motion.easeIn }
-          : {
-              opacity: { duration: componentS, ease: tokens.motion.easeOut, delay },
-              default: { ...(data.isMain ? SETTLE : SNAP), delay },
-            }
-      }
+      onPointerDown={press.onPointerDown}
+      style={{ transformOrigin: motionPlan.origin() }}
+      initial={motionPlan.initial()}
+      animate={motionPlan.animate()}
+      transition={motionPlan.transition()}
+      onAnimationComplete={() => {
+        if (!settled && !veiled && !data.departing) setSettled(true);
+      }}
     >
       <Handle id="in" type="target" position={Position.Top} className="ed-handle ed-handle--anchor" isConnectable={false} />
+      <span className="ed-node__ring" aria-hidden="true" />
       <span className="ed-node__halo" aria-hidden="true" />
       <div className="ed-node__header ed-drag-handle">
         <span className="ed-node__provider">
@@ -168,16 +182,8 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
           <NodeModelSwitch agent={agent} />
         </div>
       </div>
-      <div className="ed-node__status">
-        <StatusLine state={agent.state} size="sm" />
-        <span className="ed-node__state">{stateLabel}</span>
-        {activity ? (
-          <span className="ed-node__activity" title={activity}>
-            {activity}
-          </span>
-        ) : null}
-      </div>
-      <NodeReply text={reply} />
+      <NodeStatus state={agent.state} size="sm" label={stateLabel} activity={activity} />
+      <LatestReply text={reply} />
       <div className="ed-node__footer">
         <span className="ed-node__folder" title={agent.folder ?? t("node.noFolder")}>
           <Folder aria-hidden="true" />
@@ -187,22 +193,29 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
         <SpendFigure agent={agent} className="ed-node__credit" />
       </div>
       <div className="ed-node__tools">
-        {active ? (
-          <button
-            type="button"
-            className="ed-node__tool nodrag"
-            aria-label={t("node.stop", { name: agent.name })}
-            data-tooltip={t("node.stop", { name: agent.name })}
-            data-tooltip-side="top"
-            tabIndex={-1}
-            onClick={(event) => {
-              event.stopPropagation();
-              void runtime.controller.stopAgent(agent.id);
-            }}
-          >
-            <Square aria-hidden="true" />
-          </button>
-        ) : null}
+        <AnimatePresence initial={false}>
+          {active ? (
+            <motion.button
+              key="stop"
+              type="button"
+              className="ed-node__tool nodrag"
+              aria-label={t("node.stop", { name: agent.name })}
+              data-tooltip={t("node.stop", { name: agent.name })}
+              data-tooltip-side="top"
+              tabIndex={-1}
+              initial={{ opacity: 0, scale: 0.6 }}
+              animate={{ opacity: 1, scale: 1, transition: { opacity: { duration: 0.12, ease: EASE_OUT }, scale: SNAP } }}
+              exit={{ opacity: 0, scale: 0.8, transition: { duration: 0.1, ease: EASE_IN } }}
+              whileTap={{ scale: 0.86, transition: { duration: 0.09, ease: EASE_OUT } }}
+              onClick={(event) => {
+                event.stopPropagation();
+                void runtime.controller.stopAgent(agent.id);
+              }}
+            >
+              <Square aria-hidden="true" />
+            </motion.button>
+          ) : null}
+        </AnimatePresence>
       </div>
       {data.hasChildren ? (
         <button
@@ -228,12 +241,30 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
 
 function CompactNodeView({ data }: NodeProps<CompactFlowNode>) {
   const agent = useAgent(data.agentId);
-  const { t, format } = useI18n();
+  const { t } = useI18n();
   const runtime = useRuntime();
   const { tokens } = useThemeSnapshot();
   const flags = useNodeFlags(data.agentId);
   const onKeyDown = useNodeKeys(data.agentId, data.isMain);
+  const veiled = useOnboarding((state) => state.open);
+  const entry = useRef(data.entry).current;
+  const press = useNodePress();
+  const [settled, setSettled] = useState(false);
   if (!agent) return null;
+  const motionPlan = new NodeMotion({
+    main: false,
+    entry,
+    exit: data.exit,
+    departing: data.departing,
+    veiled,
+    pressed: press.pressed,
+    lifted: false,
+    settled,
+    arrivalDelay: 0,
+    componentS: tokens.motion.durationComponent / 1000,
+    easeOut: tokens.motion.easeOut,
+    easeIn: tokens.motion.easeIn,
+  });
   const stateLabel = t(`state.${agent.state}`);
   return (
     <motion.div
@@ -252,11 +283,17 @@ function CompactNodeView({ data }: NodeProps<CompactFlowNode>) {
       tabIndex={flags.tabbable ? 0 : -1}
       onKeyDown={onKeyDown}
       onFocus={() => runtime.view.focus(agent.id)}
-      initial={{ opacity: 0, y: -4 }}
-      animate={data.departing ? { opacity: 0, y: -6, transition: FOLD } : { opacity: 1, y: 0 }}
-      transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
+      onPointerDown={press.onPointerDown}
+      style={{ transformOrigin: motionPlan.origin() }}
+      initial={motionPlan.initial()}
+      animate={motionPlan.animate()}
+      transition={motionPlan.transition()}
+      onAnimationComplete={() => {
+        if (!settled && !veiled && !data.departing) setSettled(true);
+      }}
     >
       <Handle id="in" type="target" position={Position.Top} className="ed-handle ed-handle--anchor" isConnectable={false} />
+      <span className="ed-node__ring" aria-hidden="true" />
       <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={14} />
       <span className="ed-node__name">{agent.name}</span>
       <StatusLine state={agent.state} size="sm" />
@@ -267,7 +304,7 @@ function CompactNodeView({ data }: NodeProps<CompactFlowNode>) {
   );
 }
 
-function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
+function MainNodeView({ data, positionAbsoluteY, dragging }: NodeProps<MainFlowNode>) {
   const anchorRef = useBottomAnchor<HTMLDivElement>(positionAbsoluteY);
   const agent = useAgent(data.agentId);
   const { t, text, format } = useI18n();
@@ -277,8 +314,12 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
   const onKeyDown = useNodeKeys(data.agentId, true);
   const arriving = useArrival();
   const reply = useLatestReply(data.agentId);
+  const press = useNodePress();
+  const dropping = useLanding(Boolean(dragging));
+  const [settled, setSettled] = useState(false);
   if (!agent) return null;
   const landing = arriving ? arrival(true, 0) : 0;
+  const lift = dragging ? 1.008 : press.pressed ? 0.992 : 1;
   const stateLabel = t(`state.${agent.state}`);
   const activity = agent.activity ? text(agent.activity) : null;
   return (
@@ -304,14 +345,25 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
       onFocus={(event) => {
         if (event.target === event.currentTarget) runtime.view.focus(agent.id);
       }}
+      data-lifted={dragging || undefined}
+      data-landing={dropping || undefined}
+      onPointerDown={press.onPointerDown}
       initial={{ opacity: 0, scale: 0.97, y: 8 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      transition={{
-        opacity: { duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut, delay: landing },
-        default: { ...SETTLE, delay: landing },
+      animate={{ opacity: 1, scale: lift, y: 0 }}
+      transition={
+        settled
+          ? { scale: dragging ? SNAP : press.pressed ? { duration: 0.09, ease: EASE_OUT } : SETTLE, default: SNAP }
+          : {
+              opacity: { duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut, delay: landing },
+              default: { ...SETTLE, delay: landing },
+            }
+      }
+      onAnimationComplete={() => {
+        if (!settled) setSettled(true);
       }}
     >
       <Handle id="in" type="target" position={Position.Top} className="ed-handle ed-handle--anchor" isConnectable={false} />
+      <span className="ed-node__ring" aria-hidden="true" />
       <span className="ed-node__halo" aria-hidden="true" />
       <div className="ed-node__header ed-drag-handle">
         <span className="ed-node__provider">
@@ -323,16 +375,8 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
         </div>
         <SpendFigure agent={agent} className="ed-node__credit" />
       </div>
-      <div className="ed-node__status">
-        <StatusLine state={agent.state} size="md" />
-        <span className="ed-node__state">{stateLabel}</span>
-        {activity ? (
-          <span className="ed-node__activity" title={activity}>
-            {activity}
-          </span>
-        ) : null}
-      </div>
-      <NodeReply text={reply} follow />
+      <NodeStatus state={agent.state} size="md" label={stateLabel} activity={activity} />
+      <LatestReply text={reply} follow />
       <div className="ed-node__composer nodrag nopan nowheel">
         <Composer agentId={agent.id} variant="node" />
       </div>
@@ -359,6 +403,96 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
 }
 
 export const MainNode = memo(MainNodeView);
+
+const SWAP_IN = { opacity: 0, y: 12 };
+const SWAP_SHOWN = { opacity: 1, y: 0, transition: { duration: 0.2, ease: EASE_OUT, delay: 0.07 } };
+const SWAP_OUT = { opacity: 0, y: -12, transition: { duration: 0.1, ease: EASE_IN } };
+
+interface NodeStatusProps {
+  readonly state: Agent["state"];
+  readonly size: "sm" | "md";
+  readonly label: string;
+  readonly activity: string | null;
+}
+
+function NodeStatus({ state, size, label, activity }: NodeStatusProps) {
+  return (
+    <div className="ed-node__status">
+      <StatusLine state={state} size={size} />
+      <AnimatePresence initial={false} mode="popLayout">
+        <motion.span key={state} className="ed-node__state" initial={SWAP_IN} animate={SWAP_SHOWN} exit={SWAP_OUT}>
+          {label}
+        </motion.span>
+      </AnimatePresence>
+      <AnimatePresence initial={false} mode="popLayout">
+        {activity ? (
+          <motion.span key={activity} className="ed-node__activity" title={activity} initial={SWAP_IN} animate={SWAP_SHOWN} exit={SWAP_OUT}>
+            {activity}
+          </motion.span>
+        ) : null}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+class ReplyThread {
+  private key = 0;
+  private last = "";
+
+  next(text: string): number {
+    if (!text) {
+      if (this.last) this.key += 1;
+      this.last = "";
+      return this.key;
+    }
+    const continues = !this.last || text.startsWith(this.last.slice(0, 40)) || text.includes(this.last.slice(-60));
+    if (!continues) this.key += 1;
+    this.last = text;
+    return this.key;
+  }
+}
+
+function useOverflowMark(text: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const host = ref.current;
+    const reply = host?.querySelector<HTMLElement>(".ed-node__reply");
+    if (!host || !reply) return;
+    const mark = () => {
+      if (reply.scrollHeight > reply.clientHeight + 1) host.dataset.overflow = "true";
+      else delete host.dataset.overflow;
+    };
+    mark();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(mark);
+    observer.observe(reply);
+    return () => observer.disconnect();
+  }, [text]);
+  return ref;
+}
+
+function LatestReply({ text, follow = false }: { readonly text: string; readonly follow?: boolean }) {
+  const thread = useRef<ReplyThread | null>(null);
+  thread.current ??= new ReplyThread();
+  const key = thread.current.next(text);
+  const overflowRef = useOverflowMark(text);
+  return (
+    <AnimatePresence initial={false} mode="popLayout">
+      {text ? (
+        <motion.div
+          key={key}
+          ref={overflowRef}
+          className="ed-node__latest"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.22, ease: EASE_OUT, delay: 0.12 } }}
+          exit={{ opacity: 0, transition: { duration: 0.12, ease: EASE_IN } }}
+        >
+          <NodeReply text={text} follow={follow} />
+        </motion.div>
+      ) : null}
+    </AnimatePresence>
+  );
+}
 function useArrival(): boolean {
   const veiled = useOnboarding((state) => state.open);
   const closedAt = useOnboarding((state) => state.closedAt);

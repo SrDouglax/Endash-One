@@ -1,7 +1,7 @@
 import { useInternalNode, type Edge, type EdgeProps, type InternalNode } from "@xyflow/react";
 import { motion } from "motion/react";
 import { memo } from "react";
-import { FOLD } from "../../motion/presets";
+import { EASE_IN, FOLD } from "../../motion/presets";
 import type { PulseView } from "./RopeAnimator";
 import { RopeEdge } from "./RopeEdge";
 
@@ -11,6 +11,9 @@ export interface AgentEdgeData extends Record<string, unknown> {
   readonly pulses: readonly PulseView[];
   readonly shape?: TreeEdgeShape;
   readonly folding?: boolean;
+  readonly draw?: "in" | "out";
+  readonly drawDelay?: number;
+  readonly leaving?: boolean;
 }
 
 export type TreeFlowEdge = Edge<AgentEdgeData, "tree">;
@@ -54,8 +57,8 @@ function TreeEdgeView({ source, target, data }: EdgeProps<TreeFlowEdge>) {
   const shape = data?.shape ?? "fan";
   const path = shape === "below" ? belowPath(parent, child) : shape === "right" ? rightPath(parent, child) : fanPath(parent, child);
   return (
-    <motion.g initial={false} animate={data?.folding ? { opacity: 0, y: -8 } : { opacity: 1, y: 0 }} transition={FOLD}>
-      <RopeEdge className="ed-edge ed-edge--tree" shape={shape} path={path} pulses={data?.pulses ?? NO_PULSES} />
+    <motion.g initial={false} animate={{ opacity: data?.folding ? 0 : 1 }} transition={data?.folding ? { duration: 0.12, delay: 0.1, ease: EASE_IN } : FOLD}>
+      <RopeEdge className="ed-edge ed-edge--tree" shape={shape} path={path} pulses={data?.pulses ?? NO_PULSES} draw={data?.draw} drawDelay={data?.drawDelay} />
     </motion.g>
   );
 }
@@ -105,7 +108,7 @@ function ConsultEdgeView({ source, target, data }: EdgeProps<ConsultFlowEdge>) {
   const path = horizontal
     ? `M ${start.x} ${start.y} C ${start.x + reach * direction} ${start.y - 36}, ${end.x - reach * direction} ${end.y - 36}, ${end.x} ${end.y}`
     : `M ${start.x} ${start.y} C ${start.x + 48} ${start.y + reach * direction}, ${end.x + 48} ${end.y - reach * direction}, ${end.x} ${end.y}`;
-  return <RopeEdge className="ed-edge ed-edge--consult" path={path} pulses={data?.pulses ?? NO_PULSES} />;
+  return <RopeEdge className="ed-edge ed-edge--consult" path={path} pulses={data?.pulses ?? NO_PULSES} leaving={data?.leaving} />;
 }
 
 export const TreeEdge = memo(TreeEdgeView);

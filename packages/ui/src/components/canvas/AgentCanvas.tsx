@@ -21,6 +21,7 @@ import { ConsultEdge, TreeEdge, type ConsultFlowEdge, type TreeFlowEdge } from "
 import { AgentNode, CompactNode, MainNode, type AgentFlowNode, type CompactFlowNode, type MainFlowNode } from "./AgentNode";
 import { CanvasContext, type CanvasApi } from "./CanvasContext";
 import { CanvasMenu } from "./CanvasMenu";
+import { EntryPlanner, RopeReach, type NodeEntry } from "./NodeMotion";
 
 type FlowNode = AgentFlowNode | CompactFlowNode | MainFlowNode;
 type FlowEdge = TreeFlowEdge | ConsultFlowEdge;
@@ -92,6 +93,7 @@ export function AgentCanvas() {
   );
 
   const folding = useFolding(layout.boxes, agents);
+  const entries = useEntries(layout, graph, agents, pulses);
 
   const sizesRef = useRef(sizes);
   sizesRef.current = sizes;
@@ -192,6 +194,24 @@ export function AgentCanvas() {
     focusAgent(revealRequest.agentId);
   }, [revealRequest, layout, flow, reduced, tokens, focusAgent]);
 
+  const layoutRef = useRef(layout);
+  layoutRef.current = layout;
+  useEffect(() => {
+    if (!selectedAgentId) return;
+    const box = layoutRef.current.boxes.get(selectedAgentId);
+    const container = containerRef.current;
+    if (!box || !container) return;
+    const panel = container.parentElement?.querySelector<HTMLElement>(":scope > .ed-panel")?.offsetWidth ?? PANEL_WIDTH;
+    const viewport = flow.getViewport();
+    const left = box.x * viewport.zoom + viewport.x;
+    const right = left + box.width * viewport.zoom;
+    const room = container.clientWidth - panel - PANEL_CLEARANCE;
+    if (right <= room) return;
+    const shift = Math.min(right - room, left - PANEL_CLEARANCE);
+    if (shift <= 0) return;
+    void flow.setViewport({ x: viewport.x - shift, y: viewport.y, zoom: viewport.zoom }, { duration: reduced ? 0 : tokens.motion.durationComponent });
+  }, [selectedAgentId, flow, reduced, tokens]);
+
   const siblingIndex = useMemo(() => {
     const index = new Map<AgentId, { readonly setSize: number; readonly posInSet: number }>();
     for (const id of layout.boxes.keys()) {
@@ -226,6 +246,8 @@ export function AgentCanvas() {
         hasChildren: children.length > 0,
         expanded: children.length > 0 && (branchModes[id] ?? "expanded") !== "collapsed",
         isMain: id === mainAgentId,
+        entry: entries.get(id) ?? FALLBACK_ENTRY,
+        exit: null,
         ...siblingsInfo(id),
       };
       const base = {
@@ -244,6 +266,8 @@ export function AgentCanvas() {
     }
     for (const [id, box] of folding) {
       if (layout.boxes.has(id)) continue;
+      const parentId = graph.parent(id);
+      const parentBox = parentId ? (layout.boxes.get(parentId) ?? folding.get(parentId)) : undefined;
       const data = {
         agentId: id,
         departing: true,
@@ -252,6 +276,8 @@ export function AgentCanvas() {
         hasChildren: false,
         expanded: false,
         isMain: false,
+        entry: FALLBACK_ENTRY,
+        exit: RopeReach.toward(box, parentBox, 0.5, 72),
         ...siblingsInfo(id),
       };
       result.push({
@@ -266,7 +292,7 @@ export function AgentCanvas() {
       } as FlowNode);
     }
     return result;
-  }, [layout, frame, dragging, graph, departing, agents, branchModes, mainAgentId, siblingsInfo, selectedAgentId, sizes, folding]);
+  }, [layout, frame, dragging, graph, departing, agents, branchModes, mainAgentId, siblingsInfo, selectedAgentId, sizes, folding, entries]);
 
   const edges: FlowEdge[] = useMemo(() => {
     const routes = pulseRoutes(pulses, layout, graph);
@@ -283,7 +309,12 @@ export function AgentCanvas() {
         targetHandle: "in",
         selectable: false,
         focusable: false,
-        data: { pulses: routes.get(`tree:${id}`) ?? [], shape: box.hangs ?? "fan" },
+        data: {
+          pulses: routes.get(`tree:${id}`) ?? [],
+          shape: box.hangs ?? "fan",
+          draw: entries.get(id)?.kind === "unfold" ? "in" : undefined,
+          drawDelay: entries.get(id)?.kind === "unfold" ? Math.max(0, (entries.get(id)?.delay ?? 0) - DRAW_LEAD) : undefined,
+        },
       });
     }
     for (const [id, box] of folding) {
@@ -298,13 +329,14 @@ export function AgentCanvas() {
         targetHandle: "in",
         selectable: false,
         focusable: false,
-        data: { pulses: [], shape: box.hangs ?? "fan", folding: true },
+        data: { pulses: [], shape: box.hangs ?? "fan", folding: true, draw: "out" },
       });
     }
     const seen = new Set<string>();
     for (const link of links) {
-      const from = layout.anchor(link.from);
-      const to = layout.anchor(link.to);
+      const leaving = folding.has(link.from) || folding.has(link.to);
+      const from = folding.has(link.from) ? link.from : layout.anchor(link.from);
+      const to = folding.has(link.to) ? link.to : layout.anchor(link.to);
       if (!from || !to || from === to) continue;
       const key = `consult:${[from, to].sort().join(":")}`;
       if (seen.has(key)) continue;
@@ -320,11 +352,11 @@ export function AgentCanvas() {
         zIndex: 1,
         selectable: false,
         focusable: false,
-        data: { pulses: routes.get(key) ?? [] },
+        data: { pulses: routes.get(key) ?? [], leaving },
       });
     }
     return result;
-  }, [layout, graph, links, pulses, folding]);
+  }, [layout, graph, links, pulses, folding, entries]);
 
   const onNodesChange = useCallback(
     (changes: NodeChangeset<FlowNode>) => {
@@ -498,7 +530,31 @@ export function AgentCanvas() {
   );
 }
 
-const FOLD_MS = 220;
+const FOLD_MS = 320;
+const PANEL_WIDTH = 408;
+const PANEL_CLEARANCE = 24;
+const DRAW_LEAD = 0.1;
+const FALLBACK_ENTRY: NodeEntry = { kind: "swap", reach: null, delay: 0 };
+
+function useEntries(
+  layout: LayoutResult,
+  graph: AgentGraph,
+  agents: Readonly<Record<AgentId, unknown>>,
+  pulses: readonly Pulse[],
+): ReadonlyMap<AgentId, NodeEntry> {
+  const previous = useRef<{ readonly boxes: ReadonlyMap<AgentId, NodeBox>; readonly agents: ReadonlySet<AgentId> } | null>(null);
+  const plans = useRef<ReadonlyMap<AgentId, NodeEntry>>(new Map());
+  if (previous.current?.boxes !== layout.boxes) {
+    if (!previous.current) {
+      plans.current = EntryPlanner.first(layout.boxes);
+    } else {
+      const spawning = new Set(pulses.filter((pulse) => pulse.kind === "createAgent").map((pulse) => pulse.to));
+      plans.current = EntryPlanner.next(previous.current.boxes, previous.current.agents, layout, graph, spawning);
+    }
+    previous.current = { boxes: layout.boxes, agents: new Set(Object.keys(agents)) };
+  }
+  return plans.current;
+}
 
 function useFolding(boxes: ReadonlyMap<AgentId, NodeBox>, agents: Readonly<Record<AgentId, unknown>>): ReadonlyMap<AgentId, NodeBox> {
   const previous = useRef(boxes);

@@ -24,6 +24,7 @@ export class RopeAnimator {
   private reduced = false;
   private frame: number | null = null;
   private badge: SVGGElement | null = null;
+  private readonly firstSeen = new Map<string, number>();
 
   constructor(
     private readonly line: SVGPathElement,
@@ -40,12 +41,16 @@ export class RopeAnimator {
     this.resample();
     this.place();
     if (this.frame === null) this.line.setAttribute("d", path);
+    else this.render(performance.now(), false);
   }
 
   play(pulses: readonly PulseView[], reduced: boolean): void {
     this.pulses = pulses;
     this.reduced = reduced;
-    if (pulses.length > 0) this.schedule();
+    for (const id of [...this.firstSeen.keys()]) if (!pulses.some((pulse) => pulse.id === id)) this.firstSeen.delete(id);
+    if (pulses.length === 0) return;
+    if (pulses.some((pulse) => !this.firstSeen.has(pulse.id))) this.render(performance.now(), false);
+    this.schedule();
   }
 
   dispose(): void {
@@ -85,11 +90,25 @@ export class RopeAnimator {
 
   private tick(now: number): void {
     this.frame = null;
+    this.render(now, true);
+  }
+
+  private startOf(pulse: PulseView, now: number, live: boolean): number {
+    if (pulse.kind !== "createAgent") return pulse.startedAt;
+    const seen = this.firstSeen.get(pulse.id);
+    if (seen !== undefined) return seen;
+    if (!live) return now;
+    const start = Math.max(pulse.startedAt, now - 16);
+    this.firstSeen.set(pulse.id, start);
+    return start;
+  }
+
+  private render(now: number, live: boolean): void {
     const active = this.pulses
-      .map((pulse) => ({ pulse, t: (now - pulse.startedAt) / ACTION_STYLES[pulse.kind].durationMs }))
+      .map((pulse) => ({ pulse, t: (now - this.startOf(pulse, now, live)) / ACTION_STYLES[pulse.kind].durationMs }))
       .filter((entry) => entry.t >= 0 && entry.t < 1);
     if (active.length === 0) {
-      this.rest();
+      if (live) this.rest();
       return;
     }
     const latest = active[active.length - 1];
