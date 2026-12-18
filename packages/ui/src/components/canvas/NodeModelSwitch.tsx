@@ -12,6 +12,7 @@ import { childModels, matchPickerModel, usePickerModels } from "../models/picker
 import { ProviderCompanies } from "../../data/providerCompanies";
 
 const GAP = 6;
+const CLEAR = 8;
 const REVEAL_SETTLE = 480;
 const FLOATING = ".ed-stage .ed-approvals__compact, .ed-stage .ed-approvals__full, .ed-toasts > *";
 const EDGE = 12;
@@ -61,9 +62,13 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
         .map((element) => element.getBoundingClientRect())
         .filter((rect) => rect.height > 0 && rect.left < left + width && rect.right > left && rect.top > anchor.bottom);
       const room = Math.min(window.innerHeight - EDGE, ...floating.map((rect) => rect.top - EDGE));
-      const below = anchor.bottom + GAP + height <= room || anchor.top - GAP - height < EDGE;
-      const top = below ? Math.min(anchor.bottom + GAP, room - height) : anchor.top - GAP - height;
-      popover.style.top = `${Math.max(EDGE, top)}px`;
+      const ceiling = (document.querySelector<HTMLElement>(".ed-topbar")?.getBoundingClientRect().bottom ?? 0) + CLEAR;
+      const nodeTop = button.closest<HTMLElement>(".ed-node")?.getBoundingClientRect().top ?? anchor.top;
+      const fitsBelow = anchor.bottom + GAP + height <= room;
+      const fitsAbove = nodeTop - CLEAR - height >= ceiling;
+      const below = fitsBelow || (!fitsAbove && room - anchor.bottom >= nodeTop - ceiling);
+      const top = below ? Math.min(anchor.bottom + GAP, room - height) : nodeTop - CLEAR - height;
+      popover.style.top = `${Math.max(ceiling, top)}px`;
       popover.style.left = `${left}px`;
       setSide(below ? "below" : "above");
     };

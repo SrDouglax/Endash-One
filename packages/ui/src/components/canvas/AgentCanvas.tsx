@@ -55,6 +55,8 @@ function isInsideControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest(CONTROL) !== null;
 }
 
+const REVEAL_TOP = 96;
+
 export function AgentCanvas() {
   const runtime = useRuntime();
   const { t } = useI18n();
@@ -180,7 +182,9 @@ export function AgentCanvas() {
     const box = layout.boxes.get(revealRequest.agentId);
     if (box && revealRequest.center) {
       const viewport = flow.getViewport();
-      void flow.setCenter(box.x + box.width / 2, box.y + box.height / 2, {
+      const height = containerRef.current?.clientHeight ?? 0;
+      const y = revealRequest.top && height > 0 ? box.y + (height / 2 - REVEAL_TOP) / viewport.zoom : box.y + box.height / 2;
+      void flow.setCenter(box.x + box.width / 2, y, {
         zoom: viewport.zoom,
         duration: reduced ? 0 : tokens.motion.durationLayout,
       });

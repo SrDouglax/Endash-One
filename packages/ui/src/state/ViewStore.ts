@@ -75,7 +75,7 @@ export interface ViewState {
   readonly approvalFocus: { readonly id: string; readonly nonce: number } | null;
   readonly settings: SettingsSection | null;
   readonly highlightedAgentId: AgentId | null;
-  readonly revealRequest: { readonly agentId: AgentId; readonly nonce: number; readonly center: boolean } | null;
+  readonly revealRequest: { readonly agentId: AgentId; readonly nonce: number; readonly center: boolean; readonly top?: boolean } | null;
   readonly modelSwitch: { readonly agentId: AgentId; readonly nonce: number } | null;
   readonly branchModes: Readonly<Record<AgentId, BranchMode>>;
   readonly pinned: Readonly<Record<AgentId, Point>>;
@@ -191,7 +191,7 @@ export class ViewStore {
 
   openModelSwitch(agentId: AgentId): void {
     this.api.setState({ modelSwitch: { agentId, nonce: (this.state.modelSwitch?.nonce ?? 0) + 1 } });
-    this.reveal(agentId, true);
+    this.api.setState({ revealRequest: { agentId, center: true, top: true, nonce: (this.state.revealRequest?.nonce ?? 0) + 1 } });
   }
 
   reveal(agentId: AgentId, center = true): void {
