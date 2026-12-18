@@ -4,6 +4,7 @@ import { EASE_OUT } from "../../motion/presets";
 import { useMotionSnapshot } from "../../runtime/context";
 
 const DASH = "M10 42 L18 30 L62 30 L54 42 Z";
+const AWAY = "M-62 42 L-54 30 L-10 30 L-18 42 Z";
 
 export interface BrandLogoProps {
   readonly size?: number;
@@ -37,10 +38,10 @@ export function BrandLogo({ size = 20, breathe = false, label, className, intro 
             d={DASH}
             fill="black"
             className="ed-logo__dash"
-            initial={entering ? { x: -64 } : false}
-            animate={calm ? { x: 0, scaleX: [1, 0.9, 1], opacity: [1, 0.82, 1] } : { x: 0, scaleX: 1, opacity: 1 }}
+            initial={entering ? { d: AWAY } : false}
+            animate={calm ? { d: DASH, scaleX: [1, 0.9, 1], opacity: [1, 0.82, 1] } : { d: DASH, scaleX: 1, opacity: 1 }}
             transition={{
-              x: { delay: intro ?? 0, duration: 0.7, ease: EASE_OUT },
+              d: { delay: intro ?? 0, duration: 0.7, ease: EASE_OUT },
               default: calm ? { duration: 5.6, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.2, delay: rest } : { duration: 0.24, ease: "easeOut" },
             }}
           />

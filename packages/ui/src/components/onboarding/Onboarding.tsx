@@ -100,8 +100,18 @@ export function Onboarding() {
     body.style.marginTop = getComputedStyle(body).marginTop;
   }, []);
   useEffect(() => {
-    window.addEventListener("resize", anchor);
-    return () => window.removeEventListener("resize", anchor);
+    let frame = 0;
+    const settle = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(anchor);
+      });
+    };
+    window.addEventListener("resize", settle);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", settle);
+    };
   }, [anchor]);
 
   const proceed = async () => {
@@ -143,6 +153,7 @@ export function Onboarding() {
           </AnimatePresence>
         </div>
         <footer className="ed-onboarding__footer">
+          <span className="ed-onboarding__cut" aria-hidden="true" />
           <Button tone="ghost" icon={ArrowLeft} className="ed-onboarding__back" hidden={index === 0} onClick={() => runtime.onboarding.back()}>
             {t("onboarding.back")}
           </Button>
@@ -179,7 +190,7 @@ function StepHeading({ step }: { readonly step: OnboardingStep }) {
     <header className="ed-onboarding__head">
       {step === "welcome" ? (
         <motion.div className="ed-onboarding__mark" variants={LOGO}>
-          <BrandLogo className="ed-onboarding__logo" size={64} breathe intro={sign === 0 ? 0.2 : 0.05} />
+          <BrandLogo className="ed-onboarding__logo" size={64} breathe intro={sign === 0 ? 0.8 : 0.35} />
         </motion.div>
       ) : null}
       <motion.h2 id="ed-onboarding-title" ref={ref} tabIndex={-1} className="ed-onboarding__title" custom={sign} variants={TITLE}>

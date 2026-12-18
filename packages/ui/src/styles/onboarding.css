@@ -95,15 +95,26 @@
   background: var(--ed-color-canvas);
 }
 
-.ed-onboarding__footer::before {
+.ed-onboarding__footer {
+  container-type: scroll-state;
+}
+
+.ed-onboarding__cut {
   position: absolute;
+  top: 0;
   right: 0;
-  bottom: 100%;
   left: 0;
-  height: 28px;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--ed-color-canvas) 0%, transparent), var(--ed-color-canvas));
-  content: "";
+  height: 1px;
+  background: var(--ed-color-border);
+  opacity: 0;
+  transition: opacity var(--ed-duration-micro) var(--ed-ease-out);
   pointer-events: none;
+}
+
+@container scroll-state(stuck: bottom) {
+  .ed-onboarding__cut {
+    opacity: 1;
+  }
 }
 
 .ed-onboarding__back {

@@ -55,7 +55,8 @@ function PopStar({ on }: { readonly on: boolean }) {
 
 function limitFor(tall: boolean): number {
   if (!tall) return ROW_LIMIT.regular;
-  return typeof window !== "undefined" && window.innerHeight < 760 ? ROW_LIMIT.tallCompact : ROW_LIMIT.tall;
+  if (typeof window === "undefined") return ROW_LIMIT.tall;
+  return Math.min(ROW_LIMIT.tall, Math.max(ROW_LIMIT.tallCompact, window.innerHeight - 360));
 }
 
 function offsetIn(list: HTMLElement, element: HTMLElement): number {
