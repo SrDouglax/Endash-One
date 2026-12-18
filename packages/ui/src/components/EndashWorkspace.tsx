@@ -14,7 +14,6 @@ import { Onboarding } from "./onboarding/Onboarding";
 import { AgentPanel } from "./panel/AgentPanel";
 import { StatusLine } from "./status/StatusLine";
 import { ErrorBoundary } from "./common/ErrorBoundary";
-import { IdleRestart } from "../support/IdleRestart";
 
 const SettingsDialog = lazy(() => import("./settings/SettingsDialog").then((module) => ({ default: module.SettingsDialog })));
 
@@ -41,17 +40,7 @@ export function EndashWorkspace({ runtime, className }: EndashWorkspaceProps) {
   );
 }
 
-function useIdleRestart() {
-  const runtime = useRuntime();
-  useEffect(() => {
-    if (!runtime.updates) return;
-    const idle = new IdleRestart(runtime.updates, { hidden: () => document.hidden });
-    return idle.attach(window);
-  }, [runtime]);
-}
-
 function WorkspaceShell() {
-  useIdleRestart();
   const { reduced } = useMotionSnapshot();
   const status = useWorkspace((state) => state.status);
   const onboarding = useOnboarding((state) => state.open);

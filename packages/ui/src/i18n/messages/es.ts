@@ -239,7 +239,7 @@ export const es = {
   },
   topBar: {
     update: "Reiniciar para actualizar",
-    updateHint: "La versión {version} está lista. Endash One se reinicia solo tras un minuto sin uso, y los agentes que estaban trabajando siguen donde se quedaron.",
+    updateHint: "La versión {version} está lista. Endash One se reinicia, vuelve a abrirse solo y los agentes que estaban trabajando siguen donde se quedaron.",
     languageEmpty: "Ningún idioma coincide",
     languageSearch: "Buscar idiomas",
     stopAll: "Detener todo",

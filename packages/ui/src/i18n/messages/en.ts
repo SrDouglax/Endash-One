@@ -236,7 +236,7 @@ export const en = {
   },
   topBar: {
     update: "Restart to update",
-    updateHint: "Version {version} is ready. Endash One restarts on its own after a minute without use, and agents that were working pick up where they stopped.",
+    updateHint: "Version {version} is ready. Endash One restarts, opens again on its own, and agents that were working pick up where they stopped.",
     languageEmpty: "No language matches",
     languageSearch: "Search languages",
     stopAll: "Stop all",

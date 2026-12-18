@@ -239,7 +239,7 @@ export const ptBR = {
   },
   topBar: {
     update: "Reiniciar para atualizar",
-    updateHint: "A versão {version} está pronta. O Endash One reinicia sozinho depois de um minuto sem uso, e os agentes que estavam trabalhando continuam de onde pararam.",
+    updateHint: "A versão {version} está pronta. O Endash One reinicia, abre de novo sozinho, e os agentes que estavam trabalhando continuam de onde pararam.",
     languageEmpty: "Nenhum idioma encontrado",
     languageSearch: "Buscar idiomas",
     stopAll: "Parar tudo",
