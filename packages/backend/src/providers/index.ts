@@ -172,7 +172,7 @@ export class Providers implements TrustedPlugin {
       const name = declaration.id
       const harness = entry.owner === owner && (name === 'acp' || isHarness(name))
       const limitations = harness ? ['externalTools', 'externalContext', 'reportedUsage'] : []
-      if (harness && name === 'codex') limitations.push('restrictedTools', 'noConsultation')
+      if (harness && name === 'codex') limitations.push('restrictedTools')
       if (harness && name === 'claude') limitations.push('restrictedTools')
       if (harness && name === 'antigravity') limitations.push('externalPermissions', 'noConsultation')
       if (harness && ['opencode', 'acp'].includes(name))

@@ -53,6 +53,7 @@ const schemas = {
   }),
   askParent: z.strictObject({ question: text }),
   consult: z.strictObject({ to: text, question: text }),
+  connect: z.strictObject({ from: text, to: text }),
   finish: z.strictObject({ answer: text }),
   deleteAgent: z.strictObject({ childId: text }),
   suggest: z.strictObject({ content: text }),
@@ -79,6 +80,8 @@ const descriptions: Record<Tool, string> = {
     'Delegate a focused task with a model, depth and preset. API budgets are USD. At USD 2 per million input tokens a 5000 token file costs USD 0.01 before output. Plan budgets are percentage points in each window of that subscription. A move from 40 to 42 uses two points. Never infer plan usage from tokens. Use small for lookups and larger presets for deeper work and review. Fixed presets reserve at most your remaining budget in the same unit and return the rest. Use unlimited only when the work truly needs your entire remaining budget, since the child shares your balance, warnings and finish signal without a separate cap. Without a matching parent budget only global limits apply. Narrow folders, mode and depth. Reuse a child by childId.',
   askParent: 'Ask your direct parent for clarification. The response uses its existing context.',
   consult: 'Ask a connected agent for information only. Your task pays for its answer. It cannot take actions for you.',
+  connect:
+    'Connect two of your direct children by id so they can consult each other. Use it when they must share findings or coordinate.',
   finish: 'Return the final answer and end this task. Available even over budget.',
   deleteAgent:
     'Delete a finished delegated child only when you will not need it again. Canvas agents belong to the user.',
@@ -172,6 +175,9 @@ export class BuiltinTools implements TrustedPlugin {
               return ctx.question(String(input.question))
             case 'consult':
               return ctx.question(String(input.question), String(input.to))
+            case 'connect':
+              ctx.link(String(input.from), String(input.to))
+              return true
             case 'finish':
               return String(input.answer)
             case 'deleteAgent':

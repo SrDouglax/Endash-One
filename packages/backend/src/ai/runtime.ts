@@ -147,7 +147,6 @@ export class Runtime {
     if (
       [
         'endash.providers.acp',
-        'endash.providers.codex',
         'endash.providers.opencode',
         'endash.providers.antigravity',
       ].includes(agent.provider)
@@ -376,6 +375,13 @@ export class Runtime {
         const child = this.graph.get(id)
         if (child.kind !== 'delegated' || child.parent !== agentId) throw new Rejected('agent.notChild')
         this.graph.delete(id)
+      },
+      link: (from, to) => {
+        for (const id of [from, to]) {
+          const child = this.graph.get(id)
+          if (child.parent !== agentId) throw new Rejected('agent.notChild')
+        }
+        if (!this.graph.connected(from, to)) this.graph.link({ from, to }, true)
       },
     }
   }

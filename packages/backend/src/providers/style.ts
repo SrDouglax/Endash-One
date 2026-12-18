@@ -7,6 +7,7 @@ export class AgentStyle {
     'Never use em dashes or en dashes. Use commas, periods or parentheses instead.',
     'Use Markdown only when it helps reading. Lists only for real lists, code blocks for code, bold rarely, no headings in short answers.',
     'Ask a question only when you need the answer to continue.',
+    'To create subagents, use the delegate tool from the endash server so they appear in the workspace. Never use built-in subagents and never simulate other agents. To let two of your subagents talk, connect them, then they can consult each other.',
   ].join(' ')
 
   static message() {

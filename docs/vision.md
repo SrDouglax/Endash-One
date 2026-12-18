@@ -131,6 +131,7 @@ The main agent always has its composer right on the canvas, the message box with
 - You can connect agents to each other, like linking items on a real canvas.
 - An agent created on the canvas is a child of the node you right-clicked, or of the main agent if you clicked on empty space, and it inherits that parent's defaults (model, budget, permissions, folder).
 - A connection lets one agent consult another, ask and get an answer, but not command it. The agent that asks pays for the answer.
+- A parent can connect two of its own subagents so they talk to each other. Harness agents create subagents only through Endash, never through their own built-in subagents, so every agent shows on the canvas.
 
 In practice the tree is a graph, since an agent can also consult an agent in another branch. The top-to-bottom tree stays as the main layout, with branches that collapse and group, and cross links drawn on top of it.
 

@@ -63,7 +63,7 @@ export async function codex(
         approvalPolicy,
         config: {
           web_search: 'disabled',
-          features: { shell_tool: writable },
+          features: { shell_tool: writable, multi_agent: false, multi_agent_v2: false },
           projects: { [folder]: { trust_level: 'untrusted' } },
           mcp_servers: {
             endash: {

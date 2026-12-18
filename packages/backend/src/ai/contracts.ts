@@ -34,4 +34,5 @@ export interface Invocation {
   delegate(input: Record<string, Json>): Promise<Json>
   question(question: string, to?: string): Promise<Json>
   remove(id: string): void
+  link(from: string, to: string): void
 }
