@@ -116,8 +116,11 @@ export class WorkspaceController {
   }
 
   async sendMessage(to: AgentId, text: string, attachments: readonly AttachmentDraft[]): Promise<boolean> {
-    await this.drafts.flush(to);
-    const ok = await this.run(() => this.source.sendMessage({ to, text, attachments }));
+    const ids = attachments.flatMap((attachment) => (attachment.id ? [attachment.id] : []));
+    const ok = await this.run(async () => {
+      await this.drafts.commit(to, text.trim(), ids);
+      await this.source.sendMessage({ to, text, attachments });
+    });
     if (ok) this.drafts.sent(to);
     return ok;
   }

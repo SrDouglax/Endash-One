@@ -120,6 +120,20 @@ export class DraftSync {
     await this.save(agentId);
   }
 
+  async commit(agentId: AgentId, text: string, ids: readonly string[]): Promise<void> {
+    const drafts = this.drafts;
+    if (!drafts) return;
+    const timer = this.timers.get(agentId);
+    if (timer) clearTimeout(timer);
+    this.timers.delete(agentId);
+    const next: Saved = { text, ids: ids.join(",") };
+    const previous = this.saved.get(agentId);
+    if (previous && previous.text === next.text && previous.ids === next.ids) return;
+    if (!text && ids.length === 0) await drafts.clear(agentId);
+    else await drafts.save(agentId, text, ids);
+    this.saved.set(agentId, next);
+  }
+
   sent(agentId: AgentId): void {
     const timer = this.timers.get(agentId);
     if (timer) clearTimeout(timer);
