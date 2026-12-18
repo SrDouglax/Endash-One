@@ -2,6 +2,17 @@
 
 The visual and interaction rules of the interface. It complements [vision.md](vision.md), which explains what the product does, and [architecture.md](architecture.md), which explains how it is built.
 
+## Direction
+
+Swiss grotesque. The interface takes its character from Swiss poster design, not from the usual look of AI apps.
+
+- **Type does the work.** A wide grotesque (Archivo at its expanded width) for agent names, titles and the wordmark, and the same family at normal width for everything else. Big, confident, tight sizes, with a clear scale and no decoration.
+- **Black and white, high contrast.** The neutral palette is close to pure black and white. Color appears only where it means something (action types, states, warnings).
+- **Solid blocks instead of soft cards.** The main agent is a solid inverted block. Subagents are marked by a thick rule on their left, not boxed in rounded cards. Few borders, no shadows, small or no corner radius.
+- **Grid and alignment.** Everything sits on a strict grid with generous space, flush left, like a poster.
+- **The header** is the wordmark "One" next to the logo, the credit as plain figures, and approvals as a small solid black square with the count. No pills, no chips.
+- Dark mode inverts the same system, it does not change its character.
+
 ## Principles
 
 - **Minimal.** The default theme is very minimal. The canvas and the agents are the content, and everything else stays out of the way.
@@ -117,7 +128,7 @@ The line is free to change shape, but it is always one single continuous line, l
 - Light and dark, following the system setting by default.
 - A theme is a file of design tokens (colors, fonts, spacing, radii, motion durations and easings) that turns into CSS variables.
 - Spacing on a 4 px grid.
-- One well chosen sans serif typeface for the interface.
+- Archivo (open source, OFL) bundled with the app, expanded width for names and titles, normal width for text, tabular figures for numbers.
 
 ## Icons
 
