@@ -16,6 +16,7 @@ import { McpSection } from "./services/McpSection";
 import { MemorySection } from "./services/MemorySection";
 import { PrivacySection } from "./services/PrivacySection";
 import { WorkSection } from "./services/WorkSection";
+import { ErrorBoundary } from "../common/ErrorBoundary";
 
 interface SectionEntry {
   readonly id: SettingsSection;
@@ -104,7 +105,7 @@ export function SettingsDialog() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ opacity: { duration: 0.16, ease: EASE_OUT }, y: { duration: 0.24, ease: EASE_OUT } }}
             >
-              {active.view()}
+              <ErrorBoundary resetKey={active.id}>{active.view()}</ErrorBoundary>
             </motion.div>
           ) : null}
         </div>

@@ -374,8 +374,9 @@
     color var(--ed-duration-micro) var(--ed-ease-out);
 }
 
-.ed-segmented__option:hover:not(:disabled) {
+.ed-segmented__option:hover:not(:disabled):not([aria-checked="true"]) {
   color: var(--ed-color-text);
+  background: var(--ed-color-surface-hover);
 }
 
 .ed-segmented__option[aria-checked="true"] {
@@ -1027,13 +1028,45 @@
   pointer-events: none;
 }
 
-.ed-checkbox__mark path:last-child {
+.ed-checkbox__tick {
+  opacity: 0;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition:
+    stroke-dashoffset 120ms var(--ed-ease-in),
+    opacity 120ms var(--ed-ease-in);
+}
+
+.ed-checkbox__input:checked:not(:indeterminate) + .ed-checkbox__mark .ed-checkbox__tick {
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transition:
+    stroke-dashoffset 240ms var(--ed-ease-out) 40ms,
+    opacity 60ms linear;
+}
+
+.ed-checkbox__dash {
+  opacity: 0;
+  transform: scaleX(0);
   transform-box: fill-box;
   transform-origin: center;
+  transition:
+    transform 180ms var(--ed-ease-out),
+    opacity 180ms var(--ed-ease-out);
+}
+
+.ed-checkbox__input:indeterminate + .ed-checkbox__mark .ed-checkbox__dash {
+  opacity: 1;
+  transform: none;
 }
 
 [data-motion="reduced"] .ed-checkbox__input:active:not(:disabled) {
   transform: none;
+}
+
+[data-motion="reduced"] .ed-checkbox__tick,
+[data-motion="reduced"] .ed-checkbox__dash {
+  transition: opacity 120ms linear;
 }
 
 .ed-collapse {

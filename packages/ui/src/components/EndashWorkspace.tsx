@@ -13,6 +13,7 @@ import { Toasts } from "./common/Toasts";
 import { Onboarding } from "./onboarding/Onboarding";
 import { AgentPanel } from "./panel/AgentPanel";
 import { StatusLine } from "./status/StatusLine";
+import { ErrorBoundary } from "./common/ErrorBoundary";
 
 const SettingsDialog = lazy(() => import("./settings/SettingsDialog").then((module) => ({ default: module.SettingsDialog })));
 
@@ -31,7 +32,9 @@ export function EndashWorkspace({ runtime, className }: EndashWorkspaceProps) {
   return (
     <RuntimeContext.Provider value={runtime}>
       <div ref={rootRef} className={["ed-root", className].filter(Boolean).join(" ")}>
-        <WorkspaceShell />
+        <ErrorBoundary scope="app">
+          <WorkspaceShell />
+        </ErrorBoundary>
       </div>
     </RuntimeContext.Provider>
   );
@@ -44,6 +47,9 @@ function WorkspaceShell() {
   const closedAt = useOnboarding((state) => state.closedAt);
   const arriving = !onboarding && performance.now() - closedAt < 900;
   const settingsOpen = useView((state) => state.settings !== null);
+  const selectedId = useView((state) => state.selectedAgentId);
+  const runtime = useRuntime();
+  const { t } = useI18n();
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "never"}>
       <ReactFlowProvider>
@@ -52,9 +58,21 @@ function WorkspaceShell() {
           <main className="ed-stage">
             {onboarding ? null : (
               <>
-                {status === "ready" ? <AgentCanvas /> : <StageState failed={status === "failed"} />}
+                {status === "ready" ? (
+                  <ErrorBoundary className="ed-fallback--stage">
+                    <AgentCanvas />
+                  </ErrorBoundary>
+                ) : (
+                  <StageState failed={status === "failed"} />
+                )}
                 {status === "ready" && !settingsOpen ? <ApprovalStack /> : null}
-                <AgentPanel />
+                <ErrorBoundary
+                  resetKey={selectedId}
+                  className="ed-panel ed-fallback--panel"
+                  dismiss={{ label: t("panel.close"), onDismiss: () => runtime.view.select(null) }}
+                >
+                  <AgentPanel />
+                </ErrorBoundary>
               </>
             )}
             <AnimatePresence>{onboarding ? <Onboarding key="onboarding" /> : null}</AnimatePresence>

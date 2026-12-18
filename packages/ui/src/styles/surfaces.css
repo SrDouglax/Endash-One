@@ -164,7 +164,7 @@
 }
 
 .ed-stage:has(.ed-panel) .ed-approvals {
-  transform: translateX(calc(-1 * min(408px, 100%)));
+  transform: translateX(-408px);
 }
 
 [data-motion="reduced"] .ed-stage .ed-approvals {

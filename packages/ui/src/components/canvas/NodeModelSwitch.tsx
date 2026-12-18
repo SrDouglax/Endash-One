@@ -1,12 +1,17 @@
 import { ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useOnViewportChange } from "@xyflow/react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { isUsable } from "../../data/ProviderSource";
 import type { Agent } from "../../data/types";
 import { useI18n, useMotionSnapshot, useProviders, useRuntime, useThemeSnapshot, useWorkspace } from "../../runtime/context";
 import { useDismiss } from "../common/useDismiss";
 import { ModelPicker } from "../models/ModelPicker";
 import { childModels, usePickerModels } from "../models/pickerModels";
+
+const GAP = 6;
+const EDGE = 12;
 
 interface NodeModelSwitchProps {
   readonly agent: Agent;
@@ -31,7 +36,30 @@ export function NodeModelSwitch({ agent, suffix }: NodeModelSwitchProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
+  const [side, setSide] = useState<"below" | "above">("below");
   useDismiss(popoverRef, open, close, buttonRef);
+  useOnViewportChange({ onStart: close });
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const button = buttonRef.current;
+      const popover = popoverRef.current;
+      if (!button || !popover) return;
+      const anchor = button.getBoundingClientRect();
+      const width = popover.offsetWidth;
+      const height = popover.offsetHeight;
+      const room = window.innerHeight - EDGE;
+      const below = anchor.bottom + GAP + height <= room || anchor.top - GAP - height < EDGE;
+      const top = below ? Math.min(anchor.bottom + GAP, room - height) : anchor.top - GAP - height;
+      popover.style.top = `${Math.max(EDGE, top)}px`;
+      popover.style.left = `${Math.min(Math.max(EDGE, anchor.left), window.innerWidth - EDGE - width)}px`;
+      setSide(below ? "below" : "above");
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open]);
+  const host = buttonRef.current?.closest<HTMLElement>(".ed-root") ?? null;
   const editable = runtime.services.available && models.length > 0;
 
   const choose = async (modelId: string) => {
@@ -78,6 +106,8 @@ export function NodeModelSwitch({ agent, suffix }: NodeModelSwitchProps) {
         </span>
         <ChevronDown className="ed-node__model-chevron" aria-hidden="true" />
       </button>
+      {host
+        ? createPortal(
       <AnimatePresence>
         {open ? (
           <motion.div
@@ -94,15 +124,19 @@ export function NodeModelSwitch({ agent, suffix }: NodeModelSwitchProps) {
                 buttonRef.current?.focus();
               }
             }}
-            initial={{ opacity: 0, y: reduced ? 0 : -4 }}
+            data-side={side}
+            initial={{ opacity: 0, y: reduced ? 0 : side === "below" ? -4 : 4 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: reduced ? 0 : -2, transition: { duration: 0.08, ease: tokens.motion.easeIn } }}
+            exit={{ opacity: 0, y: reduced ? 0 : side === "below" ? -2 : 2, transition: { duration: 0.08, ease: tokens.motion.easeIn } }}
             transition={{ opacity: { duration: 0.06, ease: tokens.motion.easeOut }, y: { duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut } }}
           >
-            <ModelPicker label={t("node.changeModel")} hideLabel models={models} value={agent.model.id} onChange={(id) => void choose(id)} />
+            <ModelPicker label={t("node.changeModel")} hideLabel tall models={models} value={agent.model.id} onChange={(id) => void choose(id)} />
           </motion.div>
         ) : null}
-      </AnimatePresence>
+      </AnimatePresence>,
+            host,
+          )
+        : null}
     </span>
   );
 }

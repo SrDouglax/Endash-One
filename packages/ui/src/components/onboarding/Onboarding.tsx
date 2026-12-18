@@ -8,6 +8,7 @@ import { useI18n, useOnboarding, useProviders, useRuntime } from "../../runtime/
 import { BrandLogo } from "../brand/BrandLogo";
 import { Button } from "../common/Button";
 import { ImportStep, ModelStep, PermissionsStep, PrivacyStep, ProvidersStep, WelcomeStep } from "./OnboardingSteps";
+import { ErrorBoundary } from "../common/ErrorBoundary";
 
 type Commit = () => Promise<boolean>;
 
@@ -154,7 +155,9 @@ export function Onboarding() {
                 <Anchor onMount={anchor} />
                 <StepHeading step={step} />
                 <CommitContext.Provider value={register}>
-                  <Step />
+                  <ErrorBoundary resetKey={step}>
+                    <Step />
+                  </ErrorBoundary>
                 </CommitContext.Provider>
               </DirectionContext.Provider>
             </motion.section>

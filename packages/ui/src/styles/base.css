@@ -125,6 +125,56 @@
   color: var(--ed-color-text-muted);
 }
 
+.ed-fallback {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--ed-space-2);
+  padding: var(--ed-space-4) 0;
+  animation: ed-fade-in var(--ed-duration-component) var(--ed-ease-out) both;
+}
+
+.ed-fallback--app,
+.ed-fallback--stage {
+  align-items: center;
+  padding: var(--ed-space-8);
+  text-align: center;
+}
+
+.ed-fallback--app {
+  min-height: 100vh;
+}
+
+.ed-fallback__title {
+  font-size: var(--ed-type-size-title);
+  font-weight: var(--ed-type-weight-medium);
+}
+
+.ed-fallback--app .ed-fallback__title {
+  font-size: var(--ed-type-size-heading);
+  font-stretch: var(--ed-type-stretch-display);
+  font-weight: var(--ed-type-weight-display);
+}
+
+.ed-fallback__detail {
+  max-width: 48ch;
+  color: var(--ed-color-text-muted);
+}
+
+.ed-fallback__actions {
+  display: flex;
+  gap: var(--ed-space-2);
+  margin-top: var(--ed-space-2);
+}
+
+.ed-fallback--panel {
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: var(--ed-space-5);
+}
+
 [data-tooltip] {
   position: relative;
 }
