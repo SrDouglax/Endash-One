@@ -1017,17 +1017,23 @@ button.ed-approval__name:hover span {
 .ed-import-group__chevron {
   width: 14px;
   height: 14px;
-  margin-left: auto;
   color: var(--ed-color-text-subtle);
   transition: transform var(--ed-duration-micro) var(--ed-ease-out);
 }
 
-.ed-import-group__toggle:hover .ed-import-group__chevron {
+.ed-import-group__toggle:hover .ed-import-group__chevron,
+.ed-import-group__toggle:hover .ed-import-group__count {
   color: var(--ed-color-text);
 }
 
+.ed-import-group__toggle:hover .ed-import-group__name {
+  text-decoration: underline;
+  text-decoration-color: var(--ed-color-border-strong);
+  text-underline-offset: 3px;
+}
+
 .ed-import-group[data-open] .ed-import-group__chevron {
-  transform: rotate(90deg);
+  transform: rotate(180deg);
 }
 
 .ed-import-group__panel {

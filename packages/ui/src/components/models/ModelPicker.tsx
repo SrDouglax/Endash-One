@@ -87,6 +87,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
   const favorites = useFavoriteModels();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [keyboard, setKeyboard] = useState(false);
   const [view, setView] = useState<PickerView>(() => (models.some((model) => runtime.favorites.has(model.id)) ? "favorites" : "all"));
   const [current, setCurrent] = useState<string | null>(null);
   const [thumb, setThumb] = useState<Thumb | null>(null);
@@ -189,6 +190,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
     if (filtered.length === 0) return;
     const next = (Math.min(activeIndex, filtered.length - 1) + delta + filtered.length) % filtered.length;
     setActiveIndex(next);
+    setKeyboard(true);
     reveal(next);
   };
 
@@ -248,10 +250,13 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
           id={`${listId}-${model.id}`}
           role="option"
           aria-selected={selected}
-          data-active={model === active || undefined}
+          data-active={(keyboard && model === active) || undefined}
           data-index={index}
           className="ed-picker__option"
-          onMouseEnter={() => setActiveIndex(index)}
+          onMouseEnter={() => {
+            setActiveIndex(index);
+            setKeyboard(false);
+          }}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onChange(model.id)}
         >
@@ -306,6 +311,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
               setActiveIndex(0);
             }}
             onKeyDown={onKeyDown}
+            onBlur={() => setKeyboard(false)}
           />
         </div>
         <div className="ed-picker__body">
@@ -351,7 +357,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
               style={{ height }}
               onScroll={measure}
             >
-              {selection ? <TrackMarker key={`${view}|${query}`} className="ed-picker__selection" track={selection} base={ROW_HEIGHT} appear={0} /> : null}
+              {selection ? <TrackMarker key={`${view}|${query}`} className="ed-picker__selection" track={selection} base={ROW_HEIGHT} appear={0} appearFrom={0.4} /> : null}
               <motion.div key={view} className="ed-picker__content" initial={{ opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.18 } }}>
               {filtered.length === 0 ? (
                 <p className="ed-picker__empty">{empty}</p>

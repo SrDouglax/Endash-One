@@ -92,6 +92,17 @@ export function Onboarding() {
     first.current = false;
   }, []);
   const sign = first.current ? 0 : direction;
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const anchor = useCallback(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    body.style.marginTop = "";
+    body.style.marginTop = getComputedStyle(body).marginTop;
+  }, []);
+  useEffect(() => {
+    window.addEventListener("resize", anchor);
+    return () => window.removeEventListener("resize", anchor);
+  }, [anchor]);
 
   const proceed = async () => {
     if (busy) return;
@@ -109,7 +120,7 @@ export function Onboarding() {
             {t("onboarding.progress", { step: index + 1, total: steps.length })}, {t(`onboarding.${step}.title`)}
           </p>
         </div>
-        <div className="ed-onboarding__body">
+        <div ref={bodyRef} className="ed-onboarding__body">
           <AnimatePresence mode="wait" custom={sign}>
             <motion.section
               key={step}
@@ -122,6 +133,7 @@ export function Onboarding() {
               aria-labelledby="ed-onboarding-title"
             >
               <DirectionContext.Provider value={sign}>
+                <Anchor onMount={anchor} />
                 <StepHeading step={step} />
                 <CommitContext.Provider value={register}>
                   <Step />
@@ -149,6 +161,11 @@ export function Onboarding() {
       </motion.div>
     </motion.div>
   );
+}
+
+function Anchor({ onMount }: { readonly onMount: () => void }) {
+  useLayoutEffect(() => onMount(), [onMount]);
+  return null;
 }
 
 function StepHeading({ step }: { readonly step: OnboardingStep }) {

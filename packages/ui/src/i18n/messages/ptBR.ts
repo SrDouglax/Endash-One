@@ -689,6 +689,7 @@ export const ptBR = {
       connected: "{name} conectado",
     },
     imports: {
+      memoryIndex: "Índice de memórias",
       showLess: "Mostrar menos",
       showAll: "Mostrar todos os {count}",
       group: {
@@ -1140,6 +1141,7 @@ export const ptBR = {
       recommended: "Recomendado",
     },
     import: {
+      hide: "Ocultar itens",
       choose: "Escolher itens",
       title: "Traga o que você já tem",
       lead: "Memórias, habilidades e configurações das ferramentas que você já usa. Escolha de onde trazer.",

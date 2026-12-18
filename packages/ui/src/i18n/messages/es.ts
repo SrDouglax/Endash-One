@@ -689,6 +689,7 @@ export const es = {
       connected: "Se conectó {name}",
     },
     imports: {
+      memoryIndex: "Índice de memorias",
       showLess: "Mostrar menos",
       showAll: "Mostrar los {count}",
       group: {
@@ -1140,6 +1141,7 @@ export const es = {
       recommended: "Recomendado",
     },
     import: {
+      hide: "Ocultar elementos",
       choose: "Elegir elementos",
       title: "Trae lo que ya tienes",
       lead: "Recuerdos, habilidades y ajustes de las herramientas que ya usas. Elige de dónde traerlos.",

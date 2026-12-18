@@ -686,6 +686,7 @@ export const en = {
       connected: "Connected {name}",
     },
     imports: {
+      memoryIndex: "Memory index",
       showLess: "Show fewer",
       showAll: "Show all {count}",
       group: {
@@ -1137,6 +1138,7 @@ export const en = {
       recommended: "Recommended",
     },
     import: {
+      hide: "Hide items",
       choose: "Choose items",
       title: "Bring in what you have",
       lead: "Memories, skills and settings from tools you already use. Pick where to bring them from.",

@@ -1,11 +1,11 @@
 import { useId, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { Checkbox } from "../../common/Checkbox";
 import { importKind } from "../../../data/importKinds";
 import type { ImportItem } from "../../../data/ServicesSource";
 import { useI18n } from "../../../runtime/context";
-import { EASE_IN, EASE_OUT } from "../../../motion/presets";
+import { EASE_IN_OUT } from "../../../motion/presets";
 
 export interface ImportItemsProps {
   readonly items: readonly ImportItem[];
@@ -20,26 +20,32 @@ const ENTRY = /^(skill|readme|index)\.md$/i;
 const STAMP = /(\d{4})-(\d{2})-(\d{2})T(\d{2})[-:](\d{2})[-:](\d{2})/;
 const LEADING_STAMP = /^(\d{4}-?\d{2}-?\d{2}(T\d{2}[-:]?\d{2}[-:]?\d{2}Z?)?|\d{8,14})[-_]+/;
 
-export function friendlyName(name: string, kind: string, when: (at: number) => string): string {
+function stampOf(name: string): number {
+  const stamp = STAMP.exec(name);
+  if (!stamp) return 0;
+  const [year = 0, month = 1, day = 1, hour = 0, minute = 0, second = 0] = stamp.slice(1).map(Number);
+  return new Date(year, month - 1, day, hour, minute, second).getTime();
+}
+
+export function friendlyName(name: string, kind: string, when: (at: number) => string, index: string): string {
   const parts = name.split(/[\\/]/).filter(Boolean);
   const last = parts.at(-1) ?? name;
   if (ENTRY.test(last) && parts.length > 1) return parts.at(-2) ?? last;
+  if (kind === "memory" && /^memory\.md$/i.test(last)) return index;
   if (/^[A-Z][A-Z0-9_-]*\.md$/.test(last)) return last;
-  const stamp = kind === "session" ? STAMP.exec(last) : null;
-  if (stamp) {
-    const [year = 0, month = 1, day = 1, hour = 0, minute = 0, second = 0] = stamp.slice(1).map(Number);
-    return when(new Date(year, month - 1, day, hour, minute, second).getTime());
-  }
+  const at = kind === "session" ? stampOf(last) : 0;
+  if (at) return when(at);
   const bare = last.replace(PLAIN, "");
   if (kind === "skill") return bare;
   const words = bare.replace(LEADING_STAMP, "").replace(/[-_]+/g, " ").trim();
-  return words || bare;
+  const title = words || bare;
+  return title.charAt(0).toLocaleUpperCase() + title.slice(1);
 }
 
 export const REVEAL = {
   initial: { height: 0, opacity: 0 },
-  animate: { height: "auto", opacity: 1, transition: { height: { duration: 0.3, ease: EASE_OUT }, opacity: { duration: 0.22, delay: 0.06 } } },
-  exit: { height: 0, opacity: 0, transition: { height: { duration: 0.24, ease: EASE_IN }, opacity: { duration: 0.12 } } },
+  animate: { height: "auto", opacity: 1, transition: { height: { duration: 0.32, ease: EASE_IN_OUT }, opacity: { duration: 0.2, delay: 0.1 } } },
+  exit: { height: 0, opacity: 0, transition: { height: { duration: 0.32, ease: EASE_IN_OUT }, opacity: { duration: 0.3, ease: EASE_IN_OUT } } },
 } as const;
 
 export function ImportItems({ items, selected, onChange }: ImportItemsProps) {
@@ -84,7 +90,8 @@ function ImportGroup({
   const group = importKind(kind);
   const label = t(`services.imports.group.${group === "other" ? "misc" : group}`);
   const long = entries.length > PREVIEW + 2;
-  const shown = all || !long ? entries : entries.slice(0, PREVIEW);
+  const ordered = kind === "session" ? [...entries].sort((a, b) => stampOf(b.name) - stampOf(a.name)) : entries;
+  const shown = all || !long ? ordered : ordered.slice(0, PREVIEW);
 
   return (
     <li className="ed-import-group" data-open={open || undefined}>
@@ -98,7 +105,7 @@ function ImportGroup({
         <button type="button" className="ed-import-group__toggle" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((value) => !value)}>
           <span className="ed-import-group__name">{label}</span>
           <span className="ed-import-group__count">{chosen === ids.length ? ids.length : t("services.imports.selectedOf", { count: chosen, total: ids.length })}</span>
-          <ChevronRight className="ed-import-group__chevron" aria-hidden="true" />
+          <ChevronDown className="ed-import-group__chevron" aria-hidden="true" />
         </button>
       </div>
       <AnimatePresence initial={false}>
@@ -109,7 +116,7 @@ function ImportGroup({
                 <li key={entry.id}>
                   <label className="ed-import-item" title={entry.name}>
                     <Checkbox checked={selected.has(entry.id)} onChange={(event) => onSet([entry.id], event.target.checked)} />
-                    <span className="ed-import-item__name">{friendlyName(entry.name, entry.kind, (at) => format.absoluteTime(at))}</span>
+                    <span className="ed-import-item__name">{friendlyName(entry.name, entry.kind, (at) => format.absoluteTime(at), t("services.imports.memoryIndex"))}</span>
                     {entry.scope === "project" ? <span className="ed-import-item__where">{t("services.imports.scope.project")}</span> : null}
                   </label>
                 </li>

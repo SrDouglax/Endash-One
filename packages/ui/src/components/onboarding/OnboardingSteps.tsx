@@ -181,6 +181,21 @@ export function PermissionsStep() {
 
 type Preview = ImportReport | "loading" | "none";
 
+const previews = new WeakMap<object, Map<ImportSource, Promise<ImportReport | null>>>();
+
+function previewOnce(runtime: ReturnType<typeof useRuntime>, source: ImportSource): Promise<ImportReport | null> {
+  const cache = previews.get(runtime) ?? new Map<ImportSource, Promise<ImportReport | null>>();
+  previews.set(runtime, cache);
+  const known = cache.get(source);
+  if (known) return known;
+  const pending = runtime.services.quiet((services) => services.previewImport(source, null));
+  cache.set(source, pending);
+  void pending.then((report) => {
+    if (!report) cache.delete(source);
+  });
+  return pending;
+}
+
 export function ImportStep() {
   const runtime = useRuntime();
   const { t } = useI18n();
@@ -193,7 +208,7 @@ export function ImportStep() {
     let live = true;
     for (const source of SOURCES) {
       setPreviews((current) => ({ ...current, [source]: "loading" }));
-      void runtime.services.quiet((services) => services.previewImport(source, null)).then((report) => {
+      void previewOnce(runtime, source).then((report) => {
         if (live) setPreviews((current) => ({ ...current, [source]: report ?? "none" }));
       });
     }
@@ -269,7 +284,7 @@ export function ImportStep() {
                     aria-controls={`ed-import-${source}`}
                     onClick={() => setOpen(expanded ? null : source)}
                   >
-                    {t("onboarding.import.choose")}
+                    {expanded ? t("onboarding.import.hide") : t("onboarding.import.choose")}
                     <ChevronDown className="ed-onboarding__choose-icon" aria-hidden="true" />
                   </button>
                 ) : null}
