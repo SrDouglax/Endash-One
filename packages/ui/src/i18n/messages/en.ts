@@ -870,6 +870,7 @@ export const en = {
         consult: "Consult another agent",
         connect: "Connect subagents",
         finish: "Finish task",
+        team: "List subagents",
         deleteagent: "Delete subagents",
         models: "List models",
         suggest: "Suggest settings",

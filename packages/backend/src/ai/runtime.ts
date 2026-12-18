@@ -340,7 +340,8 @@ export class Runtime {
       nextActions: turn.actions,
       mediatedBudget: !!ownerTask.parentTask && ownerTask.budget !== null,
       requestBudget: (input) => this.decisions.request(taskId, input),
-      grant: (childId, amount, unit) => {
+      grant: (ref, amount, unit) => {
+        const childId = this.graph.child(agentId, ref)
         const child = this.turns.get(childId)
         if (!child || this.graph.get(childId).parent !== agentId) throw new Rejected('agent.notChild')
         return this.decisions.grant(child.taskId, amount, unit, taskId)
@@ -378,6 +379,7 @@ export class Runtime {
         }
       },
       delegate: async ({ name, ...input }) => {
+        if (typeof input.childId === 'string') input.childId = this.graph.child(agentId, input.childId)
         const label = typeof name === 'string' && name.trim() ? { profile: { name: name.trim(), preset: input.preset } } : {}
         const params = aiMethods['agents.delegate'].params.parse({ ...input, ...label, agentId })
         this.graph.status(agentId, 'delegating')
@@ -386,19 +388,34 @@ export class Runtime {
         return { childId: child.agentId, answer, notice: notice('agent.childRetained', { childId: child.agentId }) }
       },
       question: (question, to) => this.query(turn, this.target(agentId, to), question, !!to),
-      remove: (id) => {
+      remove: (ref) => {
+        const id = this.graph.child(agentId, ref)
         this.idle(id)
         const child = this.graph.get(id)
         if (child.kind !== 'delegated' || child.parent !== agentId) throw new Rejected('agent.notChild')
         this.graph.delete(id)
       },
-      link: (from, to) => {
+      link: (fromRef, toRef) => {
+        const from = this.graph.child(agentId, fromRef)
+        const to = this.graph.child(agentId, toRef)
         for (const id of [from, to]) {
           const child = this.graph.get(id)
           if (child.parent !== agentId) throw new Rejected('agent.notChild')
         }
         if (!this.graph.connected(from, to)) this.graph.link({ from, to }, true)
       },
+      team: () =>
+        this.graph
+          .list()
+          .agents.filter((child) => child.parent === agentId)
+          .map((child) => ({
+            childId: child.id,
+            name: child.profile?.name ?? null,
+            provider: child.provider,
+            model: child.model,
+            status: child.status,
+            createdBy: child.kind === 'delegated' ? 'you' : 'user',
+          })),
     }
   }
 }

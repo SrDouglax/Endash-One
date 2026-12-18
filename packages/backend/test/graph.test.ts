@@ -69,3 +69,14 @@ test('tightening a parent cascades depth and mode to its children', () => {
   assert.deepEqual([graph.get(grandchild.id).mode, graph.get(grandchild.id).depth], ['ask', 0])
   assert.throws(() => graph.update({ agentId: 'main', revision: 1, depth: 1 }), { key: 'agent.depthExceeded' })
 })
+
+test('a parent can name its child instead of giving its id', () => {
+  const { graph } = setup()
+  const judge = graph.create({ parent: 'main', profile: { name: 'Juiz', preset: 'medium' } })
+  graph.create({ parent: 'main', profile: { name: 'Anjo', preset: 'medium' } })
+  const other = graph.create({ parent: 'main' })
+  graph.create({ parent: other.id, profile: { name: 'Juiz', preset: 'medium' } })
+  assert.equal(graph.child('main', 'juiz '), judge.id)
+  assert.equal(graph.child('main', judge.id), judge.id)
+  assert.equal(graph.child('main', 'Demônio'), 'Demônio')
+})

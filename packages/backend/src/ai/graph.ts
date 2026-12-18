@@ -95,6 +95,14 @@ export class Graph {
     return this.messages.get(id) ?? []
   }
 
+  child(parentId: string, ref: string) {
+    const children = [...this.agents.values()].filter((agent) => agent.parent === parentId)
+    if (children.some((agent) => agent.id === ref)) return ref
+    const wanted = ref.trim().toLowerCase()
+    const named = children.filter((agent) => agent.profile?.name?.trim().toLowerCase() === wanted)
+    return named.length === 1 ? named[0]!.id : ref
+  }
+
   get(id: string) {
     const agent = this.agents.get(id)
     if (!agent) throw new Rejected('agent.unknown')

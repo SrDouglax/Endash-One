@@ -35,4 +35,5 @@ export interface Invocation {
   question(question: string, to?: string): Promise<Json>
   remove(id: string): void
   link(from: string, to: string): void
+  team(): Json
 }

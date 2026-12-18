@@ -58,6 +58,7 @@ const schemas = {
   models: z.strictObject({ provider: text.optional(), query: z.string().max(80).optional() }),
   finish: z.strictObject({ answer: text }),
   deleteAgent: z.strictObject({ childId: text }),
+  team: z.strictObject({}),
   suggest: z.strictObject({ content: text }),
 }
 type Tool = keyof typeof schemas
@@ -89,6 +90,7 @@ const descriptions: Record<Tool, string> = {
     'List models you can give a child, optionally for one provider or matching a query. To switch a child to another model, delegate to it again with its childId, provider and model.',
   deleteAgent:
     'Delete a finished delegated child only when you will not need it again. Canvas agents belong to the user.',
+  team: 'List your direct children with id, name, model and status. Use it to find a child before delegate, connect, grant or deleteAgent. Those tools also accept the child name.',
   suggest: 'Propose a protected setting change for the user to apply. This never applies the change.',
 }
 const owner = 'endash.tools'
@@ -191,6 +193,8 @@ export class BuiltinTools implements TrustedPlugin {
             case 'deleteAgent':
               ctx.remove(String(input.childId))
               return true
+            case 'team':
+              return ctx.team()
             case 'suggest':
               this.suggest(ctx.agent.id, String(input.content))
               return true

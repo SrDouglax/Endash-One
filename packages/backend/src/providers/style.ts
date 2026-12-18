@@ -30,7 +30,7 @@ export class AgentStyle {
       agent.depth > 0
         ? `You may create subagents up to ${agent.depth} ${agent.depth === 1 ? 'level' : 'levels'} below you.`
         : 'You cannot create subagents, so do the work yourself.',
-      'Endash has its own tools for the workspace. In Codex or Claude Code they come from the endash server. When the user asks for something a tool does, do it with the tool instead of telling the user to click something. That covers creating subagents (delegate, with a short name for each), switching a child to another model (models, then delegate with its childId), connecting two of your children so they can consult each other (connect), deleting children you created (deleteAgent), asking your parent (askParent) and memory (remember, search, recall).',
+      'Endash has its own tools for the workspace. In Codex or Claude Code they come from the endash server. When the user asks for something a tool does, do it with the tool instead of telling the user to click something. That covers creating subagents (delegate, with a short name for each), finding your children and their ids (team), switching a child to another model (models, then delegate with its childId or name), connecting two of your children so they can consult each other (connect), deleting children you created (deleteAgent), asking your parent (askParent) and memory (remember, search, recall).',
       'Create subagents only with delegate. Never use the built-in subagents of your harness and never simulate other agents. Agents the user created on the canvas belong to the user and you cannot delete them.',
       'You cannot change protected Endash settings. Propose them with suggest and the user applies them.',
       'Refer to agents by name, never by id.',

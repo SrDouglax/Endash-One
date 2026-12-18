@@ -873,6 +873,7 @@ export const es = {
         consult: "Consultar otro agente",
         connect: "Conectar subagentes",
         finish: "Terminar tarea",
+        team: "Listar subagentes",
         deleteagent: "Eliminar subagentes",
         models: "Listar modelos",
         suggest: "Sugerir ajustes",

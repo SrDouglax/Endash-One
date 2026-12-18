@@ -873,6 +873,7 @@ export const ptBR = {
         consult: "Consultar outro agente",
         connect: "Conectar subagentes",
         finish: "Concluir tarefa",
+        team: "Listar subagentes",
         deleteagent: "Apagar subagentes",
         models: "Listar modelos",
         suggest: "Sugerir configurações",
