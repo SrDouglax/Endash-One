@@ -689,6 +689,21 @@ export const es = {
       connected: "Se conectó {name}",
     },
     imports: {
+      showLess: "Mostrar menos",
+      showAll: "Mostrar los {count}",
+      group: {
+        misc: "Otros archivos",
+        events: "Eventos",
+        database: "Bases de datos",
+        session: "Sesiones",
+        theme: "Temas",
+        keybindings: "Atajos",
+        settings: "Ajustes",
+        configuration: "Configuración",
+        instructions: "Instrucciones",
+        skill: "Habilidades",
+        memory: "Memorias",
+      },
       selectedOf: "{count} de {total} seleccionados",
       scope: {
         project: "Este proyecto",

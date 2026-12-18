@@ -735,6 +735,21 @@ export const ru = {
       connected: "{name} подключён",
     },
     imports: {
+      showLess: "Показать меньше",
+      showAll: "Показать все {count}",
+      group: {
+        misc: "Другие файлы",
+        events: "События",
+        database: "Базы данных",
+        session: "Сессии",
+        theme: "Темы",
+        keybindings: "Сочетания клавиш",
+        settings: "Настройки",
+        configuration: "Конфигурация",
+        instructions: "Инструкции",
+        skill: "Навыки",
+        memory: "Память",
+      },
       selectedOf: "Выбрано {count} из {total}",
       scope: {
         project: "Этот проект",

@@ -1,6 +1,6 @@
 import { Checkbox } from "../common/Checkbox";
 import { isUsable, providerName } from "../../data/ProviderSource";
-import { TriangleAlert } from "lucide-react";
+import { ChevronDown, TriangleAlert } from "lucide-react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { TrackMarker } from "../../motion/TrackMarker";
@@ -15,7 +15,7 @@ import { LanguagePicker } from "../common/LanguagePicker";
 import { ModelPicker } from "../models/ModelPicker";
 import { catalogToPicker } from "../models/pickerModels";
 import { ProviderGroups, ProvidersCheck } from "../settings/ProvidersSection";
-import { ImportItems } from "../settings/services/ImportItems";
+import { ImportItems, REVEAL as ACCORDION } from "../settings/services/ImportItems";
 import { Toggle } from "../settings/services/kit";
 import { useStepCommit } from "./Onboarding";
 
@@ -187,6 +187,7 @@ export function ImportStep() {
   const [previews, setPreviews] = useState<Readonly<Partial<Record<ImportSource, Preview>>>>({});
   const [chosen, setChosen] = useState<ReadonlySet<ImportSource> | null>(null);
   const [picks, setPicks] = useState<Readonly<Partial<Record<ImportSource, ReadonlySet<string>>>>>({});
+  const [open, setOpen] = useState<ImportSource | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -232,7 +233,7 @@ export function ImportStep() {
 
   return (
     <StepContent>
-      <ul className="ed-rows">
+      <ul className="ed-rows ed-onboarding__sources">
         {SOURCES.map((source) => {
           const preview = previews[source];
           const counts = typeof preview === "object" ? Object.entries(preview.counts).filter(([, count]) => count > 0) : [];
@@ -242,31 +243,48 @@ export function ImportStep() {
               : counts.length === 0
                 ? t("onboarding.import.nothing")
                 : counts.map(([kind, count]) => t(`services.imports.kind.${importKind(kind)}`, { count }));
+          const choosable = typeof preview === "object" && preview.items.length > 0 && selected.has(source);
+          const expanded = choosable && open === source;
           return (
-            <motion.li key={source} className="ed-row ed-onboarding__source" data-muted={counts.length === 0 || undefined} variants={rise}>
-              <label className="ed-check">
-                <Checkbox
-                  checked={selected.has(source) && counts.length > 0}
-                  disabled={counts.length === 0}
-                  onChange={(event) => toggle(source, event.target.checked)}
-                />
-                <span className="ed-row__main">
-                  <span className="ed-row__title">{t(`services.imports.from.${source}`)}</span>
-                  <span className="ed-row__meta ed-onboarding__counts">
-                    {typeof summary === "string" ? summary : summary.map((item) => <span key={item}>{item}</span>)}
-                  </span>
-                </span>
-              </label>
-              {typeof preview === "object" && preview.items.length > 0 && selected.has(source) ? (
-                <details className="ed-onboarding__choose">
-                  <summary>{t("onboarding.import.choose")}</summary>
-                  <ImportItems
-                    items={preview.items}
-                    selected={picks[source] ?? new Set(preview.items.map((item) => item.id))}
-                    onChange={(next) => setPicks((current) => ({ ...current, [source]: next }))}
+            <motion.li key={source} className="ed-onboarding__source" data-muted={counts.length === 0 || undefined} data-open={expanded || undefined} variants={rise}>
+              <div className="ed-onboarding__source-head">
+                <label className="ed-check">
+                  <Checkbox
+                    checked={selected.has(source) && counts.length > 0}
+                    disabled={counts.length === 0}
+                    onChange={(event) => toggle(source, event.target.checked)}
                   />
-                </details>
-              ) : null}
+                  <span className="ed-row__main">
+                    <span className="ed-row__title">{t(`services.imports.from.${source}`)}</span>
+                    <span className="ed-row__meta ed-onboarding__counts">
+                      {typeof summary === "string" ? summary : summary.map((item) => <span key={item}>{item}</span>)}
+                    </span>
+                  </span>
+                </label>
+                {choosable ? (
+                  <button
+                    type="button"
+                    className="ed-onboarding__choose"
+                    aria-expanded={expanded}
+                    aria-controls={`ed-import-${source}`}
+                    onClick={() => setOpen(expanded ? null : source)}
+                  >
+                    {t("onboarding.import.choose")}
+                    <ChevronDown className="ed-onboarding__choose-icon" aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              <AnimatePresence initial={false}>
+                {choosable && expanded ? (
+                  <motion.div key="items" id={`ed-import-${source}`} className="ed-onboarding__items" {...ACCORDION}>
+                    <ImportItems
+                      items={preview.items}
+                      selected={picks[source] ?? new Set(preview.items.map((item) => item.id))}
+                      onChange={(next) => setPicks((current) => ({ ...current, [source]: next }))}
+                    />
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
             </motion.li>
           );
         })}

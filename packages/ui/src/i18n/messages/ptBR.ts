@@ -689,6 +689,21 @@ export const ptBR = {
       connected: "{name} conectado",
     },
     imports: {
+      showLess: "Mostrar menos",
+      showAll: "Mostrar todos os {count}",
+      group: {
+        misc: "Outros arquivos",
+        events: "Eventos",
+        database: "Bancos de dados",
+        session: "Sessões",
+        theme: "Temas",
+        keybindings: "Atalhos",
+        settings: "Ajustes",
+        configuration: "Configuração",
+        instructions: "Instruções",
+        skill: "Habilidades",
+        memory: "Memórias",
+      },
       selectedOf: "{count} de {total} selecionados",
       scope: {
         project: "Este projeto",
