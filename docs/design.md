@@ -122,6 +122,16 @@ The line is free to change shape, but it is always one single continuous line, l
 - The onboarding is a brand moment and gets the most care: a choreographed entrance of the logo and title, steps that hand over to each other with shared elements instead of a plain swap, controls that settle with a small spring, and a finish that flows into the canvas and the main agent.
 - Motion is never decoration for its own sake, never linear, animates transform and opacity, and is reduced to simple fades when the system asks for reduced motion.
 
+### On the canvas
+
+- A new subagent grows out of its rope. The rope draws itself from the parent, and the child starts at half size, back along the rope toward the parent, and settles into its slot as the rope tip arrives.
+- Collapsing a branch pulls the children back along their ropes while they shrink and fade, and the ropes retract into the parent. Expanding plays it the other way, with each rope drawing a moment before its child and a short stagger between siblings. Links between siblings fade out first and come back last.
+- Pressing a node compresses it slightly and it springs back on release. Picking a node up lifts it above everything around it, and on drop it settles with a soft spring and stays on top until it lands.
+- Hover steps a node's border up one level. Selection lands a ring on the node that starts a little larger and contracts onto it, and the ring fades out when the selection leaves. The main agent previews its ring faintly on hover.
+- When a node is selected near the right edge, the canvas pans so the node clears the side panel instead of hiding under it.
+- A state change rolls the old label up and out of its row and the new one up into place, so the two never overlap. The latest reply fades in rising a few pixels, and its top fade only shows when the reply is long enough to scroll.
+- The stop button pops in with a spring when an agent starts working while the pointer is over it. The model picker opens from the corner of its button and the model name crossfades when it changes.
+
 ## Sound
 
 Agents make small sounds as they work, so you can follow them without looking. Each sound is a short, natural noise whose meaning matches its action, quiet and never alarming.
