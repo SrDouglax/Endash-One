@@ -61,8 +61,19 @@ export async function bridge(ctx: Invocation, registry: Extensions, workspaceToo
       await ctx.wait()
       const tool = tools().find((t) => t.declaration.id === params.name)
       if (!tool) throw new Rejected('tools.unavailable')
-      const value = await tool.invoke(z.record(z.string(), z.json()).parse(params.arguments ?? {}), undefined, ctx)
-      return { content: [{ type: 'text', text: JSON.stringify(value) }] }
+      try {
+        const value = await tool.invoke(z.record(z.string(), z.json()).parse(params.arguments ?? {}), undefined, ctx)
+        return { content: [{ type: 'text', text: JSON.stringify(value) }] }
+      } catch (error) {
+        const reason =
+          error instanceof z.ZodError
+            ? 'Invalid arguments: ' + error.issues.map((issue) => issue.path.join('.') + ' ' + issue.message).join('; ')
+            : error instanceof Error
+              ? error.message
+              : String(error)
+        process.stderr.write(JSON.stringify({ level: 'error', message: 'Tool failed', tool: params.name, reason }) + '\n')
+        return { isError: true, content: [{ type: 'text', text: params.name + ' failed: ' + reason }] }
+      }
     })
     const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true })
     res.once('close', () => void mcp.close())
