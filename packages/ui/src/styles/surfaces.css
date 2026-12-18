@@ -969,3 +969,18 @@ button.ed-approval__name:hover span {
 .ed-import-items__name {
   overflow-wrap: anywhere;
 }
+
+.ed-attachment__thumb {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  object-fit: cover;
+}
+
+.ed-attachment[data-status="uploading"] {
+  opacity: 0.7;
+}
+
+.ed-attachment__failed {
+  color: var(--ed-color-danger-text);
+}

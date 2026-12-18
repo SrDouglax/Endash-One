@@ -198,6 +198,21 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
   const pinned = useRef(true);
   const seen = useRef({ agent: agent.id, count: 0 });
   const [unread, setUnread] = useState(false);
+  const paged = runtime.controller.pagesConversation;
+  const [older, setOlder] = useState(paged);
+  const [fetching, setFetching] = useState(false);
+  useEffect(() => setOlder(paged), [agent.id, paged]);
+  const showEarlier = async () => {
+    if (earlier > 0) {
+      setLimit((current) => current + PAGE);
+      return;
+    }
+    setFetching(true);
+    const more = await runtime.controller.loadConversationHistory(agent.id);
+    setFetching(false);
+    setOlder(more);
+    setLimit((current) => current + PAGE);
+  };
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -248,7 +263,13 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
           ? t("conversation.createdSent", { name: item.text })
           : t("conversation.createdReceived", { name: counterpart });
       case "stopped":
-        return t("conversation.stopped");
+        return item.text === "stoppedByParent"
+          ? t("conversation.stoppedByParent")
+          : item.text === "stoppedBySystem"
+            ? t("conversation.stoppedBySystem")
+            : item.text === "stopped"
+              ? t("conversation.stoppedNeutral")
+              : t("conversation.stopped");
       case "approved":
         return t("conversation.approved", { subject: item.text });
       case "denied":
@@ -277,12 +298,19 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
         ]}
       />
       {visible.length === 0 ? (
-        <p className="ed-empty">{all.length === 0 ? t("panel.empty") : t("panel.emptyFiltered")}</p>
+        <>
+          <p className="ed-empty">{all.length === 0 ? t("panel.empty") : t("panel.emptyFiltered")}</p>
+          {older && all.length === 0 ? (
+            <Button size="sm" tone="ghost" className="ed-conversation__earlier" busy={fetching} onClick={() => void showEarlier()}>
+              {t("panel.loadEarlier")}
+            </Button>
+          ) : null}
+        </>
       ) : (
         <>
-        {earlier > 0 ? (
-          <Button size="sm" tone="ghost" className="ed-conversation__earlier" onClick={() => setLimit((current) => current + PAGE)}>
-            {t("panel.showEarlier", { count: Math.min(PAGE, earlier) })}
+        {earlier > 0 || older ? (
+          <Button size="sm" tone="ghost" className="ed-conversation__earlier" busy={fetching} onClick={() => void showEarlier()}>
+            {earlier > 0 ? t("panel.showEarlier", { count: Math.min(PAGE, earlier) }) : t("panel.loadEarlier")}
           </Button>
         ) : null}
         <ol ref={listRef} className="ed-conversation__list">
@@ -456,7 +484,11 @@ function ApprovalHistory({ agentId }: { readonly agentId: string }) {
         return (
           <li key={entry.id} className="ed-history__item" data-decision={entry.decision}>
             <div className="ed-history__head">
-              <span className="ed-history__decision">{t(`approvals.decision.${entry.decision}`)}</span>
+              <span className="ed-history__decision">
+                {entry.actor && entry.decision !== "expired"
+                  ? t(`approvals.decisionBy.${entry.actor}.${entry.decision}`)
+                  : t(`approvals.decision.${entry.decision}`)}
+              </span>
               <time className="ed-history__time" dateTime={new Date(entry.resolvedAt).toISOString()} title={format.absoluteTime(entry.resolvedAt)}>
                 {format.relativeTime(entry.resolvedAt)}
               </time>

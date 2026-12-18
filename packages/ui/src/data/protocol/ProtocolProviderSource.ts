@@ -14,6 +14,7 @@ import type { HarnessId } from "../types";
 import type { BackendConnection, BackendEventEnvelope } from "./BackendConnection";
 import { ModelDirectory, type BackendProviderInfo } from "./ModelDirectory";
 import { FROM_BACKEND_MODE } from "./ProtocolWorkspaceSource";
+import { isSettingsConflict, noteNewer } from "./revisions";
 
 type SetupAction = SetupEvent["action"];
 
@@ -35,6 +36,15 @@ const INSTALLABLE = new Set(["claude", "codex", "opencode", "gemini"]);
 const SIGN_IN = new Set(["claude", "codex", "opencode"]);
 
 export class ProtocolProviderSource implements ProviderSource {
+  private static host(url: string | undefined | null): string | null {
+    if (!url) return null;
+    try {
+      return new URL(url).host || null;
+    } catch {
+      return null;
+    }
+  }
+
   private readonly listeners = new Set<ProviderEventListener>();
   private readonly health = new Map<string, BackendHealth>();
   private readonly busy = new Map<string, ProviderOperation>();
@@ -107,7 +117,7 @@ export class ProtocolProviderSource implements ProviderSource {
   async setApiKey(entryId: string, apiKey: string, baseUrl?: string): Promise<void> {
     this.mark(entryId, "verifyingKey");
     try {
-      if (baseUrl) await this.connection.call("providers.configure", { id: entryId, baseURL: baseUrl });
+      if (baseUrl) await this.configure(entryId, { baseURL: baseUrl });
       await this.connection.call("providers.setKey", { id: entryId, key: apiKey });
       await this.reloadProviders();
     } finally {
@@ -121,7 +131,7 @@ export class ProtocolProviderSource implements ProviderSource {
   }
 
   async configureExecutable(entryId: string, executable: string, args: readonly string[]): Promise<void> {
-    await this.connection.call("providers.configure", { id: entryId, executable, args: [...args] });
+    await this.configure(entryId, { executable, args: [...args] });
     this.executables.set(entryId, executable);
     await this.reloadProviders();
   }
@@ -146,6 +156,20 @@ export class ProtocolProviderSource implements ProviderSource {
         params: { names: [...failures].map((id) => ModelDirectory.displayName(id)).join(", ") },
       });
     }
+  }
+
+  private async configure(entryId: string, change: { readonly baseURL?: string; readonly executable?: string; readonly args?: string[] }): Promise<void> {
+    const key = `provider:${entryId}`;
+    try {
+      await this.connection.call("providers.configure", { id: entryId, ...change, revision: this.connection.revisions.get(key) });
+    } catch (error) {
+      if (isSettingsConflict(error)) {
+        this.connection.revisions.forget(key);
+        await this.reloadProviders().catch(() => undefined);
+      }
+      throw error;
+    }
+    await this.directory.refreshProviders().catch(() => undefined);
   }
 
   private async setup(entryId: string, action: SetupAction): Promise<void> {
@@ -182,6 +206,7 @@ export class ProtocolProviderSource implements ProviderSource {
   }
 
   private receive({ event, live }: BackendEventEnvelope): void {
+    if (event.type === "provider.configured") noteNewer(this.connection.revisions, `provider:${event.payload.id}`, event.payload.revision);
     if (!live) return;
     switch (event.type) {
       case "provider.health":
@@ -287,7 +312,7 @@ export class ProtocolProviderSource implements ProviderSource {
       modelCount: this.directory.modelsOf(info.id).length || info.models.length,
       checkedAt: health ? Date.parse(health.checkedAt) || null : null,
       operation,
-      message: status === "unreachable" ? { key: "core.providerMessage.unreachable" } : null,
+      message: status === "unreachable" ? { key: "core.providerMessage.unreachable", params: { host: ProtocolProviderSource.host(info.baseURL) ?? ModelDirectory.displayName(info.id) } } : null,
       capabilities: {
         setup: local && info.kind === "harness" && INSTALLABLE.has(short),
         login: local && info.kind === "harness" && SIGN_IN.has(short),

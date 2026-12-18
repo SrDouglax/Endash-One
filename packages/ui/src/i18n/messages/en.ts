@@ -127,6 +127,8 @@ export const en = {
     creditTooHigh: "More than {parent} has left",
   },
   composer: {
+    uploadFailed: "Upload failed",
+    uploading: "Uploading",
     busy: "{name} is still working. Wait for it to finish or stop it.",
     placeholder: "Message {name}",
     label: "Message to {name}",
@@ -137,6 +139,7 @@ export const en = {
     hint: "Enter to send, Shift and Enter for a new line",
   },
   panel: {
+    loadEarlier: "Load earlier messages",
     showEarlier: { one: "Show {count} earlier item", other: "Show {count} earlier items" },
     newMessages: "New messages",
     addCredit: "Add {credits}",
@@ -177,6 +180,9 @@ export const en = {
     review: "Review",
   },
   conversation: {
+    stoppedNeutral: "Stopped",
+    stoppedBySystem: "Stopped automatically",
+    stoppedByParent: "Stopped by the parent agent",
     from: "From {name}",
     to: "To {name}",
     createdSent: "Created {name}",
@@ -193,6 +199,20 @@ export const en = {
     denied: "You denied {subject}",
   },
   approvals: {
+    decisionBy: {
+      system: {
+        denied: "Denied automatically",
+        approved: "Approved automatically",
+      },
+      parent: {
+        denied: "Denied by the parent agent",
+        approved: "Approved by the parent agent",
+      },
+      user: {
+        denied: "Denied by you",
+        approved: "Approved by you",
+      },
+    },
     historyLoading: "Loading requests",
     historyEarlier: "Show earlier requests",
     withoutNetwork: "Without network access",
@@ -506,6 +526,8 @@ export const en = {
     loading: "Loading",
     unavailable: "Not available without the backend",
     core: {
+      usageResumed: "Counted from when you resumed spending.",
+      usageUnlimited: "{used} used since start, with no limit set",
       limitDefault: "Until you set one, the default limit is {credits} {window}.",
       sandboxUnavailable: "Isolation is not available on this system, so full access cannot be contained. Install Bubblewrap and allow user namespaces to enable it.",
       fullKeep: "Keep the current mode",
@@ -569,6 +591,21 @@ export const en = {
       },
     },
     memory: {
+      generatedFile: {
+        agents: "Read by Codex and other agents",
+        claude: "Read by Claude Code",
+      },
+      generatedSummary: "Updated these files in the folder of {name}.",
+      generated: { one: "Saved {count} memory for {name}", other: "Saved {count} memories for {name}" },
+      generateRun: "Save as instructions",
+      clearSelection: "Clear selection",
+      generateEmpty: "Select memories in the results to include them.",
+      generateAgent: "Agent",
+      generateDetail: "Save selected memories into the instruction files that Claude Code and Codex read in the agent's folder.",
+      generate: "Instructions from memories",
+      keyword: "Search matches the words you type.",
+      semantic: "Search understands meaning using {model} from {provider}.",
+      select: "Select {title}",
       undoneToNothing: "Undid the change to {title}. There was nothing before it, so it is now forgotten.",
       title: "Memory",
       detail: "What agents remember across tasks. Search, read, forget or undo a change.",
@@ -614,6 +651,16 @@ export const en = {
       undone: "Undid the change to {path}",
     },
     mcp: {
+      importAlready: "Connected",
+      importFound: { one: "{count} server found in {source}", other: "{count} servers found in {source}" },
+      importNone: "No servers found in {source}.",
+      importConnected: { one: "Connected {count} server", other: "Connected {count} servers" },
+      importConnectAll: { one: "Connect {count} server", other: "Connect all {count} servers" },
+      importFind: "Find servers",
+      importSkipped: "Servers that need passwords or tokens are left out.",
+      importSource: "Read from",
+      importDetail: "Find servers you already set up in Claude Code or Codex and connect them to an agent.",
+      import: "Import from another app",
       argsExact: "The server starts with exactly these values, in this order.",
       argsOpenQuote: "A quote is not closed. Close it to see the exact arguments.",
       title: "MCP servers",
@@ -795,6 +842,9 @@ export const en = {
     },
   },
   backend: {
+    settings: {
+      conflict: "This setting changed in the meantime. The latest values are shown now, so try again.",
+    },
     plugins: {
       unknownTheme: "This theme does not exist.",
       unknownSkill: "This skill does not exist.",
@@ -1042,7 +1092,6 @@ export const en = {
     finish: "Start using Endash One",
     welcome: {
       title: "Welcome to Endash One",
-      lead: "One main agent you talk to, with a tree of subagents working for it on your computer.",
     },
     providers: {
       title: "Connect a provider",

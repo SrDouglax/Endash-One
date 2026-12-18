@@ -135,6 +135,8 @@ export const ru = {
     creditTooHigh: "Больше, чем осталось у агента {parent}",
   },
   composer: {
+    uploadFailed: "Не удалось загрузить",
+    uploading: "Загрузка",
     busy: "{name} ещё работает. Дождитесь завершения или остановите агента.",
     placeholder: "Сообщение для {name}",
     label: "Сообщение для {name}",
@@ -145,6 +147,7 @@ export const ru = {
     hint: "Enter отправляет, Shift и Enter переносят строку",
   },
   panel: {
+    loadEarlier: "Загрузить более ранние сообщения",
     showEarlier: { one: "Показать {count} предыдущий элемент", few: "Показать {count} предыдущих элемента", many: "Показать {count} предыдущих элементов", other: "Показать {count} предыдущих элемента" },
     newMessages: "Новые сообщения",
     addCredit: "Добавить {credits}",
@@ -192,6 +195,9 @@ export const ru = {
     review: "Посмотреть",
   },
   conversation: {
+    stoppedNeutral: "Остановлен",
+    stoppedBySystem: "Остановлен автоматически",
+    stoppedByParent: "Остановлен родительским агентом",
     from: "От {name}",
     to: "Для {name}",
     createdSent: "Создал агента {name}",
@@ -208,6 +214,20 @@ export const ru = {
     denied: "Вы отклонили {subject}",
   },
   approvals: {
+    decisionBy: {
+      system: {
+        denied: "Отклонено автоматически",
+        approved: "Одобрено автоматически",
+      },
+      parent: {
+        denied: "Отклонено родительским агентом",
+        approved: "Одобрено родительским агентом",
+      },
+      user: {
+        denied: "Отклонено вами",
+        approved: "Одобрено вами",
+      },
+    },
     historyLoading: "Загрузка запросов",
     historyEarlier: "Показать более ранние запросы",
     withoutNetwork: "Без доступа к сети",
@@ -551,6 +571,8 @@ export const ru = {
     loading: "Загрузка",
     unavailable: "Недоступно без бэкенда",
     core: {
+      usageResumed: "Считается с момента, когда вы возобновили расходы.",
+      usageUnlimited: "С начала использовано {used}, лимит не задан",
       limitDefault: "Пока вы не задали лимит, действует лимит по умолчанию {credits} {window}.",
       sandboxUnavailable: "Изоляция недоступна в этой системе, поэтому полный доступ нельзя ограничить. Установите Bubblewrap и разрешите пользовательские пространства имён.",
       fullKeep: "Оставить текущий режим",
@@ -614,6 +636,21 @@ export const ru = {
       },
     },
     memory: {
+      generatedFile: {
+        agents: "Читают Codex и другие агенты",
+        claude: "Читает Claude Code",
+      },
+      generatedSummary: "Эти файлы обновлены в папке агента {name}.",
+      generated: { one: "Для {name} сохранена {count} запись", few: "Для {name} сохранено {count} записи", many: "Для {name} сохранено {count} записей", other: "Для {name} сохранено {count} записи" },
+      generateRun: "Сохранить как инструкции",
+      clearSelection: "Снять выбор",
+      generateEmpty: "Выберите записи в результатах, чтобы включить их.",
+      generateAgent: "Агент",
+      generateDetail: "Сохраните выбранные записи в файлы инструкций, которые Claude Code и Codex читают в папке агента.",
+      generate: "Инструкции из памяти",
+      keyword: "Поиск находит слова, которые вы вводите.",
+      semantic: "Поиск понимает смысл с помощью {model} от {provider}.",
+      select: "Выбрать {title}",
       undoneToNothing: "Изменение «{title}» отменено. До него ничего не было, поэтому запись забыта.",
       title: "Память",
       detail: "Что агенты помнят между задачами. Ищите, читайте, забывайте или отменяйте изменения.",
@@ -661,6 +698,16 @@ export const ru = {
       undone: "Изменение {path} отменено",
     },
     mcp: {
+      importAlready: "Подключён",
+      importFound: { one: "В {source} найден {count} сервер", few: "В {source} найдено {count} сервера", many: "В {source} найдено {count} серверов", other: "В {source} найдено {count} сервера" },
+      importNone: "В {source} серверы не найдены.",
+      importConnected: { one: "Подключён {count} сервер", few: "Подключено {count} сервера", many: "Подключено {count} серверов", other: "Подключено {count} сервера" },
+      importConnectAll: { one: "Подключить {count} сервер", few: "Подключить все {count} сервера", many: "Подключить все {count} серверов", other: "Подключить все {count} сервера" },
+      importFind: "Найти серверы",
+      importSkipped: "Серверы, которым нужны пароли или токены, пропускаются.",
+      importSource: "Откуда читать",
+      importDetail: "Найдите серверы, уже настроенные в Claude Code или Codex, и подключите их к агенту.",
+      import: "Импорт из другого приложения",
       argsExact: "Сервер запустится ровно с этими значениями в этом порядке.",
       argsOpenQuote: "Кавычка не закрыта. Закройте её, чтобы увидеть точные аргументы.",
       title: "Серверы MCP",
@@ -866,6 +913,9 @@ export const ru = {
     },
   },
   backend: {
+    settings: {
+      conflict: "Эта настройка тем временем изменилась. Сейчас показаны актуальные значения, попробуйте ещё раз.",
+    },
     plugins: {
       unknownTheme: "Такой темы нет.",
       unknownSkill: "Такого навыка нет.",
@@ -1113,7 +1163,6 @@ export const ru = {
     finish: "Начать работу с Endash One",
     welcome: {
       title: "Добро пожаловать в Endash One",
-      lead: "Один главный агент, с которым вы говорите, и дерево субагентов, работающих на него на вашем компьютере.",
     },
     providers: {
       title: "Подключите провайдера",

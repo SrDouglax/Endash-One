@@ -2,6 +2,7 @@ import type { WorkspaceEvent } from "./events";
 import type { AgentId, CreditPresetId, LocalizedText, MessageParam, ResolvedApproval, WorkspaceSnapshot } from "./types";
 
 export interface AttachmentDraft {
+  readonly id?: string;
   readonly name: string;
   readonly kind: "file" | "image" | "folder";
   readonly size: number | null;
@@ -27,6 +28,35 @@ export interface ConnectInput {
   readonly to: AgentId;
 }
 
+export interface UploadedAttachment {
+  readonly id: string;
+  readonly name: string;
+  readonly kind: "file" | "image";
+  readonly size: number;
+  readonly mediaType: string;
+}
+
+export interface StoredDraft {
+  readonly text: string;
+  readonly attachments: readonly UploadedAttachment[];
+  readonly revision: number;
+}
+
+export interface DraftStore {
+  load(agentId: AgentId): Promise<StoredDraft>;
+  save(agentId: AgentId, text: string, attachmentIds: readonly string[]): Promise<number>;
+  clear(agentId: AgentId): Promise<void>;
+  revision(agentId: AgentId): number;
+  onChanged(listener: (agentId: AgentId, revision: number) => void): Unsubscribe;
+}
+
+export interface AttachmentStore {
+  upload(agentId: AgentId, file: File): Promise<UploadedAttachment>;
+  discard(agentId: AgentId, id: string): Promise<void>;
+  content(agentId: AgentId, id: string): Promise<Blob>;
+  accepts(agentId: AgentId): readonly string[] | null;
+}
+
 export type WorkspaceEventListener = (event: WorkspaceEvent) => void;
 
 export type Unsubscribe = () => void;
@@ -37,6 +67,7 @@ export interface WorkspaceCommands {
   connect(input: ConnectInput): Promise<void>;
   disconnect(input: ConnectInput): Promise<void>;
   grantCredits(agentId: AgentId, credits: number): Promise<void>;
+  loadConversationHistory?(agentId: AgentId): Promise<boolean>;
   loadApprovalHistory?(agentId: AgentId, before: number | null, limit: number): Promise<readonly ResolvedApproval[]>;
   approve(approvalId: string): Promise<void>;
   deny(approvalId: string): Promise<void>;
@@ -47,6 +78,8 @@ export interface WorkspaceCommands {
 
 export interface AgentWorkspaceSource extends WorkspaceCommands {
   readonly supportsAttachments?: boolean;
+  readonly drafts?: DraftStore;
+  readonly attachmentStore?: AttachmentStore;
   loadSnapshot(): Promise<WorkspaceSnapshot>;
   subscribe(listener: WorkspaceEventListener): Unsubscribe;
   dispose(): void;

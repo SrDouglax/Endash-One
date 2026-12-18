@@ -1,6 +1,6 @@
 import { Plus, ShieldCheck, Trash } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import type { CreditSettingsDraft, Policy, PolicyAction, PolicyDecision, PolicyRule, PolicyRuleKind } from "../../../data/ServicesSource";
+import type { CreditSettingsDraft, CreditUsage, Policy, PolicyAction, PolicyDecision, PolicyRule, PolicyRuleKind } from "../../../data/ServicesSource";
 import type { AgentId, CreditWindow, PermissionMode } from "../../../data/types";
 import { useI18n, useRuntime, useWorkspace } from "../../../runtime/context";
 import { Button, IconButton } from "../../common/Button";
@@ -104,10 +104,14 @@ function CreditGroup() {
   const status = useServiceData(["credits"], (source) => source.creditStatus());
   const [draft, setDraft] = useState<CreditSettingsDraft | null>(null);
   const [busy, setBusy] = useState(false);
+  const settings = status.data?.settings ?? null;
+  const settingsKey = settings ? JSON.stringify(settings) : null;
+  const latest = useRef(settings);
+  latest.current = settings;
 
   useEffect(() => {
-    if (status.data) setDraft(status.data.settings);
-  }, [status.data]);
+    if (latest.current) setDraft(latest.current);
+  }, [settingsKey]);
 
   if (!status.data || !draft) return <ServiceStatus service={status} />;
   const limit = draft.limit;
@@ -122,7 +126,8 @@ function CreditGroup() {
   };
 
   return (
-    <Group title={t("services.core.credits")} detail={t("services.core.spent", { amount: format.credits(status.data.spent) })}>
+    <Group title={t("services.core.credits")}>
+      <CreditMeter usage={status.data.window} />
       {status.data.paused ? (
         <div className="ed-callout" role="status">
           <p>{t("services.core.paused")}</p>
@@ -197,6 +202,27 @@ function CreditGroup() {
         </div>
       </form>
     </Group>
+  );
+}
+
+function CreditMeter({ usage }: { readonly usage: CreditUsage }) {
+  const { t, format } = useI18n();
+  const limit = usage.limit;
+  const ratio = limit ? Math.min(1, Math.max(0, usage.used / limit.credits)) : 0;
+  return (
+    <div className="ed-credit-usage">
+      <p className="ed-credit-usage__text">
+        {limit
+          ? t(`credit.usage.${limit.window}`, { used: format.credits(usage.used), limit: format.number(limit.credits) })
+          : t("services.core.usageUnlimited", { used: format.credits(usage.used) })}
+      </p>
+      {limit ? (
+        <span className="ed-meter" aria-hidden="true">
+          <span className="ed-meter__fill" style={{ transform: `scaleX(${ratio})` }} data-high={ratio >= 0.8 || undefined} />
+        </span>
+      ) : null}
+      {usage.through > 0 ? <p className="ed-field__hint">{t("services.core.usageResumed")}</p> : null}
+    </div>
   );
 }
 

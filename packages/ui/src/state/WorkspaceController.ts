@@ -1,3 +1,4 @@
+import { DraftSync } from "./DraftSync";
 import { pulseLifetime } from "../actions/actionCatalog";
 import {
   WorkspaceCommandError,
@@ -31,6 +32,24 @@ export class WorkspaceController {
     private readonly timing: ControllerTiming = { departureMs: 320 },
   ) {
     this.narrator = new EventNarrator(i18n);
+    this.drafts = new DraftSync(view, source.drafts ?? null, source.attachmentStore ?? null, (error) => this.fail(error));
+  }
+
+  readonly drafts: DraftSync;
+
+  get pagesConversation(): boolean {
+    return typeof this.source.loadConversationHistory === "function";
+  }
+
+  async loadConversationHistory(agentId: AgentId): Promise<boolean> {
+    const load = this.source.loadConversationHistory?.bind(this.source);
+    if (!load) return false;
+    try {
+      return await load(agentId);
+    } catch (error) {
+      this.fail(error);
+      return true;
+    }
   }
 
   async start(): Promise<void> {
@@ -47,6 +66,7 @@ export class WorkspaceController {
       const pending = this.buffer ?? [];
       this.buffer = null;
       for (const event of pending) this.handle(event);
+      this.drafts.start();
     } catch (error) {
       this.buffer = null;
       this.workspace.markFailed(this.describe(error));
@@ -56,10 +76,12 @@ export class WorkspaceController {
   stop(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.drafts.stop();
   }
 
   dispose(): void {
     this.stop();
+    this.drafts.dispose();
     this.view.dispose();
     this.source.dispose();
   }
@@ -94,7 +116,10 @@ export class WorkspaceController {
   }
 
   async sendMessage(to: AgentId, text: string, attachments: readonly AttachmentDraft[]): Promise<boolean> {
-    return this.run(() => this.source.sendMessage({ to, text, attachments }));
+    await this.drafts.flush(to);
+    const ok = await this.run(() => this.source.sendMessage({ to, text, attachments }));
+    if (ok) this.drafts.sent(to);
+    return ok;
   }
 
   async createAgent(input: CreateAgentInput): Promise<AgentId | null> {

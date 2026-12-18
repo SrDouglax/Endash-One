@@ -101,7 +101,7 @@ function CheckpointGroup() {
                   disabled={checkpoints.loading}
                   onClick={() => {
                     if (entry.agentId !== target) return;
-                    void runtime.services.attempt((source) => source.undoCheckpoint(entry.id), t("services.work.undone", { path: entry.path }));
+                    void runtime.services.attempt((source) => source.undoCheckpoint(entry.id, entry.agentId), t("services.work.undone", { path: entry.path }));
                   }}
                 >
                   {t("services.work.undo")}

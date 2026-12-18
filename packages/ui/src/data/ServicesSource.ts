@@ -46,6 +46,20 @@ export interface McpServer {
   readonly tools: readonly string[];
 }
 
+export type McpImportSource = "claude" | "codex";
+
+export interface McpCandidate {
+  readonly agentId: AgentId;
+  readonly name: string;
+  readonly transport: McpTransport;
+}
+
+export interface EmbeddingSettings {
+  readonly provider: string;
+  readonly model: string;
+  readonly endpoint: string | null;
+}
+
 export type ImportSource = "claude" | "codex" | "t3";
 
 export interface ImportItem {
@@ -134,8 +148,19 @@ export interface CreditSettingsDraft {
   readonly presets: { readonly small: number; readonly medium: number; readonly large: number };
 }
 
+export interface CreditUsage {
+  readonly period: string;
+  readonly limit: CreditSettingsDraft["limit"];
+  readonly spent: number;
+  readonly through: number;
+  readonly used: number;
+  readonly paused: boolean;
+}
+
 export interface CreditStatus {
   readonly settings: CreditSettingsDraft;
+  readonly window: CreditUsage;
+  readonly used: number;
   readonly spent: number;
   readonly paused: boolean;
   readonly defaultLimit: CreditSettingsDraft["limit"];
@@ -155,6 +180,7 @@ export interface FeedbackBundle {
 
 export type ServicesTopic =
   | "memory"
+  | "embedding"
   | "worktrees"
   | "checkpoints"
   | "mcp"
@@ -175,13 +201,16 @@ export interface ServicesSource {
   forgetMemory(id: string): Promise<void>;
   undoMemory(id: string): Promise<MemoryEntry | null>;
   memoryHistory(id: string): Promise<readonly MemoryRevision[]>;
+  memorySettings(): Promise<EmbeddingSettings | null>;
+  generateInstructions(agentId: AgentId, memoryIds: readonly string[]): Promise<readonly string[]>;
   listWorktrees(): Promise<readonly Worktree[]>;
   mergeWorktree(id: string): Promise<boolean>;
   listCheckpoints(agentId: AgentId): Promise<readonly Checkpoint[]>;
-  undoCheckpoint(id: string): Promise<void>;
+  undoCheckpoint(id: string, agentId: AgentId): Promise<void>;
   listMcp(): Promise<readonly McpServer[]>;
   connectMcp(agentId: AgentId, name: string, transport: McpTransport): Promise<McpServer>;
   disconnectMcp(agentId: AgentId, name: string): Promise<void>;
+  importMcp(source: McpImportSource, agentId: AgentId): Promise<readonly McpCandidate[]>;
   previewImport(source: ImportSource, agentId: AgentId | null): Promise<ImportReport>;
   runImport(source: ImportSource, agentId: AgentId | null, itemIds?: readonly string[]): Promise<ImportReport>;
   listPlugins(): Promise<readonly PluginItem[]>;

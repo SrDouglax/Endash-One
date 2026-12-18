@@ -1,10 +1,10 @@
 import { ArrowUp, File, Image, Paperclip, Square, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import type { AgentId } from "../../data/types";
 import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
-import { EMPTY_DRAFT, type ComposerAttachment, type ComposerDraft } from "../../state/ViewStore";
+import { EMPTY_DRAFT, type ComposerDraft } from "../../state/ViewStore";
 import { IconButton } from "../common/Button";
 
 export interface ComposerProps {
@@ -25,8 +25,6 @@ export function Composer({ agentId, variant }: ComposerProps) {
   const { text, attachments } = draft;
   const update = (change: (current: ComposerDraft) => ComposerDraft) => runtime.view.setDraft(agentId, change(runtime.view.draft(agentId)));
   const setText = (value: string) => update((current) => ({ ...current, text: value }));
-  const setAttachments = (change: (current: readonly ComposerAttachment[]) => readonly ComposerAttachment[]) =>
-    update((current) => ({ ...current, attachments: change(current.attachments) }));
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
@@ -46,6 +44,10 @@ export function Composer({ agentId, variant }: ComposerProps) {
     return () => cancelAnimationFrame(frame);
   }, [focusRequest]);
 
+  useEffect(() => {
+    runtime.controller.drafts.ensure(agentId);
+  }, [runtime, agentId]);
+
   useLayoutEffect(() => {
     const element = textareaRef.current;
     if (!element) return;
@@ -53,10 +55,19 @@ export function Composer({ agentId, variant }: ComposerProps) {
     element.style.height = `${Math.min(element.scrollHeight, MAX_HEIGHT)}px`;
   }, [text]);
 
+  const onPaste = (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (!canAttach || event.clipboardData.files.length === 0) return;
+    event.preventDefault();
+    addFiles(event.clipboardData.files);
+  };
+
   if (!agent) return null;
   const busy = AgentGraph.isBusy(agent);
-  const canSend = text.trim().length > 0 && !sending && !busy;
+  const uploading = attachments.some((item) => item.status === "uploading");
+  const ready = attachments.filter((item) => item.status !== "failed");
+  const canSend = (text.trim().length > 0 || ready.length > 0) && !sending && !busy && !uploading;
   const canAttach = runtime.controller.supportsAttachments;
+  const accept = runtime.controller.drafts.accepts(agentId);
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -68,7 +79,9 @@ export function Composer({ agentId, variant }: ComposerProps) {
     const ok = await runtime.controller.sendMessage(
       target,
       submitted.text.trim(),
-      submitted.attachments.map(({ key: _key, ...rest }) => rest),
+      submitted.attachments
+        .filter((item) => item.status !== "failed")
+        .map(({ key: _key, status: _status, preview: _preview, ...rest }) => rest),
     );
     runtime.view.setSending(target, false);
     if (!ok) {
@@ -89,15 +102,8 @@ export function Composer({ agentId, variant }: ComposerProps) {
   };
 
   const addFiles = (files: FileList | null) => {
-    if (!files) return;
-    const next = [...files].map((file, index) => ({
-      key: `${file.name}-${file.size}-${Date.now()}-${index}`,
-      name: file.name,
-      kind: file.type.startsWith("image/") ? ("image" as const) : ("file" as const),
-      size: file.size,
-      path: null,
-    }));
-    setAttachments((current) => [...current, ...next]);
+    if (!files || files.length === 0) return;
+    void runtime.controller.drafts.attach(agentId, [...files]);
   };
 
   return (
@@ -114,17 +120,27 @@ export function Composer({ agentId, variant }: ComposerProps) {
             {attachments.map((attachment) => {
               const Icon = attachment.kind === "image" ? Image : File;
               return (
-                <li key={attachment.key} className="ed-attachment">
-                  <Icon aria-hidden="true" />
+                <li key={attachment.key} className="ed-attachment" data-status={attachment.status}>
+                  {attachment.preview ? (
+                    <img className="ed-attachment__thumb" src={attachment.preview} alt="" />
+                  ) : (
+                    <Icon aria-hidden="true" />
+                  )}
                   <span className="ed-attachment__name" title={attachment.name}>
                     {attachment.name}
                   </span>
-                  {attachment.size !== null ? <span className="ed-attachment__size">{format.bytes(attachment.size)}</span> : null}
+                  {attachment.status === "uploading" ? (
+                    <span className="ed-attachment__size">{t("composer.uploading")}</span>
+                  ) : attachment.status === "failed" ? (
+                    <span className="ed-attachment__size ed-attachment__failed">{t("composer.uploadFailed")}</span>
+                  ) : attachment.size !== null ? (
+                    <span className="ed-attachment__size">{format.bytes(attachment.size)}</span>
+                  ) : null}
                   <button
                     type="button"
                     className="ed-attachment__remove"
                     aria-label={t("composer.removeAttachment", { name: attachment.name })}
-                    onClick={() => setAttachments((current) => current.filter((item) => item.key !== attachment.key))}
+                    onClick={() => runtime.controller.drafts.remove(agentId, attachment.key)}
                   >
                     <X aria-hidden="true" />
                   </button>
@@ -144,6 +160,7 @@ export function Composer({ agentId, variant }: ComposerProps) {
         aria-describedby={hintId}
         onChange={(event) => setText(event.target.value)}
         onKeyDown={onKeyDown}
+        onPaste={onPaste}
       />
       <span id={hintId} className="ed-visually-hidden">
         {t("composer.hint")}
@@ -157,6 +174,7 @@ export function Composer({ agentId, variant }: ComposerProps) {
               type="file"
               multiple
               hidden
+              accept={accept}
               onChange={(event) => {
                 addFiles(event.target.files);
                 event.target.value = "";

@@ -224,9 +224,9 @@ export class WorkspaceStore {
           ...state,
           agents: { ...state.agents, [agent.id]: { ...agent, state: event.state, activity: event.activity } },
         };
-        if (event.cause !== "stoppedByYou") return updated;
+        if (event.cause === "agent") return updated;
         return this.withItems(updated, event, [
-          { agentId: agent.id, direction: "received", kind: "stopped", counterpart: { kind: "user" }, text: "" },
+          { agentId: agent.id, direction: "received", kind: "stopped", counterpart: { kind: "user" }, text: event.cause },
         ]);
       }
       case "creditChanged": {
@@ -239,6 +239,14 @@ export class WorkspaceStore {
             [agent.id]: { ...agent, credit: event.credit, contextUsage: event.contextUsage },
           },
         };
+      }
+      case "conversationPrepended": {
+        if (!state.agents[event.agentId]) return state;
+        const current = state.conversation[event.agentId] ?? [];
+        const known = new Set(current.map((item) => item.id));
+        const older = event.items.filter((item) => !known.has(item.id));
+        if (older.length === 0) return state;
+        return { ...state, conversation: { ...state.conversation, [event.agentId]: [...older, ...current] } };
       }
       case "approvalHistoryLoaded":
         return { ...state, approvalHistory: WorkspaceStore.mergeHistory(state.approvalHistory, event.entries) };
@@ -261,9 +269,10 @@ export class WorkspaceStore {
           decision: event.decision,
           requestedAt: approval.at,
           resolvedAt: event.at,
+          ...(event.actor ? { actor: event.actor } : {}),
         };
         const next = { ...state, approvals: remaining, approvalHistory: [...state.approvalHistory, resolved] };
-        if (event.decision === "expired") return next;
+        if (event.decision === "expired" || (event.actor && event.actor !== "user")) return next;
         return this.withItems(next, event, [
           {
             agentId: approval.agentId,

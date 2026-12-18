@@ -13,6 +13,25 @@ export interface BackendEventEnvelope {
 
 export type BackendListener = (envelope: BackendEventEnvelope) => void;
 
+export type ConnectionSeed = (call: <M extends Method>(method: M, params: Params<M>) => Promise<Result<M>>) => Promise<number>;
+
+export class RevisionBook {
+  private readonly values = new Map<string, number>();
+
+  get(key: string): number {
+    return this.values.get(key) ?? 0;
+  }
+
+  note(key: string, revision: number | undefined): void {
+    if (revision === undefined) return;
+    this.values.set(key, revision);
+  }
+
+  forget(key: string): void {
+    this.values.delete(key);
+  }
+}
+
 interface RemoteError {
   readonly message?: unknown;
   readonly data?: { readonly key?: unknown; readonly params?: unknown };
@@ -28,6 +47,9 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
   private release: () => void = () => {};
   private readonly receivers = new Set<BackendListener>();
   private readonly faults = new Set<() => void>();
+  private readonly conflicts = new Set<(error: WorkspaceCommandError) => void>();
+  private seed: ConnectionSeed | null = null;
+  readonly revisions = new RevisionBook();
   private faultQueued = false;
 
   constructor(private readonly provider: ConnectionProvider) {
@@ -58,6 +80,17 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
     await this.caught;
   }
 
+  seedWith(seed: ConnectionSeed): void {
+    this.seed = seed;
+  }
+
+  onConflict(listener: (error: WorkspaceCommandError) => void): Unsubscribe {
+    this.conflicts.add(listener);
+    return () => {
+      this.conflicts.delete(listener);
+    };
+  }
+
   onFault(listener: () => void): Unsubscribe {
     this.faults.add(listener);
     return () => {
@@ -79,7 +112,11 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
     try {
       return await client.call(method, params);
     } catch (error) {
-      throw this.translate(error);
+      const translated = this.translate(error);
+      if (translated.key === "backend.settings.conflict") {
+        for (const listener of this.conflicts) listener(translated);
+      }
+      throw translated;
     }
   }
 
@@ -88,6 +125,7 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
     this.client = null;
     this.receivers.clear();
     this.faults.clear();
+    this.conflicts.clear();
   }
 
   private async establish(): Promise<void> {
@@ -98,6 +136,11 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
       await client.connect().catch(() => this.waitFor("connected"));
       const info = await client.call("server.info", {});
       this.history = Math.max(this.history, info.sequence);
+      if (this.reached === 0 && this.seed) {
+        const start = await this.seed((method, params) => client.call(method, params));
+        this.reached = start;
+        this.history = Math.max(start, info.sequence);
+      }
       if (this.reached >= this.history) this.release();
       await client.subscribe(this.reached, (event) => this.dispatch(event));
     } catch (error) {

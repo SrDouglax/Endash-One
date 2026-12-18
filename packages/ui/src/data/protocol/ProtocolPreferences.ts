@@ -5,6 +5,11 @@ import type { I18n } from "../../i18n/I18n";
 import type { MotionPreference } from "../../theme/MotionPreference";
 import type { ThemeController } from "../../theme/ThemeController";
 import type { BackendConnection } from "./BackendConnection";
+import { isSettingsConflict, noteNewer } from "./revisions";
+
+const REVISION = "preferences";
+
+type PreferenceChange = Partial<Omit<InterfacePreferences, "revision">>;
 
 export interface PreferenceTargets {
   readonly i18n: I18n;
@@ -23,7 +28,9 @@ export class ProtocolPreferences implements OnboardingProgressStore {
   constructor(private readonly connection: BackendConnection) {
     this.detachEvents = connection.listen((envelope) => {
       const event = envelope.event;
-      if (event.type === "preferences.changed") this.apply(event.payload);
+      if (event.type !== "preferences.changed") return;
+      noteNewer(connection.revisions, REVISION, event.payload.revision);
+      this.apply(event.payload);
     });
   }
 
@@ -50,8 +57,7 @@ export class ProtocolPreferences implements OnboardingProgressStore {
   }
 
   async save(progress: OnboardingProgress): Promise<void> {
-    const preferences = await this.connection.call("preferences.update", { onboarding: progress });
-    this.applied = preferences;
+    this.applied = await this.update({ onboarding: progress });
   }
 
   dispose(): void {
@@ -60,11 +66,33 @@ export class ProtocolPreferences implements OnboardingProgressStore {
   }
 
   private fetch(): Promise<InterfacePreferences> {
-    this.loading ??= this.connection.call("preferences.get", {}).catch((error: unknown) => {
-      this.loading = null;
-      throw error;
-    });
+    this.loading ??= this.connection.call("preferences.get", {}).then(
+      (preferences) => {
+        noteNewer(this.connection.revisions, REVISION, preferences.revision);
+        return preferences;
+      },
+      (error: unknown) => {
+        this.loading = null;
+        throw error;
+      },
+    );
     return this.loading;
+  }
+
+  private async update(change: PreferenceChange, retry = true): Promise<InterfacePreferences> {
+    try {
+      const preferences = await this.connection.call("preferences.update", { ...change, revision: this.connection.revisions.get(REVISION) });
+      noteNewer(this.connection.revisions, REVISION, preferences.revision);
+      return preferences;
+    } catch (error) {
+      if (!isSettingsConflict(error)) throw error;
+      this.connection.revisions.forget(REVISION);
+      this.loading = null;
+      const current = await this.fetch();
+      if (retry) return this.update(change, false);
+      this.apply(current);
+      throw error;
+    }
   }
 
   private apply(preferences: InterfacePreferences): void {
@@ -87,8 +115,7 @@ export class ProtocolPreferences implements OnboardingProgressStore {
     const differs = (Object.keys(change) as (keyof typeof change)[]).some((key) => change[key] !== current[key]);
     if (!differs) return;
     this.applied = { ...current, ...change };
-    void this.connection
-      .call("preferences.update", change)
+    void this.update(change)
       .then((preferences) => {
         this.applied = preferences;
       })

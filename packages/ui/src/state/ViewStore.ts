@@ -56,6 +56,9 @@ export interface ComposerAttachment {
   readonly kind: "file" | "image" | "folder";
   readonly size: number | null;
   readonly path: string | null;
+  readonly id?: string;
+  readonly status?: "uploading" | "ready" | "failed";
+  readonly preview?: string | null;
 }
 
 export interface ComposerDraft {

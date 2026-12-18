@@ -6,12 +6,16 @@ import type {
   Attachment,
   CreditBalance,
   CreditLimit,
+  ConversationItem,
   CreditPreset,
   Link,
   LocalizedText,
   Party,
+  DecisionActor,
   ResolvedApproval,
 } from "./types";
+
+export type StopCause = "agent" | "stoppedByYou" | "stoppedByParent" | "stoppedBySystem" | "stopped";
 
 interface EventBase {
   readonly sequence: number;
@@ -77,7 +81,7 @@ export interface StateChangedEvent extends EventBase {
   readonly agentId: AgentId;
   readonly state: AgentState;
   readonly activity: LocalizedText | null;
-  readonly cause: "agent" | "stoppedByYou";
+  readonly cause: StopCause;
 }
 
 export interface CreditChangedEvent extends EventBase {
@@ -102,6 +106,12 @@ export interface ApprovalRequestedEvent extends EventBase {
   readonly approval: ApprovalRequest;
 }
 
+export interface ConversationPrependedEvent extends EventBase {
+  readonly type: "conversationPrepended";
+  readonly agentId: AgentId;
+  readonly items: readonly ConversationItem[];
+}
+
 export interface ApprovalHistoryLoadedEvent extends EventBase {
   readonly type: "approvalHistoryLoaded";
   readonly entries: readonly ResolvedApproval[];
@@ -111,6 +121,7 @@ export interface ApprovalResolvedEvent extends EventBase {
   readonly type: "approvalResolved";
   readonly approvalId: string;
   readonly decision: "approved" | "denied" | "expired";
+  readonly actor?: DecisionActor;
 }
 
 export interface LinkCreatedEvent extends EventBase {
@@ -146,6 +157,7 @@ export type WorkspaceEvent =
   | ApprovalRequestedEvent
   | ApprovalResolvedEvent
   | ApprovalHistoryLoadedEvent
+  | ConversationPrependedEvent
   | LinkCreatedEvent
   | NoticeRaisedEvent
   | AgentDeletedEvent;

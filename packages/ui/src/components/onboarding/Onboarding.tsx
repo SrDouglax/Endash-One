@@ -123,7 +123,7 @@ function StepHeading({ step }: { readonly step: OnboardingStep }) {
       <h2 id="ed-onboarding-title" ref={ref} tabIndex={-1} className="ed-onboarding__title">
         {t(`onboarding.${step}.title`)}
       </h2>
-      <p className="ed-onboarding__lead">{t(`onboarding.${step}.lead`)}</p>
+      {step === "welcome" ? null : <p className="ed-onboarding__lead">{t(`onboarding.${step}.lead`)}</p>}
     </header>
   );
 }

@@ -1,14 +1,18 @@
-import type { CreditSettings, MemoryRecord } from "@endash/protocol";
+import type { CreditSettings, MemoryRecord, ServerConfig } from "@endash/protocol";
 import type { Unsubscribe } from "../AgentWorkspaceSource";
 import type {
   ChangeItem,
   Checkpoint,
   CreditSettingsDraft,
   CreditStatus,
+  CreditUsage,
+  EmbeddingSettings,
   FeatureItem,
   FeedbackBundle,
   ImportReport,
   ImportSource,
+  McpCandidate,
+  McpImportSource,
   McpServer,
   McpTransport,
   MemoryEntry,
@@ -28,6 +32,7 @@ import type { BackendConnection, BackendEventEnvelope } from "./BackendConnectio
 import { WorkspaceCommandError } from "../AgentWorkspaceSource";
 import { ModelDirectory } from "./ModelDirectory";
 import { BACKEND_MODES } from "./ProtocolWorkspaceSource";
+import { isSettingsConflict, noteNewer } from "./revisions";
 
 const TOPICS: Readonly<Record<string, ServicesTopic>> = {
   "memory.changed": "memory",
@@ -49,14 +54,26 @@ const TOPICS: Readonly<Record<string, ServicesTopic>> = {
   "credits.settings": "credits",
   "credits.paused": "credits",
   "credits.confirmed": "credits",
+  "credits.window": "credits",
+  "memory.embedding": "embedding",
   "telemetry.settings": "telemetry",
 };
+
+type BackendLimit = { readonly credits: number; readonly window: "day" | "month" | "session" } | null;
 
 const TO_WINDOW: Readonly<Record<"day" | "month" | "session", CreditWindow>> = { day: "day", month: "month", session: "sinceStart" };
 const FROM_WINDOW: Readonly<Record<CreditWindow, "day" | "month" | "session">> = { day: "day", month: "month", sinceStart: "session" };
 
 function time(value: string): number {
   return Date.parse(value) || 0;
+}
+
+function limitOf(limit: BackendLimit): CreditSettingsDraft["limit"] {
+  return limit ? { credits: limit.credits, window: TO_WINDOW[limit.window] } : null;
+}
+
+function transportOf(server: ServerConfig): McpTransport {
+  return server.transport === "stdio" ? { kind: "stdio", command: server.command, args: server.args } : { kind: "http", url: server.url };
 }
 
 function memory(record: MemoryRecord & { score?: number }): MemoryEntry {
@@ -104,6 +121,17 @@ export class ProtocolServicesSource implements ServicesSource {
     return (await this.connection.call("memory.history", { id })).map((entry) => ({ revision: entry.revision, at: time(entry.timestamp) }));
   }
 
+  async memorySettings(): Promise<EmbeddingSettings | null> {
+    const settings = await this.connection.call("memory.settings", {});
+    noteNewer(this.connection.revisions, "memory", settings.revision);
+    const embedding = settings.embedding;
+    return embedding ? { provider: ModelDirectory.displayName(embedding.provider), model: embedding.model, endpoint: embedding.endpoint ?? null } : null;
+  }
+
+  async generateInstructions(agentId: AgentId, memoryIds: readonly string[]): Promise<readonly string[]> {
+    return this.connection.call("imports.generate", { agentId, memories: [...memoryIds] });
+  }
+
   async listWorktrees(): Promise<readonly Worktree[]> {
     return (await this.connection.call("workspaces.list", {})).map((entry) => ({
       id: entry.id,
@@ -130,8 +158,8 @@ export class ProtocolServicesSource implements ServicesSource {
     }));
   }
 
-  async undoCheckpoint(id: string): Promise<void> {
-    await this.connection.call("checkpoints.undo", { id });
+  async undoCheckpoint(id: string, agentId: AgentId): Promise<void> {
+    await this.connection.call("checkpoints.undo", { id, agentId });
   }
 
   async listMcp(): Promise<readonly McpServer[]> {
@@ -149,6 +177,14 @@ export class ProtocolServicesSource implements ServicesSource {
 
   async disconnectMcp(agentId: AgentId, name: string): Promise<void> {
     await this.connection.call("mcp.disconnect", { agentId, name });
+  }
+
+  async importMcp(source: McpImportSource, agentId: AgentId): Promise<readonly McpCandidate[]> {
+    return (await this.connection.call("mcp.import", { source, agentId })).map((entry) => ({
+      agentId: entry.agentId,
+      name: entry.name,
+      transport: transportOf(entry.server),
+    }));
   }
 
   async previewImport(source: ImportSource, agentId: AgentId | null): Promise<ImportReport> {
@@ -247,6 +283,7 @@ export class ProtocolServicesSource implements ServicesSource {
 
   async getPolicy(): Promise<Policy> {
     const policy = await this.connection.call("permissions.get", {});
+    noteNewer(this.connection.revisions, "policy", policy.revision);
     return {
       sensitive: policy.sensitive,
       rules: policy.rules.map((rule) => ({
@@ -260,55 +297,82 @@ export class ProtocolServicesSource implements ServicesSource {
   }
 
   async setPolicy(policy: Policy): Promise<void> {
-    await this.connection.call("permissions.set", {
-      sensitive: [...policy.sensitive],
-      rules: policy.rules.map((rule) => ({
-        ...(rule.agentId ? { agentId: rule.agentId } : {}),
-        kind: rule.kind,
-        value: rule.value,
-        ...(rule.action ? { action: rule.action } : {}),
-        decision: rule.decision,
-      })),
-    });
+    await this.guarded(
+      "policy",
+      "policy",
+      () => this.getPolicy(),
+      (revision) =>
+        this.connection.call("permissions.set", {
+          revision,
+          sensitive: [...policy.sensitive],
+          rules: policy.rules.map((rule) => ({
+            ...(rule.agentId ? { agentId: rule.agentId } : {}),
+            kind: rule.kind,
+            value: rule.value,
+            ...(rule.action ? { action: rule.action } : {}),
+            decision: rule.decision,
+          })),
+        }),
+    );
   }
 
   async setAgentMode(agentId: AgentId, mode: PermissionMode): Promise<void> {
-    await this.connection.call("permissions.mode", { agentId, mode: BACKEND_MODES[mode] });
+    const key = `agent:${agentId}`;
+    const agent = await this.guarded(key, "policy", () => this.readAgents(), (revision) =>
+      this.connection.call("permissions.mode", { agentId, mode: BACKEND_MODES[mode], revision }), false);
+    this.connection.revisions.note(key, agent.revision);
   }
 
   async setAgentModel(agentId: AgentId, modelId: string): Promise<void> {
     const selection = ModelDirectory.split(modelId);
     if (!selection) throw new WorkspaceCommandError({ key: "core.commandError.noModels" });
-    await this.connection.call("agents.update", { agentId, provider: selection.provider, model: selection.model });
+    const key = `agent:${agentId}`;
+    const agent = await this.guarded(key, "policy", () => this.readAgents(), (revision) =>
+      this.connection.call("agents.update", { agentId, provider: selection.provider, model: selection.model, revision }), false);
+    this.connection.revisions.note(key, agent.revision);
   }
 
   async creditStatus(): Promise<CreditStatus> {
     const status = await this.connection.call("credits.status", {});
     this.prices = status.settings.prices;
+    noteNewer(this.connection.revisions, "credits", status.settings.revision);
+    const window: CreditUsage = {
+      period: status.window.period,
+      limit: limitOf(status.window.limit),
+      spent: status.window.spent,
+      through: status.window.through,
+      used: status.window.used,
+      paused: status.window.paused,
+    };
     return {
-      settings: {
-        limit: status.settings.limit ? { credits: status.settings.limit.credits, window: TO_WINDOW[status.settings.limit.window] } : null,
-        presets: status.settings.presets,
-      },
+      settings: { limit: limitOf(status.settings.limit), presets: status.settings.presets },
+      window,
+      used: window.used,
       spent: status.spent,
       paused: status.paused,
-      defaultLimit: status.defaultLimit ? { credits: status.defaultLimit.credits, window: TO_WINDOW[status.defaultLimit.window] } : null,
+      defaultLimit: limitOf(status.defaultLimit),
       configured: status.configured,
     };
   }
 
   async configureCredits(settings: CreditSettingsDraft): Promise<void> {
-    await this.connection.call("credits.configure", {
-      limit: settings.limit ? { credits: settings.limit.credits, window: FROM_WINDOW[settings.limit.window] } : null,
-      presets: { ...settings.presets },
-      prices: this.prices,
-    });
+    await this.guarded("credits", "credits", () => this.creditStatus(), (revision) =>
+      this.connection.call("credits.configure", {
+        revision,
+        limit: settings.limit ? { credits: settings.limit.credits, window: FROM_WINDOW[settings.limit.window] } : null,
+        presets: { ...settings.presets },
+        prices: this.prices,
+      }),
+    );
   }
 
   async setCreditLimit(limit: CreditSettingsDraft["limit"]): Promise<void> {
-    await this.connection.call("credits.setLimit", {
-      limit: limit ? { credits: limit.credits, window: FROM_WINDOW[limit.window] } : null,
-    });
+    const status = await this.guarded("credits", "credits", () => this.creditStatus(), (revision) =>
+      this.connection.call("credits.setLimit", {
+        revision,
+        limit: limit ? { credits: limit.credits, window: FROM_WINDOW[limit.window] } : null,
+      }), false);
+    noteNewer(this.connection.revisions, "credits", status.settings.revision);
   }
 
   async resumeCredits(): Promise<void> {
@@ -317,12 +381,15 @@ export class ProtocolServicesSource implements ServicesSource {
 
   async telemetry(): Promise<TelemetryStatus> {
     const status = await this.connection.call("telemetry.status", {});
+    noteNewer(this.connection.revisions, "telemetry", status.revision);
     return { enabled: status.enabled, endpoint: status.endpoint, counts: status.counts };
   }
 
   async setTelemetry(enabled: boolean): Promise<void> {
-    const current = await this.connection.call("telemetry.status", {});
-    await this.connection.call("telemetry.configure", { enabled, endpoint: current.endpoint });
+    const current = await this.telemetry();
+    await this.guarded("telemetry", "telemetry", () => this.telemetry(), (revision) =>
+      this.connection.call("telemetry.configure", { revision, enabled, endpoint: current.endpoint }),
+    );
   }
 
   createFeedback(description: string, screenshot: string | null): Promise<FeedbackBundle> {
@@ -349,10 +416,59 @@ export class ProtocolServicesSource implements ServicesSource {
     return { source: report.source, counts: report.counts, imported: report.imported, skipped: report.skipped, items: [] };
   }
 
+  private async guarded<T>(
+    key: string,
+    topic: ServicesTopic,
+    refresh: () => Promise<unknown>,
+    write: (revision: number) => Promise<T>,
+    reread = true,
+  ): Promise<T> {
+    try {
+      const result = await write(this.connection.revisions.get(key));
+      if (reread) await refresh().catch(() => undefined);
+      return result;
+    } catch (error) {
+      if (isSettingsConflict(error)) {
+        this.connection.revisions.forget(key);
+        await refresh().catch(() => undefined);
+        this.emit(topic);
+      }
+      throw error;
+    }
+  }
+
+  private async readAgents(): Promise<void> {
+    const graph = await this.connection.call("agents.list", {});
+    for (const agent of graph.agents) noteNewer(this.connection.revisions, `agent:${agent.id}`, agent.revision);
+  }
+
+  private emit(topic: ServicesTopic): void {
+    for (const listener of this.listeners) listener(topic);
+  }
+
+  private remember(event: BackendEventEnvelope["event"]): void {
+    switch (event.type) {
+      case "permissions.changed":
+        noteNewer(this.connection.revisions, "policy", event.payload.revision);
+        return;
+      case "credits.settings":
+        noteNewer(this.connection.revisions, "credits", event.payload.revision);
+        return;
+      case "memory.embedding":
+        noteNewer(this.connection.revisions, "memory", event.payload.revision);
+        return;
+      case "telemetry.settings":
+        noteNewer(this.connection.revisions, "telemetry", event.payload.revision);
+        return;
+      default:
+        return;
+    }
+  }
+
   private receive({ event, live }: BackendEventEnvelope): void {
+    this.remember(event);
     if (!live) return;
     const topic = TOPICS[event.type];
-    if (!topic) return;
-    for (const listener of this.listeners) listener(topic);
+    if (topic) this.emit(topic);
   }
 }

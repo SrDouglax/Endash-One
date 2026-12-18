@@ -1,14 +1,20 @@
 import type {
   Agent as BackendAgent,
   Approval as BackendApproval,
+  Attachment as BackendAttachment,
   BackendEvent,
   CreditSettings,
   ResolvedApproval as BackendResolvedApproval,
+  Result,
 } from "@endash/protocol";
 import { AgentGraph } from "../../state/AgentGraph";
 import { WorkspaceStore } from "../../state/WorkspaceStore";
 import {
   WorkspaceCommandError,
+  type AttachmentStore,
+  type DraftStore,
+  type StoredDraft,
+  type UploadedAttachment,
   type AgentWorkspaceSource,
   type ConnectInput,
   type CreateAgentInput,
@@ -24,6 +30,7 @@ import type {
   AgentState,
   ApprovalKind,
   ApprovalRequest,
+  ConversationItem,
   CreditLimit,
   CreditPreset,
   CreditWindow,
@@ -32,16 +39,21 @@ import type {
   WorkspaceSnapshot,
 } from "../types";
 import type { BackendConnection, BackendEventEnvelope } from "./BackendConnection";
+import { noteNewer } from "./revisions";
 import { ModelDirectory } from "./ModelDirectory";
 import { NameBook } from "./NameBook";
 
 type Draft = WorkspaceEventDraft;
+type SnapshotResult = Result<"workspace.snapshot">;
+
+const HISTORY_LIMIT = 300;
+const PAGE_LIMIT = 200;
 
 interface TaskInfo {
   readonly agentId: AgentId;
   readonly parentTask: string | null;
   parentAgent: AgentId | null;
-  query: { readonly to: AgentId; readonly consult: boolean } | null;
+  query: { readonly to: AgentId; readonly consult: boolean; readonly exchangeId: string | null } | null;
   pendingUser: string | null;
   readonly userSend: boolean;
   replied: boolean;
@@ -113,7 +125,16 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
   private held: Draft[] | null = null;
   private boundary: ReturnType<typeof setTimeout> | null = null;
   private stoppingAll = 0;
-  readonly supportsAttachments = false;
+  private readonly exchanges = new Map<string, string>();
+  private readonly draftRevisions = new Map<AgentId, number>();
+  private readonly draftListeners = new Set<(agentId: AgentId, revision: number) => void>();
+  private readonly historyCursor = new Map<AgentId, number | null>();
+  private globalCursor: number | null = null;
+  private seeded: SnapshotResult | null = null;
+  private loading: Promise<WorkspaceSnapshot> | null = null;
+  readonly drafts: DraftStore;
+  readonly attachmentStore: AttachmentStore;
+  readonly supportsAttachments = true;
   private readonly names: NameBook;
   private readonly label: AgentLabeler;
   private readonly detach: Unsubscribe;
@@ -135,6 +156,41 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     this.names = options.names ?? new NameBook();
     this.label = options.label ?? defaultLabel;
     const detachEvents = connection.listen((envelope) => this.receive(envelope));
+    connection.seedWith(async (call) => {
+      const snapshot = await call("workspace.snapshot", { limit: HISTORY_LIMIT });
+      this.seeded = snapshot;
+      this.globalCursor = snapshot.history.beforeSequence;
+      for (const event of snapshot.history.events) this.receive({ event, live: false });
+      return snapshot.sequence;
+    });
+    this.drafts = {
+      load: (agentId) => this.loadDraft(agentId),
+      save: (agentId, text, ids) => this.saveDraft(agentId, text, ids),
+      clear: (agentId) => this.clearDraft(agentId),
+      revision: (agentId) => this.draftRevisions.get(agentId) ?? 0,
+      onChanged: (listener) => {
+        this.draftListeners.add(listener);
+        return () => {
+          this.draftListeners.delete(listener);
+        };
+      },
+    };
+    this.attachmentStore = {
+      upload: (agentId, file) => this.upload(agentId, file),
+      discard: async (agentId, id) => {
+        await this.connection.call("attachments.discard", { agentId, id });
+      },
+      content: async (agentId, id) => {
+        const stored = await this.connection.call("attachments.get", { agentId, id });
+        const bytes = Uint8Array.from(atob(stored.data), (char) => char.charCodeAt(0));
+        return new Blob([bytes], { type: stored.mediaType });
+      },
+      accepts: (agentId) => {
+        const agent = this.mirror.state.agents[agentId];
+        const split = agent ? ModelDirectory.split(agent.model.id) : null;
+        return split ? (this.directory.provider(split.provider)?.attachmentTypes ?? null) : null;
+      },
+    };
     const detachFaults = connection.onFault(() => {
       if (!this.pending) void this.reconcile().catch(() => {});
     });
@@ -144,7 +200,15 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     };
   }
 
-  async loadSnapshot(): Promise<WorkspaceSnapshot> {
+  loadSnapshot(): Promise<WorkspaceSnapshot> {
+    const running = this.loading ?? this.readSnapshot().finally(() => {
+      this.loading = null;
+    });
+    this.loading = running;
+    return running;
+  }
+
+  private async readSnapshot(): Promise<WorkspaceSnapshot> {
     await this.connection.open();
     await this.directory.load();
     await this.connection.caughtUp();
@@ -198,13 +262,18 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
 
   async sendMessage(input: SendMessageInput): Promise<void> {
     const message = input.text.trim();
-    if (!message) return;
+    const attachmentIds = input.attachments.flatMap((attachment) => (attachment.id ? [attachment.id] : []));
+    if (!message && attachmentIds.length === 0) return;
     this.expected.set(input.to, (this.expected.get(input.to) ?? 0) + 1);
+    const draftRevision = this.draftRevisions.get(input.to);
+    const preset = this.names.get(input.to)?.preset;
     try {
       await this.connection.call("agents.send", {
         agentId: input.to,
         message,
-        preset: this.names.get(input.to)?.preset ?? "medium",
+        ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+        ...(draftRevision ? { draftRevision } : {}),
+        ...(preset ? { preset } : {}),
       });
     } catch (error) {
       this.expected.set(input.to, Math.max(0, (this.expected.get(input.to) ?? 1) - 1));
@@ -216,14 +285,16 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     const selection = ModelDirectory.split(input.modelId);
     if (!selection) throw new WorkspaceCommandError({ key: "core.commandError.providerMissing" });
     const name = input.name.trim();
+    const profile = { name: name || this.label("canvas", this.created + 1), preset: input.creditPresetId };
     const agent = await this.connection.call("agents.create", {
       parent: input.parentId,
       provider: selection.provider,
       model: selection.model,
+      profile,
       ...(input.folder ? { folder: input.folder } : {}),
     });
+    noteNewer(this.connection.revisions, `agent:${agent.id}`, agent.revision);
     const mirrored = this.mirror.state.agents[agent.id];
-    const profile = { name: name || mirrored?.name || this.label("canvas", this.created + 1), preset: input.creditPresetId };
     this.names.set(agent.id, profile);
     this.autoNamed.delete(agent.id);
     if (mirrored && mirrored.name !== profile.name) this.emit({ type: "agentUpdated", agent: { ...mirrored, name: profile.name } });
@@ -275,27 +346,97 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
   }
 
   async deleteAgent(agentId: AgentId): Promise<void> {
-    const agents = this.mirror.state.agents;
-    const order: AgentId[] = [];
-    const visit = (id: AgentId) => {
-      for (const child of Object.values(agents)) if (child.parentId === id) visit(child.id);
-      order.push(id);
-    };
-    visit(agentId);
-    const busy = order.map((id) => agents[id]).find((agent) => agent && AgentGraph.isBusy(agent));
-    if (busy) throw new WorkspaceCommandError({ key: "core.commandError.branchBusy", params: { name: busy.name } });
-    let deleted = 0;
-    for (const id of order) {
-      try {
-        await this.connection.call("agents.delete", { agentId: id });
-      } catch (error) {
-        if (deleted === 0) throw error;
-        throw new WorkspaceCommandError({ key: "core.commandError.deletePartial", params: { count: deleted, total: order.length } });
-      }
-      deleted += 1;
+    const result = await this.connection.call("agents.deleteBranch", {
+      agentId,
+      revision: this.connection.revisions.get(`agent:${agentId}`),
+    });
+    for (const id of result.agentIds) {
       this.names.forget(id);
       this.autoNamed.delete(id);
+      this.connection.revisions.forget(`agent:${id}`);
+      this.draftRevisions.delete(id);
     }
+  }
+
+  async loadConversationHistory(agentId: AgentId): Promise<boolean> {
+    const before = this.historyCursor.has(agentId) ? this.historyCursor.get(agentId) : this.globalCursor;
+    if (before === null || before === undefined) return false;
+    const page = await this.connection.call("events.history", { agentId, beforeSequence: before, limit: PAGE_LIMIT });
+    this.historyCursor.set(agentId, page.beforeSequence);
+    const items = page.events.flatMap((event) => this.historicItems(event, agentId));
+    if (items.length > 0) this.emit({ type: "conversationPrepended", agentId, items });
+    return page.beforeSequence !== null;
+  }
+
+  private historicItems(event: BackendEvent, agentId: AgentId): ConversationItem[] {
+    const at = Date.parse(event.timestamp) || 0;
+    const base = { id: `history:${event.sequence}:${agentId}`, agentId, at };
+    if (event.type === "agent.message") {
+      const content = event.payload.content.trim();
+      const attachments = (event.payload.attachments ?? []).map((item) => this.toAttachment(item));
+      if (event.payload.agentId !== agentId || event.payload.role === "tool" || (!content && attachments.length === 0)) return [];
+      return event.payload.role === "user"
+        ? [{ ...base, direction: "received", kind: "message", counterpart: { kind: "user" }, text: content, attachments }]
+        : [{ ...base, direction: "sent", kind: "message", counterpart: { kind: "user" }, text: content, attachments }];
+    }
+    if (event.type === "agent.asked" || event.type === "agent.consulted") {
+      const kind = event.type === "agent.asked" ? "askParent" : "consult";
+      const { from, to, question } = event.payload;
+      if (from === agentId) return [{ ...base, direction: "sent", kind, counterpart: { kind: "agent", id: to }, text: question, attachments: [] }];
+      if (to === agentId) return [{ ...base, direction: "received", kind, counterpart: { kind: "agent", id: from }, text: question, attachments: [] }];
+    }
+    return [];
+  }
+
+  private toAttachment(item: BackendAttachment): { id: string; name: string; kind: "file" | "image"; size: number } {
+    return { id: item.id, name: item.name, kind: item.kind, size: item.size };
+  }
+
+  private async upload(agentId: AgentId, file: File): Promise<UploadedAttachment> {
+    const buffer = new Uint8Array(await file.arrayBuffer());
+    let binary = "";
+    for (let index = 0; index < buffer.length; index += 0x8000) {
+      binary += String.fromCharCode(...buffer.subarray(index, index + 0x8000));
+    }
+    const stored = await this.connection.call("attachments.upload", {
+      agentId,
+      name: file.name,
+      mediaType: file.type || "application/octet-stream",
+      data: btoa(binary),
+    });
+    return { id: stored.id, name: stored.name, kind: stored.kind, size: stored.size, mediaType: stored.mediaType };
+  }
+
+  private async loadDraft(agentId: AgentId): Promise<StoredDraft> {
+    const draft = await this.connection.call("drafts.get", { agentId });
+    this.draftRevisions.set(agentId, draft.revision);
+    const attachments = await Promise.all(
+      draft.attachmentIds.map(async (id) => {
+        try {
+          const stored = await this.connection.call("attachments.get", { agentId, id });
+          return [{ id, name: stored.name, kind: stored.kind, size: stored.size, mediaType: stored.mediaType }];
+        } catch {
+          return [];
+        }
+      }),
+    );
+    return { text: draft.text, attachments: attachments.flat(), revision: draft.revision };
+  }
+
+  private async saveDraft(agentId: AgentId, text: string, attachmentIds: readonly string[]): Promise<number> {
+    const saved = await this.connection.call("drafts.save", {
+      agentId,
+      text,
+      attachmentIds: [...attachmentIds],
+      revision: this.draftRevisions.get(agentId) ?? 0,
+    });
+    this.draftRevisions.set(agentId, saved.revision);
+    return saved.revision;
+  }
+
+  private async clearDraft(agentId: AgentId): Promise<void> {
+    const cleared = await this.connection.call("drafts.clear", { agentId, revision: this.draftRevisions.get(agentId) ?? 0 });
+    this.draftRevisions.set(agentId, cleared.revision);
   }
 
   async reconcile(): Promise<void> {
@@ -303,7 +444,9 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     const knownLinks = new Set(this.mirror.state.links.map((link) => ProtocolWorkspaceSource.pair(link.from, link.to)));
     const knownApprovals = new Set(this.mirror.state.approvals.map((approval) => approval.id));
     this.touched.clear();
-    const snapshot = await this.connection.call("workspace.snapshot", {});
+    const seeded = this.seeded;
+    this.seeded = null;
+    const snapshot = seeded ?? (await this.connection.call("workspace.snapshot", { limit: 1 }));
     const graph = snapshot;
     const approvals = snapshot.approvals;
     const credits = snapshot.credits;
@@ -359,7 +502,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     }
     this.applySettings(credits.settings);
     this.emit({ type: "creditPresetsChanged", presets: this.presets });
-    this.limit = { ...this.limit, used: credits.spent };
+    this.limit = this.windowLimit(credits.window);
     this.emit({ type: "creditLimitChanged", creditLimit: this.limit });
     this.balances.clear();
     this.open.clear();
@@ -426,7 +569,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     try {
       const credits = await this.connection.call("credits.status", {});
       this.applySettings(credits.settings);
-      this.limit = { ...this.limit, used: credits.spent };
+      this.limit = this.windowLimit(credits.window);
       this.emit({ type: "creditLimitChanged", creditLimit: this.limit });
     } catch {
       return;
@@ -481,6 +624,16 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       case "agent.deleted":
         emit({ type: "agentDeleted", agentIds: [event.payload.agentId] });
         return;
+      case "draft.changed": {
+        const known = this.draftRevisions.get(event.payload.agentId) ?? 0;
+        if (event.payload.revision <= known) return;
+        for (const listener of this.draftListeners) listener(event.payload.agentId, event.payload.revision);
+        return;
+      }
+      case "credits.window":
+        this.limit = this.windowLimit(event.payload);
+        emit({ type: "creditLimitChanged", creditLimit: this.limit });
+        return;
       case "agent.connected": {
         const { from, to } = event.payload;
         const key = ProtocolWorkspaceSource.pair(from, to);
@@ -533,10 +686,12 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       case "agent.consulted": {
         const { from, to, question } = event.payload;
         const consult = event.type === "agent.consulted";
-        const task = this.task(from);
-        if (task) {
+        const taskId = event.payload.taskId && this.tasks.has(event.payload.taskId) ? event.payload.taskId : this.current.get(from);
+        const task = taskId ? this.tasks.get(taskId) : undefined;
+        if (task && taskId) {
           this.flush(task, at);
-          task.query = { to, consult };
+          task.query = { to, consult, exchangeId: event.payload.exchangeId ?? null };
+          if (event.payload.exchangeId) this.exchanges.set(event.payload.exchangeId, taskId);
         }
         emit(consult ? { type: "consulted", from, to, phase: "ask", text: question } : { type: "questionAsked", from, to, text: question });
         return;
@@ -585,10 +740,20 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
         const task = this.tasks.get(event.payload.taskId);
         if (task) this.flush(task, at);
         const agentId = event.payload.agentId;
-        const byYou = live && (this.stopping.has(agentId) || Date.now() - this.stoppingAll < 10_000);
+        const actor = event.payload.actor;
+        const legacy = live && (this.stopping.has(agentId) || Date.now() - this.stoppingAll < 10_000);
         this.stopping.delete(agentId);
         this.closeTurn(agentId, event.payload.taskId, at);
-        emit({ type: "stateChanged", agentId, state: "idle", activity: null, cause: byYou ? "stoppedByYou" : "agent" });
+        const cause = actor
+          ? actor === "user"
+            ? "stoppedByYou"
+            : actor === "parent"
+              ? "stoppedByParent"
+              : "stoppedBySystem"
+          : legacy
+            ? "stoppedByYou"
+            : "stopped";
+        emit({ type: "stateChanged", agentId, state: "idle", activity: null, cause });
         return;
       }
       case "task.failed": {
@@ -617,7 +782,8 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       case "approval.resolved": {
         const mine = this.answered.delete(event.payload.id);
         const decision = event.payload.decision ?? (event.payload.allowed ? "approved" : mine ? "denied" : "expired");
-        emit({ type: "approvalResolved", approvalId: event.payload.id, decision });
+        const actor = event.payload.actor ?? (mine ? "user" : undefined);
+        emit({ type: "approvalResolved", approvalId: event.payload.id, decision, ...(actor ? { actor } : {}) });
         return;
       }
       case "credits.settings":
@@ -633,8 +799,6 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
           balance.remaining -= event.payload.credits;
           this.pushCredit(balance.agentId, at);
         }
-        this.limit = { ...this.limit, used: this.limit.used + event.payload.credits };
-        emit({ type: "creditLimitChanged", creditLimit: this.limit });
         return;
       }
       case "credits.granted": {
@@ -652,8 +816,6 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
         return;
       }
       case "credits.embedding":
-        this.limit = { ...this.limit, used: this.limit.used + event.payload.credits };
-        emit({ type: "creditLimitChanged", creditLimit: this.limit });
         return;
       case "credits.returned": {
         const balance = this.balances.get(event.payload.taskId);
@@ -697,16 +859,30 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     }
   }
 
-  private message(payload: { agentId: AgentId; taskId: string; role: "user" | "assistant" | "tool"; content: string }, at: number): void {
+  private message(
+    payload: {
+      agentId: AgentId;
+      taskId: string;
+      role: "user" | "assistant" | "tool";
+      content: string;
+      exchangeId?: string | undefined;
+      attachments?: readonly BackendAttachment[] | undefined;
+    },
+    at: number,
+  ): void {
     if (payload.role === "tool") return;
-    const task = this.tasks.get(payload.taskId);
+    const asker = payload.exchangeId ? this.exchanges.get(payload.exchangeId) : undefined;
+    const task = this.tasks.get(asker ?? payload.taskId);
     if (!task) return;
     const content = payload.content.trim();
-    if (!content) return;
+    const attachments = (payload.attachments ?? []).map((item) => this.toAttachment(item));
+    if (!content && attachments.length === 0) return;
     if (task.agentId !== payload.agentId) {
       const query = task.query;
       if (!query || payload.role !== "assistant" || payload.agentId !== query.to) return;
+      if (query.exchangeId && payload.exchangeId && query.exchangeId !== payload.exchangeId) return;
       task.query = null;
+      if (query.exchangeId) this.exchanges.delete(query.exchangeId);
       this.emit(
         query.consult
           ? { type: "consulted", from: query.to, to: task.agentId, phase: "answer", text: content }
@@ -718,7 +894,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     if (payload.role === "user") {
       this.flush(task, at);
       if (task.userSend) {
-        this.emit({ type: "messageSent", from: { kind: "user" }, to: { kind: "agent", id: task.agentId }, text: content, attachments: [] }, at);
+        this.emit({ type: "messageSent", from: { kind: "user" }, to: { kind: "agent", id: task.agentId }, text: content, attachments }, at);
       } else {
         task.pendingUser = content;
       }
@@ -765,6 +941,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
   private async refreshContext(agentId: AgentId): Promise<void> {
     try {
       const status = await this.connection.call("context.status", { agentId });
+      noteNewer(this.connection.revisions, `context:${agentId}`, status.revision);
       const agent = this.mirror.state.agents[agentId];
       if (!agent) return;
       const usage = status.window > 0 ? Math.min(1, status.tokens / status.window) : 0;
@@ -775,7 +952,14 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     }
   }
 
+  private windowLimit(window: { readonly limit: { readonly credits: number; readonly window: "day" | "month" | "session" } | null; readonly used: number }): CreditLimit {
+    return window.limit
+      ? { used: window.used, limit: window.limit.credits, window: WINDOWS[window.limit.window] }
+      : { used: window.used, limit: null, window: this.limit.window };
+  }
+
   private applySettings(settings: CreditSettings): void {
+    noteNewer(this.connection.revisions, "credits", settings.revision);
     this.presets = [
       { id: "small", credits: settings.presets.small },
       { id: "medium", credits: settings.presets.medium },
@@ -789,7 +973,8 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
   private toAgent(agent: BackendAgent, previous: Agent | undefined, at: number): Agent {
     const option = this.directory.option(agent.provider, agent.model);
     if (!previous) this.created += 1;
-    const profile = this.names.get(agent.id)?.name;
+    noteNewer(this.connection.revisions, `agent:${agent.id}`, agent.revision);
+    const profile = agent.profile?.name ?? this.names.get(agent.id)?.name;
     if (!profile && !previous && !this.autoNamed.has(agent.id)) this.autoNamed.set(agent.id, { origin: agent.kind, index: this.created });
     const auto = this.autoNamed.get(agent.id);
     const name = profile ?? previous?.name ?? this.label(auto?.origin ?? agent.kind, auto?.index ?? this.created);
@@ -843,6 +1028,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       kind: entry.kind,
       subject: entry.subject,
       decision: entry.decision,
+      ...(entry.actor ? { actor: entry.actor } : {}),
       requestedAt: Date.parse(entry.requestedAt),
       resolvedAt: Date.parse(entry.resolvedAt),
       sequence: entry.sequence,

@@ -130,7 +130,10 @@ export interface ResolvedApproval {
   readonly requestedAt: number | null;
   readonly resolvedAt: number;
   readonly sequence?: number;
+  readonly actor?: DecisionActor;
 }
+
+export type DecisionActor = "user" | "parent" | "system";
 
 export type CreditWindow = "day" | "month" | "sinceStart";
 

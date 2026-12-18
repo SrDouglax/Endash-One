@@ -130,6 +130,8 @@ export const ptBR = {
     creditTooHigh: "Mais do que {parent} tem disponível",
   },
   composer: {
+    uploadFailed: "Falha no envio",
+    uploading: "Enviando",
     busy: "{name} ainda está trabalhando. Espere terminar ou pare.",
     placeholder: "Mensagem para {name}",
     label: "Mensagem para {name}",
@@ -140,6 +142,7 @@ export const ptBR = {
     hint: "Enter envia, Shift e Enter quebram a linha",
   },
   panel: {
+    loadEarlier: "Carregar mensagens anteriores",
     showEarlier: { one: "Mostrar {count} item anterior", other: "Mostrar {count} itens anteriores" },
     newMessages: "Mensagens novas",
     addCredit: "Adicionar {credits}",
@@ -180,6 +183,9 @@ export const ptBR = {
     review: "Revisar",
   },
   conversation: {
+    stoppedNeutral: "Parado",
+    stoppedBySystem: "Parado automaticamente",
+    stoppedByParent: "Parado pelo agente pai",
     from: "De {name}",
     to: "Para {name}",
     createdSent: "Criou {name}",
@@ -196,6 +202,20 @@ export const ptBR = {
     denied: "Você negou {subject}",
   },
   approvals: {
+    decisionBy: {
+      system: {
+        denied: "Negado automaticamente",
+        approved: "Aprovado automaticamente",
+      },
+      parent: {
+        denied: "Negado pelo agente pai",
+        approved: "Aprovado pelo agente pai",
+      },
+      user: {
+        denied: "Negado por você",
+        approved: "Aprovado por você",
+      },
+    },
     historyLoading: "Carregando pedidos",
     historyEarlier: "Mostrar pedidos anteriores",
     withoutNetwork: "Sem acesso à rede",
@@ -509,6 +529,8 @@ export const ptBR = {
     loading: "Carregando",
     unavailable: "Indisponível sem o backend",
     core: {
+      usageResumed: "Contado a partir de quando você retomou os gastos.",
+      usageUnlimited: "{used} usados desde o início, sem limite",
       limitDefault: "Enquanto você não definir um, o limite padrão é {credits} {window}.",
       sandboxUnavailable: "O isolamento não está disponível neste sistema, então o acesso total não pode ser contido. Instale o Bubblewrap e permita namespaces de usuário para ativá-lo.",
       fullKeep: "Manter o modo atual",
@@ -572,6 +594,21 @@ export const ptBR = {
       },
     },
     memory: {
+      generatedFile: {
+        agents: "Lido pelo Codex e por outros agentes",
+        claude: "Lido pelo Claude Code",
+      },
+      generatedSummary: "Estes arquivos foram atualizados na pasta de {name}.",
+      generated: { one: "{count} memória salva para {name}", other: "{count} memórias salvas para {name}" },
+      generateRun: "Salvar como instruções",
+      clearSelection: "Limpar seleção",
+      generateEmpty: "Selecione memórias nos resultados para incluí-las.",
+      generateAgent: "Agente",
+      generateDetail: "Salve as memórias selecionadas nos arquivos de instruções que o Claude Code e o Codex leem na pasta do agente.",
+      generate: "Instruções a partir de memórias",
+      keyword: "A busca encontra as palavras que você digita.",
+      semantic: "A busca entende o significado usando {model} de {provider}.",
+      select: "Selecionar {title}",
       undoneToNothing: "A alteração em {title} foi desfeita. Não havia nada antes, então agora está esquecida.",
       title: "Memória",
       detail: "O que os agentes lembram entre tarefas. Busque, leia, esqueça ou desfaça uma alteração.",
@@ -617,6 +654,16 @@ export const ptBR = {
       undone: "A alteração em {path} foi desfeita",
     },
     mcp: {
+      importAlready: "Conectado",
+      importFound: { one: "{count} servidor encontrado no {source}", other: "{count} servidores encontrados no {source}" },
+      importNone: "Nenhum servidor encontrado no {source}.",
+      importConnected: { one: "{count} servidor conectado", other: "{count} servidores conectados" },
+      importConnectAll: { one: "Conectar {count} servidor", other: "Conectar os {count} servidores" },
+      importFind: "Encontrar servidores",
+      importSkipped: "Servidores que precisam de senhas ou tokens ficam de fora.",
+      importSource: "Ler de",
+      importDetail: "Encontre os servidores que você já configurou no Claude Code ou no Codex e conecte a um agente.",
+      import: "Importar de outro app",
       argsExact: "O servidor inicia exatamente com estes valores, nesta ordem.",
       argsOpenQuote: "Há uma aspa sem fechar. Feche para ver os argumentos exatos.",
       title: "Servidores MCP",
@@ -798,6 +845,9 @@ export const ptBR = {
     },
   },
   backend: {
+    settings: {
+      conflict: "Esta configuração mudou nesse meio tempo. Os valores mais recentes já aparecem, então tente de novo.",
+    },
     plugins: {
       unknownTheme: "Este tema não existe.",
       unknownSkill: "Esta habilidade não existe.",
@@ -1045,7 +1095,6 @@ export const ptBR = {
     finish: "Começar a usar o Endash One",
     welcome: {
       title: "Boas-vindas ao Endash One",
-      lead: "Um agente principal com quem você conversa e uma árvore de subagentes trabalhando para ele no seu computador.",
     },
     providers: {
       title: "Conecte um provedor",

@@ -4,11 +4,14 @@ import type {
   Checkpoint,
   CreditSettingsDraft,
   CreditStatus,
+  EmbeddingSettings,
   FeatureItem,
   FeedbackBundle,
   ImportItem,
   ImportReport,
   ImportSource,
+  McpCandidate,
+  McpImportSource,
   McpServer,
   McpTransport,
   MemoryEntry,
@@ -28,6 +31,14 @@ import type { AgentId, PermissionMode } from "../types";
 import { MockClock } from "./MockClock";
 
 const HOUR = 3_600_000;
+
+const MOCK_MCP: Readonly<Record<McpImportSource, readonly { readonly name: string; readonly transport: McpTransport }[]>> = {
+  claude: [
+    { name: "github", transport: { kind: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-github"] } },
+    { name: "linear", transport: { kind: "http", url: "https://mcp.linear.app/mcp" } },
+  ],
+  codex: [{ name: "playwright", transport: { kind: "stdio", command: "npx", args: ["@playwright/mcp@latest"] } }],
+};
 
 const MOCK_IMPORTS: Readonly<Record<ImportSource, Readonly<Record<string, number>>>> = {
   claude: { instructions: 1, memory: 14, skill: 3 },
@@ -72,6 +83,8 @@ export class MockServicesSource implements ServicesSource {
   };
   private credits: CreditStatus = {
     settings: { limit: null, presets: { small: 50, medium: 200, large: 1000 } },
+    window: { period: "session", limit: null, spent: 3180, through: 0, used: 3180, paused: false },
+    used: 3180,
     spent: 3180,
     paused: false,
     defaultLimit: null,
@@ -155,6 +168,19 @@ export class MockServicesSource implements ServicesSource {
     return this.later(() => [{ revision: `${id}-r1`, at: this.start - HOUR }]);
   }
 
+  memorySettings(): Promise<EmbeddingSettings | null> {
+    return this.later(() => ({ provider: "OpenAI", model: "text-embedding-3-small", endpoint: null }));
+  }
+
+  generateInstructions(_agentId: AgentId, memoryIds: readonly string[]): Promise<readonly string[]> {
+    return this.later(() => {
+      if (memoryIds.some((id) => !this.memories.some((entry) => entry.id === id))) {
+        throw new WorkspaceCommandError({ key: "backend.memory.unknown" });
+      }
+      return ["CLAUDE.md", "AGENTS.md"];
+    }, 500);
+  }
+
   listWorktrees(): Promise<readonly Worktree[]> {
     return this.later(() => this.worktrees);
   }
@@ -171,8 +197,11 @@ export class MockServicesSource implements ServicesSource {
     return this.later(() => this.checkpoints.filter((entry) => entry.agentId === agentId));
   }
 
-  undoCheckpoint(id: string): Promise<void> {
+  undoCheckpoint(id: string, agentId: AgentId): Promise<void> {
     return this.later(() => {
+      if (!this.checkpoints.some((entry) => entry.id === id && entry.agentId === agentId)) {
+        throw new WorkspaceCommandError({ key: "backend.checkpoint.unknown" });
+      }
       this.checkpoints = this.checkpoints.filter((entry) => entry.id !== id);
       this.changed("checkpoints");
     });
@@ -196,6 +225,10 @@ export class MockServicesSource implements ServicesSource {
       this.servers = this.servers.filter((entry) => !(entry.agentId === agentId && entry.name === name));
       this.changed("mcp");
     });
+  }
+
+  importMcp(source: McpImportSource, agentId: AgentId): Promise<readonly McpCandidate[]> {
+    return this.later(() => MOCK_MCP[source].map((entry) => ({ agentId, ...entry })), 500);
   }
 
   previewImport(source: ImportSource): Promise<ImportReport> {
@@ -325,14 +358,14 @@ export class MockServicesSource implements ServicesSource {
 
   configureCredits(settings: CreditSettingsDraft): Promise<void> {
     return this.later(() => {
-      this.credits = { ...this.credits, settings, configured: true };
+      this.credits = { ...this.credits, settings, window: { ...this.credits.window, limit: settings.limit }, configured: true };
       this.changed("credits");
     });
   }
 
   setCreditLimit(limit: CreditSettingsDraft["limit"]): Promise<void> {
     return this.later(() => {
-      this.credits = { ...this.credits, settings: { ...this.credits.settings, limit }, configured: true };
+      this.credits = { ...this.credits, settings: { ...this.credits.settings, limit }, window: { ...this.credits.window, limit }, configured: true };
       this.changed("credits");
     });
   }
@@ -340,7 +373,7 @@ export class MockServicesSource implements ServicesSource {
   resumeCredits(): Promise<void> {
     return this.later(() => {
       if (!this.credits.paused) throw new WorkspaceCommandError({ key: "backend.credits.notPaused" });
-      this.credits = { ...this.credits, paused: false };
+      this.credits = { ...this.credits, paused: false, window: { ...this.credits.window, paused: false } };
       this.changed("credits");
     });
   }

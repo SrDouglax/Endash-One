@@ -1,7 +1,8 @@
-import type { CatalogModel as BackendModel, Notice } from "@endash/protocol";
+import type { CatalogModel as BackendModel, Notice, Result } from "@endash/protocol";
 import type { CatalogModel, ModelCapability } from "../ProviderSource";
 import type { Harness, HarnessId, LocalizedText, ModelOption, ProviderId } from "../types";
 import type { BackendConnection } from "./BackendConnection";
+import { noteNewer } from "./revisions";
 
 export const PROVIDER_PREFIX = "endash.providers.";
 
@@ -14,6 +15,7 @@ export interface BackendProviderInfo {
   readonly models: readonly string[];
   readonly limitations: readonly Notice[];
   readonly enforceableModes: readonly ("ask" | "read" | "folder" | "full")[];
+  readonly attachmentTypes: readonly string[] | null;
 }
 
 const HARNESSES: Readonly<Record<string, { readonly id: HarnessId; readonly name: string; readonly provider: ProviderId }>> = {
@@ -207,11 +209,12 @@ export class ModelDirectory {
     };
   }
 
-  private async fetch(): Promise<void> {
-    const [providers, catalog] = await Promise.all([
-      this.connection.call("providers.list", {}),
-      this.connection.call("models.search", { limit: 500 }),
-    ]);
+  async refreshProviders(): Promise<void> {
+    this.receiveProviders(await this.connection.call("providers.list", {}));
+  }
+
+  private receiveProviders(providers: Result<"providers.list">): void {
+    for (const entry of providers) noteNewer(this.connection.revisions, `provider:${entry.id}`, entry.revision);
     this.setProviders(
       providers.map((entry) => ({
         id: entry.id,
@@ -222,8 +225,17 @@ export class ModelDirectory {
         models: entry.models,
         limitations: entry.limitations,
         enforceableModes: entry.enforceableModes,
+        attachmentTypes: entry.attachmentTypes ?? null,
       })),
     );
+  }
+
+  private async fetch(): Promise<void> {
+    const [providers, catalog] = await Promise.all([
+      this.connection.call("providers.list", {}),
+      this.connection.call("models.search", { limit: 500 }),
+    ]);
+    this.receiveProviders(providers);
     const models = [...catalog.models];
     for (let offset = models.length; offset < Math.min(catalog.total, 5000); offset += 500) {
       const page = await this.connection.call("models.search", { limit: 500, offset });

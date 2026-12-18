@@ -732,3 +732,30 @@
   padding: 0;
   list-style: none;
 }
+
+.ed-callout--stack {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.ed-credit-usage {
+  display: grid;
+  gap: var(--ed-space-2);
+}
+
+.ed-credit-usage__text {
+  color: var(--ed-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ed-memory-pick {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--ed-space-2);
+}
+
+.ed-memory-pick input {
+  flex: none;
+  margin: 3px 0 0;
+  accent-color: var(--ed-color-text);
+}

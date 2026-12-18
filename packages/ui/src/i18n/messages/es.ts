@@ -130,6 +130,8 @@ export const es = {
     creditTooHigh: "Más de lo que le queda a {parent}",
   },
   composer: {
+    uploadFailed: "No se pudo subir",
+    uploading: "Subiendo",
     busy: "{name} sigue trabajando. Espera a que termine o detenlo.",
     placeholder: "Mensaje para {name}",
     label: "Mensaje para {name}",
@@ -140,6 +142,7 @@ export const es = {
     hint: "Intro para enviar, Mayús e Intro para una nueva línea",
   },
   panel: {
+    loadEarlier: "Cargar mensajes anteriores",
     showEarlier: { one: "Mostrar {count} elemento anterior", other: "Mostrar {count} elementos anteriores" },
     newMessages: "Mensajes nuevos",
     addCredit: "Añadir {credits}",
@@ -180,6 +183,9 @@ export const es = {
     review: "Revisar",
   },
   conversation: {
+    stoppedNeutral: "Detenido",
+    stoppedBySystem: "Detenido automáticamente",
+    stoppedByParent: "Detenido por el agente padre",
     from: "De {name}",
     to: "Para {name}",
     createdSent: "Creó a {name}",
@@ -196,6 +202,20 @@ export const es = {
     denied: "Rechazaste {subject}",
   },
   approvals: {
+    decisionBy: {
+      system: {
+        denied: "Denegado automáticamente",
+        approved: "Aprobado automáticamente",
+      },
+      parent: {
+        denied: "Denegado por el agente padre",
+        approved: "Aprobado por el agente padre",
+      },
+      user: {
+        denied: "Denegado por ti",
+        approved: "Aprobado por ti",
+      },
+    },
     historyLoading: "Cargando solicitudes",
     historyEarlier: "Mostrar solicitudes anteriores",
     withoutNetwork: "Sin acceso a la red",
@@ -509,6 +529,8 @@ export const es = {
     loading: "Cargando",
     unavailable: "No disponible sin el backend",
     core: {
+      usageResumed: "Contado desde que reanudaste el gasto.",
+      usageUnlimited: "{used} usados desde el inicio, sin límite",
       limitDefault: "Mientras no fijes uno, el límite predeterminado es {credits} {window}.",
       sandboxUnavailable: "El aislamiento no está disponible en este sistema, así que el acceso total no puede contenerse. Instala Bubblewrap y permite los espacios de nombres de usuario para activarlo.",
       fullKeep: "Mantener el modo actual",
@@ -572,6 +594,21 @@ export const es = {
       },
     },
     memory: {
+      generatedFile: {
+        agents: "Lo leen Codex y otros agentes",
+        claude: "Lo lee Claude Code",
+      },
+      generatedSummary: "Se actualizaron estos archivos en la carpeta de {name}.",
+      generated: { one: "{count} recuerdo guardado para {name}", other: "{count} recuerdos guardados para {name}" },
+      generateRun: "Guardar como instrucciones",
+      clearSelection: "Quitar selección",
+      generateEmpty: "Selecciona recuerdos en los resultados para incluirlos.",
+      generateAgent: "Agente",
+      generateDetail: "Guarda los recuerdos seleccionados en los archivos de instrucciones que Claude Code y Codex leen en la carpeta del agente.",
+      generate: "Instrucciones a partir de recuerdos",
+      keyword: "La búsqueda encuentra las palabras que escribes.",
+      semantic: "La búsqueda entiende el significado con {model} de {provider}.",
+      select: "Seleccionar {title}",
       undoneToNothing: "Se deshizo el cambio en {title}. No había nada antes, así que ahora está olvidado.",
       title: "Memoria",
       detail: "Lo que los agentes recuerdan entre tareas. Busca, lee, olvida o deshaz un cambio.",
@@ -617,6 +654,16 @@ export const es = {
       undone: "Se deshizo el cambio en {path}",
     },
     mcp: {
+      importAlready: "Conectado",
+      importFound: { one: "{count} servidor encontrado en {source}", other: "{count} servidores encontrados en {source}" },
+      importNone: "No se encontraron servidores en {source}.",
+      importConnected: { one: "{count} servidor conectado", other: "{count} servidores conectados" },
+      importConnectAll: { one: "Conectar {count} servidor", other: "Conectar los {count} servidores" },
+      importFind: "Buscar servidores",
+      importSkipped: "Los servidores que necesitan contraseñas o tokens se omiten.",
+      importSource: "Leer de",
+      importDetail: "Busca los servidores que ya configuraste en Claude Code o Codex y conéctalos a un agente.",
+      import: "Importar desde otra app",
       argsExact: "El servidor se inicia exactamente con estos valores, en este orden.",
       argsOpenQuote: "Hay una comilla sin cerrar. Ciérrala para ver los argumentos exactos.",
       title: "Servidores MCP",
@@ -798,6 +845,9 @@ export const es = {
     },
   },
   backend: {
+    settings: {
+      conflict: "Este ajuste cambió mientras tanto. Ya se muestran los valores más recientes, así que inténtalo de nuevo.",
+    },
     plugins: {
       unknownTheme: "Este tema no existe.",
       unknownSkill: "Esta habilidad no existe.",
@@ -1045,7 +1095,6 @@ export const es = {
     finish: "Empezar a usar Endash One",
     welcome: {
       title: "Te damos la bienvenida a Endash One",
-      lead: "Un agente principal con el que hablas y un árbol de subagentes que trabajan para él en tu equipo.",
     },
     providers: {
       title: "Conecta un proveedor",
