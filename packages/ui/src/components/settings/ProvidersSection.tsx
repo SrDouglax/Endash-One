@@ -10,7 +10,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
-import type { ProviderEntry, ProviderEntryKind, ProviderHealth } from "../../data/ProviderSource";
+import { providerName, type ProviderEntry, type ProviderEntryKind, type ProviderHealth } from "../../data/ProviderSource";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { COMPANY_MARKS, HARNESS_MARKS, PROVIDER_MARKS, type BrandMark } from "../../icons/brandMarks";
 import { useI18n, useProviders, useRuntime } from "../../runtime/context";
@@ -42,9 +42,7 @@ export function markFor(entry: ProviderEntry): BrandMark | null {
 export function ProvidersSection() {
   const runtime = useRuntime();
   const { t } = useI18n();
-  const providers = useProviders((state) => state.providers);
   const status = useProviders((state) => state.status);
-  const checking = providers.some((entry) => entry.operation === "detecting");
 
   return (
     <section className="ed-settings__section" aria-labelledby="ed-providers-title">
@@ -52,9 +50,7 @@ export function ProvidersSection() {
         <h3 id="ed-providers-title" className="ed-settings__title">
           {t("providers.title")}
         </h3>
-        <Button size="sm" icon={RefreshCw} busy={checking} onClick={() => void runtime.providers.detect()}>
-          {t("providers.action.refreshAll")}
-        </Button>
+        <ProvidersCheck />
       </header>
       {status === "loading" ? <p className="ed-settings__note">{t("providers.health.checking")}</p> : null}
       {status === "failed" ? (
@@ -67,6 +63,26 @@ export function ProvidersSection() {
       ) : null}
       <ProviderGroups />
     </section>
+  );
+}
+
+export function ProvidersCheck() {
+  const runtime = useRuntime();
+  const { t, format } = useI18n();
+  const providers = useProviders((state) => state.providers);
+  const checking = providers.some((entry) => entry.operation === "detecting");
+  const checkedAt = providers.reduce<number | null>((latest, entry) => (entry.checkedAt && (!latest || entry.checkedAt > latest) ? entry.checkedAt : latest), null);
+  return (
+    <div className="ed-providers__check">
+      <Button size="sm" icon={RefreshCw} busy={checking} onClick={() => void runtime.providers.detect()}>
+        {t("providers.action.refreshAll")}
+      </Button>
+      {checkedAt && !checking ? (
+        <span className="ed-providers__checked" title={format.absoluteTime(checkedAt)}>
+          {t("providers.checked", { time: format.relativeTime(checkedAt) })}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -121,7 +137,11 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
   const busy = entry.operation !== null;
   const mark = markFor(entry);
   const details = [
-    entry.version ? t("providers.version", { version: entry.version }) : null,
+    entry.version
+      ? entry.health === "needsUpdate" && entry.latestVersion
+        ? t("providers.versionUpdate", { version: entry.version, latest: entry.latestVersion })
+        : t("providers.version", { version: entry.version })
+      : null,
     entry.account ? text(entry.account) : null,
     entry.keyHint ? t("providers.keyHint", { hint: entry.keyHint }) : null,
     entry.health === "ready" || entry.health === "needsUpdate" ? t("providers.models", { count: entry.modelCount }) : null,
@@ -129,15 +149,15 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
 
   const actions: { readonly id: string; readonly label: string; readonly icon: LucideIcon; readonly tone: "primary" | "secondary" | "ghost"; readonly run: () => void }[] = [];
   const caps = entry.capabilities;
-  if (entry.health === "notInstalled" && caps.setup) actions.push({ id: "install", label: t("providers.action.install"), icon: Download, tone: "primary", run: () => onConfirm({ kind: "install", entry }) });
-  if (entry.health === "needsUpdate" && caps.setup) actions.push({ id: "update", label: t("providers.action.update"), icon: Download, tone: "primary", run: () => onConfirm({ kind: "update", entry }) });
-  if (entry.health === "needsLogin" && caps.login) actions.push({ id: "login", label: t("providers.action.logIn"), icon: LogIn, tone: "primary", run: () => void runtime.providers.logIn(entry.id) });
+  if (entry.health === "notInstalled" && caps.setup) actions.push({ id: "install", label: t("providers.action.install"), icon: Download, tone: "secondary", run: () => onConfirm({ kind: "install", entry }) });
+  if (entry.health === "needsUpdate" && caps.setup) actions.push({ id: "update", label: t("providers.action.update"), icon: Download, tone: "secondary", run: () => onConfirm({ kind: "update", entry }) });
+  if (entry.health === "needsLogin" && caps.login) actions.push({ id: "login", label: t("providers.action.logIn"), icon: LogIn, tone: "secondary", run: () => void runtime.providers.logIn(entry.id) });
   if (caps.executable) {
     actions.push({
       id: "program",
       label: entry.executable ? t("providers.action.changeProgram") : t("providers.action.setProgram"),
       icon: SquareTerminal,
-      tone: entry.health === "ready" ? "ghost" : "primary",
+      tone: "secondary",
       run: () => onEditKey(!editingKey),
     });
   }
@@ -146,10 +166,10 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
       id: "key",
       label: entry.keyHint ? t("providers.action.replaceKey") : t("providers.action.addKey"),
       icon: KeyRound,
-      tone: entry.keyHint ? "ghost" : "primary",
+      tone: "secondary",
       run: () => onEditKey(!editingKey),
     });
-    if (entry.keyHint) actions.push({ id: "remove", label: t("providers.action.removeKey"), icon: Trash, tone: "ghost", run: () => void runtime.providers.removeApiKey(entry.id) });
+    if (entry.keyHint) actions.push({ id: "remove", label: t("providers.action.removeKey"), icon: Trash, tone: "secondary", run: () => void runtime.providers.removeApiKey(entry.id) });
   }
   if (entry.health === "unreachable") actions.push({ id: "retry", label: t("providers.action.retry"), icon: RefreshCw, tone: "secondary", run: () => void runtime.providers.detect(entry.id) });
 
@@ -160,14 +180,14 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
       </span>
       <div className="ed-provider__body">
         <div className="ed-provider__line">
-          <span className="ed-provider__name">{entry.name}</span>
+          <span className="ed-provider__name">{providerName(entry, text)}</span>
           <span className="ed-chip" data-tone={HEALTH_TONE[health]}>
             <span className="ed-chip__dot" aria-hidden="true" />
             {t(`providers.health.${health}`)}
           </span>
         </div>
         {details.length > 0 ? <p className="ed-provider__details">{details.join(" · ")}</p> : null}
-        {entry.health === "needsUpdate" && entry.latestVersion ? (
+        {entry.health === "needsUpdate" && entry.latestVersion && !entry.version ? (
           <p className="ed-provider__details">{t("providers.updateTo", { version: entry.latestVersion })}</p>
         ) : null}
         {entry.message ? <p className="ed-provider__message">{text(entry.message)}</p> : null}
@@ -175,11 +195,6 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
           <p className="ed-provider__progress" role="status">
             <span className="ed-provider__spinner" aria-hidden="true" />
             {t(`providers.operation.${entry.operation}`)}
-          </p>
-        ) : null}
-        {entry.checkedAt && !busy ? (
-          <p className="ed-provider__checked" title={format.absoluteTime(entry.checkedAt)}>
-            {t("providers.checked", { time: format.relativeTime(entry.checkedAt) })}
           </p>
         ) : null}
         {editingKey && caps.key ? <KeyForm entry={entry} onDone={() => onEditKey(false)} /> : null}
@@ -258,7 +273,7 @@ function ProgramForm({ entry, onDone }: { readonly entry: ProviderEntry; readonl
 
 function KeyForm({ entry, onDone }: { readonly entry: ProviderEntry; readonly onDone: () => void }) {
   const runtime = useRuntime();
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const [key, setKey] = useState("");
   const [baseUrl, setBaseUrl] = useState(entry.baseUrl ?? "");
   const [busy, setBusy] = useState(false);
@@ -291,7 +306,7 @@ function KeyForm({ entry, onDone }: { readonly entry: ProviderEntry; readonly on
         </label>
       ) : null}
       <label className="ed-field" htmlFor={keyId}>
-        <span className="ed-field__label">{t("providers.keyForm.label", { name: entry.name })}</span>
+        <span className="ed-field__label">{t("providers.keyForm.label", { name: providerName(entry, text) })}</span>
       </label>
       <div className="ed-keyform__row">
         <input

@@ -24,6 +24,10 @@ export type ProviderBrand =
   | { readonly kind: "company"; readonly id: "anthropic" | "google" }
   | { readonly kind: "generic" };
 
+export function providerName(entry: Pick<ProviderEntry, "name" | "label">, text: (message: LocalizedText) => string): string {
+  return entry.label ? text(entry.label) : entry.name;
+}
+
 export interface ProviderCapabilities {
   readonly setup: boolean;
   readonly login: boolean;
@@ -35,6 +39,7 @@ export interface ProviderCapabilities {
 export interface ProviderEntry {
   readonly id: string;
   readonly name: string;
+  readonly label?: LocalizedText;
   readonly kind: ProviderEntryKind;
   readonly brand: ProviderBrand;
   readonly health: ProviderHealth;

@@ -44,7 +44,7 @@ export const HARNESS_MARKS: Readonly<Record<HarnessId, BrandMark>> = {
   codex: { name: "Codex", src: codexMark, monochrome: false },
   geminiCli: { name: "Gemini CLI", src: geminiCliMark, monochrome: false },
   opencode: { name: "OpenCode", src: opencodeMark, monochrome: true },
-  acp: { name: "ACP", src: null, monochrome: true },
+  acp: { name: "ACP", src: null, monochrome: true, generic: true },
 };
 
 export type CompanyId = "anthropic" | "google";

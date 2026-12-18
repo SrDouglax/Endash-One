@@ -1,3 +1,4 @@
+import { providerName } from "../../data/ProviderSource";
 import { RefreshCw, Search } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { BrandIcon } from "../../icons/BrandIcon";
@@ -8,7 +9,7 @@ import { catalogToPicker, matchesQuery } from "../models/pickerModels";
 
 export function ModelsSection() {
   const runtime = useRuntime();
-  const { t, format } = useI18n();
+  const { t, text, format } = useI18n();
   const catalog = useProviders((state) => state.models);
   const providers = useProviders((state) => state.providers);
   const refreshing = useProviders((state) => state.catalogRefreshing);
@@ -19,7 +20,7 @@ export function ModelsSection() {
   const filterId = useId();
   const countId = useId();
 
-  const names = useMemo(() => new Map(providers.map((entry) => [entry.id, entry.name])), [providers]);
+  const names = useMemo(() => new Map(providers.map((entry) => [entry.id, providerName(entry, text)])), [providers, text]);
   const sources = useMemo(() => providers.filter((entry) => catalog.some((model) => model.entryId === entry.id)), [providers, catalog]);
   const rows = useMemo(
     () =>
@@ -73,7 +74,7 @@ export function ModelsSection() {
           <option value="all">{t("models.allProviders")}</option>
           {sources.map((entry) => (
             <option key={entry.id} value={entry.id}>
-              {entry.name}
+              {providerName(entry, text)}
             </option>
           ))}
         </select>

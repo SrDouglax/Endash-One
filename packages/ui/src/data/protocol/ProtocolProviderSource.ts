@@ -35,6 +35,11 @@ const SUBSCRIPTIONS = new Set(["claude", "codex"]);
 const INSTALLABLE = new Set(["claude", "codex", "opencode", "gemini"]);
 const SIGN_IN = new Set(["claude", "codex", "opencode"]);
 
+const GENERIC_NAMES: Readonly<Record<string, string>> = {
+  acp: "providers.name.acp",
+  compatible: "providers.name.compatible",
+};
+
 export class ProtocolProviderSource implements ProviderSource {
   private static host(url: string | undefined | null): string | null {
     if (!url) return null;
@@ -301,6 +306,7 @@ export class ProtocolProviderSource implements ProviderSource {
     return {
       id: info.id,
       name: ModelDirectory.displayName(info.id),
+      ...(GENERIC_NAMES[short] ? { label: { key: GENERIC_NAMES[short], fallback: ModelDirectory.displayName(info.id) } } : {}),
       kind,
       brand: this.brand(short, harness?.id ?? null),
       health: operation === "detecting" ? "checking" : status,

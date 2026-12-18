@@ -1,5 +1,5 @@
-import { isUsable } from "../../data/ProviderSource";
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import { isUsable, providerName } from "../../data/ProviderSource";
+import { TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { importKind } from "../../data/importKinds";
 import type { ImportReport, ImportSource } from "../../data/ServicesSource";
@@ -9,7 +9,7 @@ import { Button } from "../common/Button";
 import { LanguagePicker } from "../common/LanguagePicker";
 import { ModelPicker } from "../models/ModelPicker";
 import { catalogToPicker } from "../models/pickerModels";
-import { ProviderGroups } from "../settings/ProvidersSection";
+import { ProviderGroups, ProvidersCheck } from "../settings/ProvidersSection";
 import { ImportItems } from "../settings/services/ImportItems";
 import { Toggle } from "../settings/services/kit";
 import { useStepCommit } from "./Onboarding";
@@ -26,23 +26,16 @@ export function WelcomeStep() {
   const runtime = useRuntime();
   const { t, preference } = useI18n();
   return (
-    <div className="ed-onboarding__content ed-onboarding__language">
+    <div className="ed-onboarding__content">
       <LanguagePicker label={t("topBar.language")} value={preference} onChange={(value) => runtime.i18n.setPreference(value)} />
     </div>
   );
 }
 
 export function ProvidersStep() {
-  const runtime = useRuntime();
-  const { t } = useI18n();
-  const checking = useProviders((state) => state.providers.some((entry) => entry.operation === "detecting"));
   return (
     <div className="ed-onboarding__content">
-      <div className="ed-form__actions ed-form__actions--start">
-        <Button size="sm" icon={RefreshCw} busy={checking} onClick={() => void runtime.providers.detect()}>
-          {t("providers.action.refreshAll")}
-        </Button>
-      </div>
+      <ProvidersCheck />
       <ProviderGroups headingLevel={3} />
     </div>
   );
@@ -50,14 +43,14 @@ export function ProvidersStep() {
 
 export function ModelStep() {
   const runtime = useRuntime();
-  const { t } = useI18n();
+  const { t, text } = useI18n();
   const main = useMainAgent();
   const providers = useProviders((state) => state.providers);
   const catalog = useProviders((state) => state.models);
   const models = useMemo(() => {
-    const ready = new Map(providers.filter((entry) => isUsable(entry.health)).map((entry) => [entry.id, entry.name]));
+    const ready = new Map(providers.filter((entry) => isUsable(entry.health)).map((entry) => [entry.id, providerName(entry, text)]));
     return catalog.filter((model) => ready.has(model.entryId)).map((model) => catalogToPicker(model, ready.get(model.entryId) ?? model.entryId));
-  }, [providers, catalog]);
+  }, [providers, catalog, text]);
   const current = main?.model.id ?? "";
   const [choice, setChoice] = useState<string | null>(null);
   const value = choice ?? (models.some((model) => model.id === current) ? current : (models[0]?.id ?? ""));
@@ -70,14 +63,14 @@ export function ModelStep() {
   if (models.length === 0) return <p className="ed-callout">{t("onboarding.model.none")}</p>;
   return (
     <div className="ed-onboarding__content">
-      <ModelPicker label={t("onboarding.model.label", { name: main?.name ?? t("agentLabel.main") })} models={models} value={value} onChange={setChoice} />
+      <ModelPicker label={t("onboarding.model.label", { name: main?.name ?? t("agentLabel.main") })} hideLabel tall models={models} value={value} onChange={setChoice} />
     </div>
   );
 }
 
 export function PermissionsStep() {
   const runtime = useRuntime();
-  const { t, text } = useI18n();
+  const { t } = useI18n();
   const main = useMainAgent();
   const current = main?.permissionMode ?? "readFreely";
   const [mode, setMode] = useState<PermissionMode>(current);
@@ -105,20 +98,20 @@ export function PermissionsStep() {
               <span className="ed-mode__text">
                 <span className="ed-mode__label">
                   {t(`permission.mode.${value}`)}
-                  {value === "readFreely" ? <span className="ed-tag">{t("onboarding.permissions.recommended")}</span> : null}
+                  {value === "readFreely" ? <span className="ed-mode__note">{t("onboarding.permissions.recommended")}</span> : null}
                 </span>
                 <span className="ed-mode__detail">{t(`permission.detail.${value}`)}</span>
+                {value === "fullAccess" ? (
+                  <span className="ed-mode__risk">
+                    <TriangleAlert aria-hidden="true" />
+                    {t("onboarding.permissions.fullRisk")}
+                  </span>
+                ) : null}
               </span>
             </label>
           ))}
         </div>
       </fieldset>
-      {mode === "fullAccess" ? (
-        <p className="ed-callout ed-callout--danger" role="alert">
-          <TriangleAlert aria-hidden="true" />
-          {text({ key: "backend.permissions.fullWarning" })}
-        </p>
-      ) : null}
       <div className="ed-onboarding__limit">
         <Toggle
           checked={limited}
@@ -218,9 +211,9 @@ export function ImportStep() {
               ? t("services.loading")
               : counts.length === 0
                 ? t("onboarding.import.nothing")
-                : counts.map(([kind, count]) => t(`services.imports.kind.${importKind(kind)}`, { count })).join(" · ");
+                : counts.map(([kind, count]) => t(`services.imports.kind.${importKind(kind)}`, { count }));
           return (
-            <li key={source} className="ed-row" data-muted={counts.length === 0 || undefined}>
+            <li key={source} className="ed-row ed-onboarding__source" data-muted={counts.length === 0 || undefined}>
               <label className="ed-check">
                 <input
                   type="checkbox"
@@ -230,7 +223,9 @@ export function ImportStep() {
                 />
                 <span className="ed-row__main">
                   <span className="ed-row__title">{t(`services.imports.from.${source}`)}</span>
-                  <span className="ed-row__meta">{summary}</span>
+                  <span className="ed-row__meta ed-onboarding__counts">
+                    {typeof summary === "string" ? summary : summary.map((item) => <span key={item}>{item}</span>)}
+                  </span>
                 </span>
               </label>
               {typeof preview === "object" && preview.items.length > 0 && selected.has(source) ? (
@@ -279,9 +274,11 @@ export function PrivacyStep() {
         checked={enabled ?? true}
         disabled={enabled === null}
         label={t("services.privacy.share")}
-        detail={t("services.privacy.telemetryDetail")}
+        state={(enabled ?? true) ? t("onboarding.privacy.on") : t("onboarding.privacy.off")}
+        detail={t("onboarding.privacy.contains")}
         onChange={setEnabled}
       />
+      <p className="ed-onboarding__note">{t("onboarding.privacy.reports")}</p>
     </div>
   );
 }

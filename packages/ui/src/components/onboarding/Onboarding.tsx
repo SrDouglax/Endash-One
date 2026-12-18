@@ -99,9 +99,11 @@ export function Onboarding() {
           </Button>
           {blocked ? <p className="ed-onboarding__hint">{t("onboarding.providers.needOne")}</p> : null}
           <div className="ed-onboarding__actions">
-            <Button tone="ghost" disabled={busy} onClick={() => runtime.onboarding.next()}>
-              {t("onboarding.skip")}
-            </Button>
+            {last ? null : (
+              <Button tone="ghost" disabled={busy} onClick={() => runtime.onboarding.next()}>
+                {t("onboarding.skip")}
+              </Button>
+            )}
             <Button tone="primary" busy={busy} disabled={blocked} onClick={() => void proceed()}>
               {last ? t("onboarding.finish") : t("onboarding.continue")}
             </Button>

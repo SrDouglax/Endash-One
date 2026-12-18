@@ -159,11 +159,12 @@ export interface ToggleProps {
   readonly checked: boolean;
   readonly label: string;
   readonly detail?: string;
+  readonly state?: string;
   readonly disabled?: boolean;
   readonly onChange: (checked: boolean) => void;
 }
 
-export function Toggle({ checked, label, detail, disabled, onChange }: ToggleProps) {
+export function Toggle({ checked, label, detail, state, disabled, onChange }: ToggleProps) {
   return (
     <label className="ed-toggle">
       <input
@@ -178,7 +179,14 @@ export function Toggle({ checked, label, detail, disabled, onChange }: TogglePro
         <span className="ed-toggle__thumb" />
       </span>
       <span className="ed-toggle__text">
-        <span className="ed-toggle__label">{label}</span>
+        <span className="ed-toggle__label">
+          {label}
+          {state ? (
+            <span className="ed-toggle__state" aria-hidden="true">
+              {state}
+            </span>
+          ) : null}
+        </span>
         {detail ? <span className="ed-toggle__detail">{detail}</span> : null}
       </span>
     </label>

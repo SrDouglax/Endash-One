@@ -191,7 +191,7 @@
 }
 
 .ed-provider__message {
-  color: var(--ed-color-danger-text);
+  color: var(--ed-color-text-muted);
   font-size: var(--ed-type-size-small);
 }
 
@@ -758,4 +758,22 @@
   flex: none;
   margin: 3px 0 0;
   accent-color: var(--ed-color-text);
+}
+
+.ed-providers__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ed-space-3);
+}
+
+.ed-providers__checked {
+  color: var(--ed-color-text-subtle);
+  font-size: var(--ed-type-size-small);
+}
+
+.ed-toggle__state {
+  margin-left: var(--ed-space-2);
+  color: var(--ed-color-text-muted);
+  font-weight: var(--ed-type-weight-regular, 400);
 }

@@ -314,6 +314,11 @@ export const en = {
     sections: "Settings sections",
   },
   providers: {
+    name: {
+      compatible: "OpenAI compatible",
+      acp: "ACP agent",
+    },
+    versionUpdate: "Version {version} · new {latest}",
     programForm: {
       save: "Save program",
       argRule: "Each argument may use letters, numbers, dots, hyphens and underscores.",
@@ -1105,7 +1110,8 @@ export const en = {
       none: "No provider is ready yet. Go back and get one ready, or skip this step.",
     },
     permissions: {
-      limitDetail: "Optional. Without a limit, agents only stop at the credit each task receives.",
+      fullRisk: "The agent can delete files and run any command without asking.",
+      limitDetail: "Optional. With a limit, agents stop and wait for you when they reach it.",
       limitToggle: "Set a spending limit",
       title: "Choose what agents may do",
       lead: "How much the main agent can do without asking you. Subagents never get more than their parent.",
@@ -1118,8 +1124,12 @@ export const en = {
       nothing: "Nothing found",
     },
     privacy: {
+      off: "Off",
+      on: "On",
+      reports: "Bug reports are sent only when you choose to send one.",
+      contains: "Which features you use, how many sessions you open, the app version and your system. Never prompts, files, keys or folder names.",
       title: "Help improve Endash One",
-      lead: "Share anonymous usage counts. No prompts, files or names ever leave your computer.",
+      lead: "Anonymous metrics show which parts of the app work and which fail.",
     },
   },
 };

@@ -317,6 +317,11 @@ export const es = {
     sections: "Secciones de la configuración",
   },
   providers: {
+    name: {
+      compatible: "Compatible con OpenAI",
+      acp: "Agente ACP",
+    },
+    versionUpdate: "Versión {version} · nueva {latest}",
     programForm: {
       save: "Guardar programa",
       argRule: "Cada argumento puede usar letras, números, puntos, guiones y guiones bajos.",
@@ -1108,7 +1113,8 @@ export const es = {
       none: "Aún no hay ningún proveedor listo. Vuelve atrás para preparar uno, u omite este paso.",
     },
     permissions: {
-      limitDetail: "Opcional. Sin límite, los agentes solo se detienen al agotar el crédito de cada tarea.",
+      fullRisk: "El agente puede borrar archivos y ejecutar cualquier comando sin preguntar.",
+      limitDetail: "Opcional. Con un límite, los agentes se detienen y te esperan cuando lo alcanzan.",
       limitToggle: "Fijar un límite de gasto",
       title: "Elige qué pueden hacer los agentes",
       lead: "Cuánto puede hacer el agente principal sin preguntarte. Los subagentes nunca tienen más que su padre.",
@@ -1121,8 +1127,12 @@ export const es = {
       nothing: "No se encontró nada",
     },
     privacy: {
+      off: "Desactivado",
+      on: "Activado",
+      reports: "Los informes de errores solo se envían cuando eliges enviar uno.",
+      contains: "Qué funciones usas, cuántas sesiones abres, la versión de la app y tu sistema. Nunca prompts, archivos, claves ni nombres de carpetas.",
       title: "Ayuda a mejorar Endash One",
-      lead: "Comparte recuentos de uso anónimos. Ningún mensaje, archivo ni nombre sale de tu equipo.",
+      lead: "Las métricas anónimas muestran qué partes de la app funcionan y cuáles fallan.",
     },
   },
 } satisfies CatalogShape<EnglishMessages>;

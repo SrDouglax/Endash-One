@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import type { CatalogModel, ModelCapability, ProviderEntry } from "../../data/ProviderSource";
+import { providerName, type CatalogModel, type ModelCapability, type ProviderEntry } from "../../data/ProviderSource";
 import type { HarnessId, PermissionMode, ProviderId } from "../../data/types";
-import { useProviders, useWorkspace } from "../../runtime/context";
+import { useI18n, useProviders, useWorkspace } from "../../runtime/context";
 
 export interface PickerModel {
   readonly id: string;
@@ -55,9 +55,10 @@ export function usePickerModels(): readonly PickerModel[] {
   const catalog = useProviders((state) => state.models);
   const providers = useProviders((state) => state.providers);
   const snapshotModels = useWorkspace((state) => state.models);
+  const { text } = useI18n();
   return useMemo(() => {
     if (available && catalog.length > 0) {
-      const names = new Map(providers.map((entry) => [entry.id, entry.name]));
+      const names = new Map(providers.map((entry) => [entry.id, providerName(entry, text)]));
       return catalog
         .filter((model) => names.has(model.entryId))
         .map((model) => catalogToPicker(model, names.get(model.entryId) ?? model.entryId));
@@ -74,5 +75,5 @@ export function usePickerModels(): readonly PickerModel[] {
       inputPerMillion: null,
       outputPerMillion: null,
     }));
-  }, [available, catalog, providers, snapshotModels]);
+  }, [available, catalog, providers, snapshotModels, text]);
 }
