@@ -2,6 +2,7 @@ import { Check, Search, Star } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { HARNESS_MARKS, PROVIDER_MARKS, type BrandMark } from "../../icons/brandMarks";
+import type { ProviderId } from "../../data/types";
 import { motion, useAnimate, type Transition } from "motion/react";
 import { TrackMarker } from "../../motion/TrackMarker";
 import { useTrack } from "../../motion/useTrack";
@@ -63,12 +64,24 @@ function offsetIn(list: HTMLElement, element: HTMLElement): number {
   return element.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
 }
 
+const SUBSCRIPTIONS: ReadonlySet<string> = new Set(["claudeCode", "codex", "geminiCli"]);
+
 function isIncluded(model: PickerModel): boolean {
-  return Boolean(model.harness) || model.inputPerMillion === null || model.outputPerMillion === null;
+  return model.harness !== null && SUBSCRIPTIONS.has(model.harness.id);
+}
+
+function isPriced(model: PickerModel): model is PickerModel & { readonly inputPerMillion: number; readonly outputPerMillion: number } {
+  return model.inputPerMillion !== null && model.outputPerMillion !== null;
 }
 
 function markOf(model: PickerModel): BrandMark {
   return (model.harness ? HARNESS_MARKS[model.harness.id] : null) ?? PROVIDER_MARKS[model.provider];
+}
+
+function sourceMarkOf(model: PickerModel): BrandMark {
+  if (model.harness) return markOf(model);
+  const entry = model.entryId && model.entryId in PROVIDER_MARKS ? PROVIDER_MARKS[model.entryId as ProviderId] : null;
+  return entry ?? markOf(model);
 }
 
 function groupModels(models: readonly PickerModel[]): readonly ModelGroup[] {
@@ -79,7 +92,7 @@ function groupModels(models: readonly PickerModel[]): readonly ModelGroup[] {
     if (list) list.push(model);
     else groups.set(name, [model]);
   }
-  return [...groups].map(([name, list]) => ({ key: name, name, mark: markOf(list[0] as PickerModel), included: list.every(isIncluded), models: list }));
+  return [...groups].map(([name, list]) => ({ key: name, name, mark: sourceMarkOf(list[0] as PickerModel), included: list.every(isIncluded), models: list }));
 }
 
 export function ModelPicker({ label, hideLabel = false, tall = false, models, value, onChange }: ModelPickerProps) {
@@ -230,9 +243,11 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
   };
 
   const price = (model: PickerModel) =>
-    model.harness || model.inputPerMillion === null || model.outputPerMillion === null
+    isIncluded(model)
       ? t("models.included")
-      : t("models.picker.price", { input: format.usd(model.inputPerMillion), output: format.usd(model.outputPerMillion) });
+      : isPriced(model)
+        ? t("models.picker.price", { input: format.usd(model.inputPerMillion), output: format.usd(model.outputPerMillion) })
+        : null;
 
   const option = (model: PickerModel, group?: ModelGroup) => {
     const index = filtered.indexOf(model);

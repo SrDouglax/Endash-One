@@ -22,6 +22,7 @@ export interface BrandMark {
   readonly src: string | null;
   readonly monochrome: boolean;
   readonly generic?: boolean;
+  readonly optical?: number;
 }
 
 export const PROVIDER_MARKS: Readonly<Record<ProviderId, BrandMark>> = {
@@ -40,8 +41,8 @@ export const PROVIDER_MARKS: Readonly<Record<ProviderId, BrandMark>> = {
 };
 
 export const HARNESS_MARKS: Readonly<Record<HarnessId, BrandMark>> = {
-  claudeCode: { name: "Claude Code", src: claudeCodeMark, monochrome: false },
-  codex: { name: "Codex", src: codexMark, monochrome: false },
+  claudeCode: { name: "Claude Code", src: claudeCodeMark, monochrome: false, optical: 1.1 },
+  codex: { name: "Codex", src: codexMark, monochrome: false, optical: 0.86 },
   geminiCli: { name: "Gemini CLI", src: geminiCliMark, monochrome: false },
   opencode: { name: "OpenCode", src: opencodeMark, monochrome: true },
   acp: { name: "ACP", src: null, monochrome: true, generic: true },

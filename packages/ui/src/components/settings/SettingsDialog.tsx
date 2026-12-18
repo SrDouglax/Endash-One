@@ -1,6 +1,8 @@
 import { Boxes, Brain, Cable, Compass, FolderInput, GitBranch, History, Lock, PlugZap, Puzzle, ShieldCheck, X } from "lucide-react";
-import type { KeyboardEvent, ReactNode } from "react";
-import { useI18n, useRuntime, useView } from "../../runtime/context";
+import { motion } from "motion/react";
+import { EASE_OUT } from "../../motion/presets";
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useI18n, useMotionSnapshot, useRuntime, useView } from "../../runtime/context";
 import type { SettingsSection } from "../../state/ViewStore";
 import { IconButton } from "../common/Button";
 import { Dialog } from "../common/Dialog";
@@ -42,6 +44,12 @@ export function SettingsDialog() {
   const SECTIONS = ALL_SECTIONS.filter((entry) => !entry.services || runtime.services.available);
   const active = SECTIONS.find((entry) => entry.id === section) ?? SECTIONS[0];
   const close = () => runtime.view.openSettings(null);
+  const { reduced } = useMotionSnapshot();
+  const panelRef = useRef<HTMLDivElement>(null);
+  const shown = active?.id;
+  useLayoutEffect(() => {
+    panelRef.current?.scrollTo({ top: 0 });
+  }, [shown]);
 
   const onTabKey = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const delta = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
@@ -88,8 +96,17 @@ export function SettingsDialog() {
             {t("settings.setupAgain")}
           </button>
         </nav>
-        <div id="ed-settings-panel" role="tabpanel" aria-labelledby={`ed-settings-tab-${active?.id ?? "providers"}`} className="ed-settings__panel ed-scroll-fade">
-          {section !== null && active ? <div key={active.id}>{active.view()}</div> : null}
+        <div id="ed-settings-panel" role="tabpanel" aria-labelledby={`ed-settings-tab-${active?.id ?? "providers"}`} className="ed-settings__panel ed-scroll-fade" ref={panelRef}>
+          {section !== null && active ? (
+            <motion.div
+              key={active.id}
+              initial={{ opacity: 0, y: reduced ? 0 : 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ opacity: { duration: 0.16, ease: EASE_OUT }, y: { duration: 0.24, ease: EASE_OUT } }}
+            >
+              {active.view()}
+            </motion.div>
+          ) : null}
         </div>
         <IconButton className="ed-settings__close" icon={X} label={t("settings.close")} onClick={close} tooltipSide="left" />
       </div>

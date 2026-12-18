@@ -34,8 +34,10 @@ export function BrandIcon({ mark, size = 16, decorative = true }: BrandIconProps
       />
     );
   }
+  const optical: CSSProperties | undefined = mark.optical ? { transform: `scale(${mark.optical})` } : undefined;
   if (mark.monochrome) {
     const style: CSSProperties = {
+      ...optical,
       width: size,
       height: size,
       maskImage: `url("${mark.src}")`,
@@ -58,6 +60,7 @@ export function BrandIcon({ mark, size = 16, decorative = true }: BrandIconProps
       width={size}
       height={size}
       alt={decorative ? "" : mark.name}
+      style={optical}
       draggable={false}
     />
   );
