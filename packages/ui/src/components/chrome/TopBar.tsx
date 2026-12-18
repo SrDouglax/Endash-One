@@ -1,6 +1,6 @@
-import { Bug, Settings, Settings2, ShieldCheck, WifiOff } from "lucide-react";
+import { Bug, Settings, Settings2, ShieldCheck, Volume2, VolumeX, WifiOff } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import { useConnectionState, useI18n, useMotionSnapshot, useOnboarding, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import type { ThemePreference } from "../../theme/ThemeController";
@@ -65,6 +65,7 @@ function TopBarTools() {
       >
         {t("topBar.stopAll")}
       </button>
+      <SoundToggle />
       {runtime.services.available ? <ReportButton /> : null}
       <IconButton icon={Settings} label={t("settings.open")} onClick={() => runtime.view.openSettings("providers")} />
       <DisplaySettings />
@@ -143,6 +144,35 @@ function PermissionChip() {
       ) : null}
       </AnimatePresence>
     </div>
+  );
+}
+
+function SoundToggle() {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const sound = useSyncExternalStore(runtime.sound.subscribe, runtime.sound.getSnapshot);
+  const muted = sound === "off";
+  const toggle = useCallback(() => {
+    const next = runtime.sound.getSnapshot() === "off" ? "on" : "off";
+    runtime.sound.setChoice(next);
+    runtime.view.announce(t(next === "off" ? "topBar.soundMuted" : "topBar.soundOn"));
+  }, [runtime, t]);
+  useEffect(() => {
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.shiftKey || event.altKey || event.code !== "KeyM") return;
+      event.preventDefault();
+      toggle();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggle]);
+  return (
+    <IconButton
+      icon={muted ? VolumeX : Volume2}
+      label={t(muted ? "topBar.unmute" : "topBar.mute")}
+      aria-keyshortcuts="Control+Shift+M"
+      onClick={toggle}
+    />
   );
 }
 
