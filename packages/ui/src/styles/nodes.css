@@ -391,3 +391,12 @@
 .ed-canvas .react-flow__node.connectingfrom .ed-handle--link {
   opacity: 1;
 }
+
+.ed-node__folder--main {
+  flex: none;
+  color: var(--ed-on-inverse-muted);
+}
+
+.ed-node__credit[data-closed] {
+  color: var(--ed-color-text-subtle);
+}

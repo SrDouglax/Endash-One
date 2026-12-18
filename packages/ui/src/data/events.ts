@@ -6,6 +6,7 @@ import type {
   Attachment,
   CreditBalance,
   CreditLimit,
+  CreditPreset,
   Link,
   LocalizedText,
   Party,
@@ -90,6 +91,11 @@ export interface CreditLimitChangedEvent extends EventBase {
   readonly creditLimit: CreditLimit;
 }
 
+export interface CreditPresetsChangedEvent extends EventBase {
+  readonly type: "creditPresetsChanged";
+  readonly presets: readonly CreditPreset[];
+}
+
 export interface ApprovalRequestedEvent extends EventBase {
   readonly type: "approvalRequested";
   readonly approval: ApprovalRequest;
@@ -130,6 +136,7 @@ export type WorkspaceEvent =
   | StateChangedEvent
   | CreditChangedEvent
   | CreditLimitChangedEvent
+  | CreditPresetsChangedEvent
   | ApprovalRequestedEvent
   | ApprovalResolvedEvent
   | LinkCreatedEvent

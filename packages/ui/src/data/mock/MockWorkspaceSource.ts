@@ -173,6 +173,23 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
     this.emit({ type: "linkCreated", link: { id: this.nextId("link"), from: input.from, to: input.to } });
   }
 
+  async grantCredits(agentId: AgentId, credits: number): Promise<void> {
+    await this.delay(this.latencyMs);
+    const agent = this.agent(agentId);
+    if (!agent) throw new WorkspaceCommandError(say("commandError.agentMissing"));
+    this.emit({
+      type: "creditChanged",
+      agentId,
+      credit: { ...agent.credit, granted: agent.credit.granted + credits, remaining: agent.credit.remaining + credits },
+      contextUsage: agent.contextUsage,
+    });
+  }
+
+  async disconnect(input: ConnectInput): Promise<void> {
+    await this.delay(this.latencyMs);
+    this.emit({ type: "linkRemoved", from: input.from, to: input.to });
+  }
+
   async approve(approvalId: string): Promise<void> {
     await this.delay(this.latencyMs);
     const approval = this.world.state.approvals.find((candidate) => candidate.id === approvalId);
@@ -223,7 +240,7 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
       conversation: [],
       approvals: [],
       permissionMode: "readFreely",
-      creditLimit: { used: 3180, limit: 10_000, window: "day" },
+      creditLimit: { used: 3180, limit: null, window: "day" },
       models: MOCK_MODELS,
       creditPresets: MOCK_CREDIT_PRESETS,
     });

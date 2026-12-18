@@ -6,13 +6,23 @@ import type { Connection } from '@endash/protocol'
 const development = import.meta.env.DEV && process.env.ELECTRON_RENDERER_URL
 export const origin = development ? new URL(development).origin : 'endash://desktop'
 const page = origin + '/'
+const LOCALES = new Set(['en', 'es', 'ru', 'pt-BR'])
 
 protocol.registerSchemesAsPrivileged([{
   scheme: 'endash',
   privileges: { standard: true, secure: true, supportFetchAPI: true },
 }])
 
-export function createWindow(connection: Connection) {
+export interface WindowHooks {
+  connection(): Connection
+  locale(code: string): void
+  recover(reason: 'load' | 'crash'): Promise<boolean>
+}
+
+const RELOAD_WINDOW = 60000
+const RELOAD_LIMIT = 3
+
+export function createWindow(hooks: WindowHooks) {
   if (!development) {
     protocol.handle('endash', async request => {
       const { host, pathname } = new URL(request.url)
@@ -24,7 +34,7 @@ export function createWindow(connection: Connection) {
       if (pathname !== '/') return response
       const headers = new Headers(response.headers)
       headers.set('Content-Security-Policy',
-        `default-src 'self'; connect-src ${connection.url}; object-src 'none'; base-uri 'none'; frame-src 'none'`)
+        `default-src 'self'; connect-src ${hooks.connection().url}; object-src 'none'; base-uri 'none'; frame-src 'none'`)
       return new Response(response.body, { headers, status: response.status })
     })
   }
@@ -54,16 +64,28 @@ export function createWindow(connection: Connection) {
   }
   ipcMain.handle('backend.connection', event => {
     trusted(event)
-    return connection
+    return hooks.connection()
   })
+  let capturing = false
   ipcMain.handle('window.capture', async event => {
     trusted(event)
-    const image = await window.webContents.capturePage()
-    const { width } = image.getSize()
-    const scaled = width > 1600 ? image.resize({ width: 1600, quality: 'good' }) : image
-    const encoded = scaled.toPNG().toString('base64')
-    if (encoded.length > 8_000_000) throw new Error('Screenshot too large')
-    return encoded
+    if (capturing) throw new Error('Capture in progress')
+    capturing = true
+    try {
+      const image = await window.webContents.capturePage()
+      const { width } = image.getSize()
+      const scaled = width > 1600 ? image.resize({ width: 1600, quality: 'good' }) : image
+      const encoded = scaled.toPNG().toString('base64')
+      if (encoded.length > 8_000_000) throw new Error('Screenshot too large')
+      return encoded
+    } finally {
+      capturing = false
+    }
+  })
+  ipcMain.handle('app.locale', (event, code: unknown) => {
+    trusted(event)
+    if (typeof code !== 'string' || !LOCALES.has(code)) throw new Error('Unsupported locale')
+    hooks.locale(code)
   })
   let changedAt = 0
   const state = () => ({ maximized: window.isMaximized() || window.isFullScreen(), focused: window.isFocused() })
@@ -135,6 +157,40 @@ export function createWindow(connection: Connection) {
     for (const notice of notices.values()) notice.close()
     notices.clear()
   })
-  void window.loadURL(page)
+  const reloads: number[] = []
+  let recovering = false
+  const load = () => {
+    window.loadURL(page).catch(() => undefined)
+  }
+  const recover = (reason: 'load' | 'crash') => {
+    if (window.isDestroyed() || recovering) return
+    const now = Date.now()
+    while (reloads.length > 0 && now - (reloads[0] ?? now) > RELOAD_WINDOW) reloads.shift()
+    if (reloads.length < RELOAD_LIMIT) {
+      reloads.push(now)
+      setTimeout(() => {
+        if (!window.isDestroyed()) load()
+      }, 500 * reloads.length)
+      return
+    }
+    recovering = true
+    void hooks.recover(reason).then(retry => {
+      recovering = false
+      if (!retry || window.isDestroyed()) return
+      reloads.length = 0
+      load()
+    })
+  }
+  window.webContents.on('did-fail-load', (_event, code, description, _url, mainFrame) => {
+    if (!mainFrame || code === -3) return
+    console.error(`Window failed to load ${code} ${description}`)
+    recover('load')
+  })
+  window.webContents.on('render-process-gone', (_event, details) => {
+    if (details.reason === 'clean-exit') return
+    console.error(`Renderer gone ${details.reason} ${details.exitCode}`)
+    recover('crash')
+  })
+  load()
   return window
 }

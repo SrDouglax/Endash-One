@@ -156,6 +156,9 @@ export class WorkspaceStore {
           {
             ...state,
             agents: { ...state.agents, [event.agent.id]: event.agent },
+            ...(event.agent.origin === "main" && (state.mainAgentId === null || state.mainAgentId === event.agent.id)
+              ? { mainAgentId: event.agent.id, permissionMode: event.agent.permissionMode }
+              : {}),
             agentOrder: state.agentOrder.includes(event.agent.id)
               ? state.agentOrder
               : [...state.agentOrder, event.agent.id],
@@ -170,7 +173,7 @@ export class WorkspaceStore {
         return {
           ...state,
           agents: { ...state.agents, [current.id]: event.agent },
-          permissionMode: event.agent.origin === "main" ? event.agent.permissionMode : state.permissionMode,
+          permissionMode: current.id === state.mainAgentId || (state.mainAgentId === null && event.agent.origin === "main") ? event.agent.permissionMode : state.permissionMode,
         };
       }
       case "linkRemoved":
@@ -237,6 +240,8 @@ export class WorkspaceStore {
           },
         };
       }
+      case "creditPresetsChanged":
+        return { ...state, creditPresets: event.presets };
       case "creditLimitChanged":
         return { ...state, creditLimit: event.creditLimit };
       case "approvalRequested":

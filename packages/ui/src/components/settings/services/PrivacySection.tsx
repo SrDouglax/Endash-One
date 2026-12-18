@@ -3,14 +3,27 @@ import { useState, type FormEvent } from "react";
 import type { FeedbackBundle } from "../../../data/ServicesSource";
 import { useI18n, useRuntime } from "../../../runtime/context";
 import { Button } from "../../common/Button";
-import { Group, Loading, Section, Toggle, useServiceData } from "./kit";
+import { Group, Section, ServiceStatus, Toggle, useServiceData } from "./kit";
+
+const EVENTS: Readonly<Record<string, string>> = {
+  "task.started": "taskStarted",
+  "task.stopped": "taskStopped",
+  "task.completed": "taskCompleted",
+  "task.failed": "taskFailed",
+  "tool.completed": "toolCompleted",
+  "agent.created": "agentCreated",
+  "memory.changed": "memoryChanged",
+  "context.compacted": "contextCompacted",
+  "workspace.changed": "workspaceChanged",
+  "mcp.connected": "mcpConnected",
+};
 
 export function PrivacySection() {
   const runtime = useRuntime();
   const { t, format } = useI18n();
   const telemetry = useServiceData(["telemetry"], (source) => source.telemetry());
   const [description, setDescription] = useState("");
-  const [screenshot, setScreenshot] = useState(runtime.services.canCapture);
+  const [screenshot, setScreenshot] = useState(false);
   const [busy, setBusy] = useState<"create" | "send" | null>(null);
   const [bundle, setBundle] = useState<FeedbackBundle | null>(null);
 
@@ -24,6 +37,7 @@ export function PrivacySection() {
     if (created) {
       setBundle(created);
       setDescription("");
+      setScreenshot(false);
     }
   };
 
@@ -36,12 +50,13 @@ export function PrivacySection() {
   };
 
   const counts = Object.entries(telemetry.data?.counts ?? {});
+  const deliverable = Boolean(telemetry.data?.endpoint);
 
   return (
     <Section id="ed-privacy-title" title={t("services.privacy.title")}>
       <Group title={t("services.privacy.telemetry")} detail={t("services.privacy.telemetryDetail")}>
         {!telemetry.data ? (
-          <Loading />
+          <ServiceStatus service={telemetry} />
         ) : (
           <>
             <Toggle
@@ -51,11 +66,12 @@ export function PrivacySection() {
                 void runtime.services.attempt((source) => source.setTelemetry(enabled), enabled ? t("services.privacy.on") : t("services.privacy.off"))
               }
             />
+            {!deliverable ? <p className="ed-settings__note">{t("services.privacy.localOnly")}</p> : null}
             {counts.length > 0 ? (
               <dl className="ed-facts">
                 {counts.map(([name, count]) => (
                   <div key={name} className="ed-facts__item">
-                    <dt>{name}</dt>
+                    <dt>{t(`services.privacy.event.${(EVENTS[name] ?? "misc") as "misc"}`)}</dt>
                     <dd>{format.number(count)}</dd>
                   </div>
                 ))}
@@ -87,9 +103,13 @@ export function PrivacySection() {
         {bundle ? (
           <div className="ed-callout" role="status">
             <p>{t("services.privacy.saved", { folder: bundle.folder })}</p>
-            <Button size="sm" tone="primary" icon={Send} busy={busy === "send"} onClick={() => void send()}>
-              {t("services.privacy.send")}
-            </Button>
+            {deliverable ? (
+              <Button size="sm" tone="primary" icon={Send} busy={busy === "send"} onClick={() => void send()}>
+                {t("services.privacy.send")}
+              </Button>
+            ) : (
+              <p>{t("services.privacy.keptLocal")}</p>
+            )}
           </div>
         ) : null}
       </Group>

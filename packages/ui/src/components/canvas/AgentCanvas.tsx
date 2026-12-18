@@ -180,13 +180,26 @@ export function AgentCanvas() {
     focusAgent(revealRequest.agentId);
   }, [revealRequest, layout, flow, reduced, tokens, focusAgent]);
 
-  const siblingsInfo = useCallback(
-    (id: AgentId) => {
+  const siblingIndex = useMemo(() => {
+    const index = new Map<AgentId, { readonly setSize: number; readonly posInSet: number }>();
+    for (const id of layout.boxes.keys()) {
+      if (index.has(id)) continue;
       const siblings = graph.siblings(id).filter((sibling) => layout.boxes.has(sibling));
-      return { setSize: siblings.length, posInSet: siblings.indexOf(id) + 1 };
-    },
-    [graph, layout],
-  );
+      siblings.forEach((sibling, position) => index.set(sibling, { setSize: siblings.length, posInSet: position + 1 }));
+      if (!index.has(id)) index.set(id, { setSize: 1, posInSet: 1 });
+    }
+    return index;
+  }, [graph, layout]);
+  const siblingsInfo = useCallback((id: AgentId) => siblingIndex.get(id) ?? { setSize: 1, posInSet: 1 }, [siblingIndex]);
+
+  const focusedAgentId = useView((state) => state.focusedAgentId);
+  useEffect(() => {
+    if (!focusedAgentId || layout.boxes.has(focusedAgentId)) return;
+    let candidate: AgentId | null = agents[focusedAgentId]?.parentId ?? null;
+    while (candidate && !layout.boxes.has(candidate)) candidate = agents[candidate]?.parentId ?? null;
+    runtime.view.focus(candidate ?? mainAgentId);
+  }, [focusedAgentId, layout, agents, mainAgentId, runtime]);
+
 
   const nodes: FlowNode[] = useMemo(() => {
     const result: FlowNode[] = [];

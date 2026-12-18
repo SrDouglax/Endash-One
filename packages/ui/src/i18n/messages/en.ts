@@ -56,6 +56,7 @@ export const en = {
     large: "Large",
   },
   credit: {
+    unassigned: "No credit assigned",
     unlimited: "{used} spent",
     label: "Credit used",
     of: "{remaining} of {granted}",
@@ -72,13 +73,14 @@ export const en = {
     note: "Runs through {name}, so some guarantees work differently.",
   },
   node: {
+    creditsSpent: { one: "{credits} credit spent", other: "{credits} credits spent" },
     noFolder: "No folder",
     hidden: { one: "{count} hidden", other: "{count} hidden" },
     collapse: "Collapse branch",
     expand: "Expand branch",
     stop: "Stop {name}",
     needsApproval: "Needs approval",
-    creditsLeft: "{credits} credits left",
+    creditsLeft: { one: "{credits} credit left", other: "{credits} credits left" },
     folder: "folder {folder}",
     approvalsWaiting: { one: "{count} approval waiting", other: "{count} approvals waiting" },
   },
@@ -95,6 +97,7 @@ export const en = {
     fit: "Fit the tree",
   },
   menu: {
+    disconnect: "Disconnect from {name}",
     agentActions: "Agent actions",
     canvasActions: "Canvas actions",
     open: "Open",
@@ -124,6 +127,7 @@ export const en = {
     creditTooHigh: "More than {parent} has left",
   },
   composer: {
+    busy: "{name} is still working. Wait for it to finish or stop it.",
     placeholder: "Message {name}",
     label: "Message to {name}",
     attach: "Attach files",
@@ -133,6 +137,9 @@ export const en = {
     hint: "Enter to send, Shift and Enter for a new line",
   },
   panel: {
+    showEarlier: { one: "Show {count} earlier item", other: "Show {count} earlier items" },
+    newMessages: "New messages",
+    addCredit: "Add {credits}",
     label: "{name} details",
     close: "Close panel",
     stop: "Stop",
@@ -186,6 +193,9 @@ export const en = {
     denied: "You denied {subject}",
   },
   approvals: {
+    withoutNetwork: "Without network access",
+    withNetwork: "With network access",
+    folder: "Folder",
     title: "Approval requests",
     approve: "Approve",
     deny: "Deny",
@@ -233,6 +243,8 @@ export const en = {
     cancel: "Keep it",
   },
   toast: {
+    disconnected: "{a} and {b} are no longer connected",
+    creditAdded: "Added {credits} to {name}",
     stoppedAll: { zero: "Nothing was running", one: "Stopped {count} agent", other: "Stopped {count} agents" },
     stopped: "Stopped {name}",
     deleted: "Deleted {name}",
@@ -278,6 +290,15 @@ export const en = {
     sections: "Settings sections",
   },
   providers: {
+    programForm: {
+      save: "Save program",
+      argRule: "Each argument may use letters, numbers, dots, hyphens and underscores.",
+      args: "Arguments",
+      absolute: "Use the full path to the program.",
+      program: "Program",
+    },
+    catalogPartial: "The model list was updated, but these providers did not answer. {names}",
+    loadFailed: "Could not load providers.",
     catalogFailed: "Could not refresh the models of {name}",
     title: "Providers",
     group: {
@@ -312,6 +333,8 @@ export const en = {
     models: { zero: "No models", one: "{count} model", other: "{count} models" },
     checked: "Checked {time}",
     action: {
+      changeProgram: "Change program",
+      setProgram: "Choose program",
       install: "Install",
       update: "Update",
       logIn: "Log in",
@@ -341,6 +364,7 @@ export const en = {
       note: "The key is kept in the protected core and never shown again.",
     },
     toast: {
+      executableSaved: "Program saved for {name}",
       installed: "{name} installed",
       updated: "{name} updated",
       loggedIn: "Signed in to {name}",
@@ -439,6 +463,9 @@ export const en = {
       finishNow: "{agent} was told to finish now",
     },
     commandError: {
+      noOpenTask: "This agent has no task running.",
+      deletePartial: "Deleted {count} of {total} agents. The rest could not be deleted.",
+      branchBusy: "{name} is still working. Stop it before deleting this branch.",
       keyTooShort: "This key looks too short.",
       providerMissing: "This provider is no longer available.",
       agentMissing: "This agent no longer exists.",
@@ -448,6 +475,7 @@ export const en = {
     },
   },
   connection: {
+    invalidInput: "The backend could not accept this input.",
     connecting: "Reconnecting",
     connected: "Connected",
     disconnected: "Offline",
@@ -469,9 +497,14 @@ export const en = {
     checkpointRestored: "A file change was undone",
   },
   services: {
+    retry: "Try again",
+    loadFailed: "Could not load this section. {reason}",
     loading: "Loading",
     unavailable: "Not available without the backend",
     core: {
+      sandboxUnavailable: "Isolation is not available on this system, so full access cannot be contained. Install Bubblewrap and allow user namespaces to enable it.",
+      fullKeep: "Keep the current mode",
+      fullConfirm: "Turn on full access",
       title: "Protected settings",
       detail: "Only you can change these. Agents can read them but never apply them.",
       modes: "Permission mode per agent",
@@ -531,6 +564,7 @@ export const en = {
       },
     },
     memory: {
+      undoneToNothing: "Undid the change to {title}. There was nothing before it, so it is now forgotten.",
       title: "Memory",
       detail: "What agents remember across tasks. Search, read, forget or undo a change.",
       search: "Search",
@@ -575,6 +609,8 @@ export const en = {
       undone: "Undid the change to {path}",
     },
     mcp: {
+      argsExact: "The server starts with exactly these values, in this order.",
+      argsOpenQuote: "A quote is not closed. Close it to see the exact arguments.",
       title: "MCP servers",
       detail: "Tool servers connected to your agents.",
       none: "No servers connected.",
@@ -598,6 +634,7 @@ export const en = {
       connected: "Connected {name}",
     },
     imports: {
+      destination: "Imported items are shared by every agent.",
       kind: {
         memory: {
           one: "{count} memory",
@@ -641,15 +678,15 @@ export const en = {
         },
       },
       title: "Import",
-      detail: "Bring memories, skills and servers from other tools. Preview first, then import.",
+      detail: "Bring memories and skills from other tools into the shared memory. Preview first, then import.",
       source: "From",
       from: {
         claude: "Claude Code",
         codex: "Codex",
         t3: "T3 Code",
       },
-      agent: "Into",
-      everyAgent: "The main agent",
+      agent: "Read project files from",
+      everyAgent: "No project folder",
       preview: "Preview",
       run: "Import",
       found: "Found",
@@ -661,6 +698,7 @@ export const en = {
       },
     },
     extensions: {
+      themeReplacesDisplay: "While a plugin theme is on, it replaces the light and dark choice. Pick the system theme to use that choice again.",
       title: "Extensions",
       detail: "Plugins, themes, skills and optional features.",
       plugins: "Plugins",
@@ -712,6 +750,21 @@ export const en = {
       rolledBack: "Settings rolled back",
     },
     privacy: {
+      keptLocal: "This build has no feedback address, so the report stays on this computer.",
+      localOnly: "No feedback address is set up in this build, so counts and reports stay on this computer.",
+      event: {
+        misc: "Other events",
+        mcpConnected: "Servers connected",
+        workspaceChanged: "Workspace changes",
+        contextCompacted: "Conversations compacted",
+        memoryChanged: "Memory changes",
+        agentCreated: "Agents created",
+        toolCompleted: "Tool calls finished",
+        taskFailed: "Tasks failed",
+        taskCompleted: "Tasks completed",
+        taskStopped: "Tasks stopped",
+        taskStarted: "Tasks started",
+      },
       title: "Privacy and feedback",
       telemetry: "Usage counts",
       telemetryDetail: "Anonymous counts only. No prompts, files or names leave your computer.",
@@ -722,7 +775,7 @@ export const en = {
       reportDetail: "Saved on your computer first. You decide whether to send it.",
       what: "What happened",
       screenshot: "Include a screenshot of this window",
-      screenshotDetail: "Taken when you create the report.",
+      screenshotDetail: "Off by default. The picture shows any text visible in this window when you create the report.",
       create: "Create report",
       created: "Report saved",
       saved: "Saved in {folder}",
@@ -731,6 +784,35 @@ export const en = {
     },
   },
   backend: {
+    plugins: {
+      unknownTheme: "This theme does not exist.",
+      unknownSkill: "This skill does not exist.",
+      unknownMethod: "This plugin does not support that action.",
+      unknownFeature: "This feature does not exist.",
+      unknown: "This plugin does not exist.",
+      unexpectedRepository: "This plugin comes from an unexpected source.",
+      storageFull: "This plugin used all of its storage.",
+      startupLimit: "This plugin took too long to start.",
+      shuttingDown: "Endash One is shutting down.",
+      providerApproval: "Waiting for your approval to add its model provider.",
+      notUserPlugin: "Built in plugins cannot be removed.",
+      migrationConflict: "This plugin could not update its stored data.",
+      invalidSkill: "A skill in this plugin is not valid.",
+      invalidPackage: "This plugin package is not valid.",
+      invalidAssetPath: "A file path in this plugin is not allowed.",
+      invalidAsset: "A file in this plugin is not valid.",
+      incompatibleEngine: "This plugin needs a different version of Endash One.",
+      duplicate: "Another plugin already uses this name.",
+      alreadyInstalled: "This plugin is already installed.",
+    },
+    history: {
+      unknownRevision: "This version no longer exists.",
+      pendingChanges: "Save or discard pending changes first.",
+      invalidRepository: "The settings history is damaged.",
+    },
+    skills: {
+      unknown: "This skill does not exist.",
+    },
     plugin: {
       memory: {
         title: "Memory",
@@ -788,6 +870,7 @@ export const en = {
       protectedFolder: "That folder is protected",
     },
     workspace: {
+      gitFailed: "Git could not complete this action.",
       merge: "Merge {branch} into {target}",
       releaseFailed: "Could not close the worktree for this task",
       branchChanged: "The branch changed",
@@ -801,6 +884,7 @@ export const en = {
       unsafePath: "That path is not safe",
     },
     approval: {
+      pluginProvider: "Plugin {name} wants to add a model provider",
       read: "Wants to read a protected path",
       write: "Wants to change a file",
       execute: "Wants to run a command",
@@ -814,6 +898,8 @@ export const en = {
       },
     },
     providers: {
+      keyringUnavailable: "The system keyring is not available, so the key cannot be stored safely.",
+      binaryChanged: "The provider program changed since it was approved. Detect it again to trust it.",
       install: {
         pending: "Waiting to install {provider}",
         running: "Installing {provider}",
@@ -888,6 +974,7 @@ export const en = {
       internalError: "Something went wrong in the backend",
     },
     checkpoint: {
+      sizeLimit: "This change is too large to keep a copy for undo.",
       conflict: "The file changed since then, so it cannot be undone",
       unknown: "That change no longer exists",
     },
@@ -907,18 +994,22 @@ export const en = {
       unknownTool: "The server has no such tool",
     },
     memory: {
+      invalidJournal: "Some memory records could not be read.",
       invalidEndpoint: "That address is not valid",
-      invalidMetadata: "Some details are not valid",
+      invalidMetadata: "Some memory details could not be read.",
       invalidPredecessor: "That memory changed in the meantime",
       noRevision: "Nothing to undo",
       unknown: "That memory no longer exists",
     },
     shell: {
+      timeout: "The command took too long and was stopped.",
       protectionUnavailable: "Command protection is unavailable on this system",
       sandboxUnavailable: "The sandbox is unavailable",
       startFailed: "The command did not start",
     },
     tools: {
+      fileMissing: "The file does not exist.",
+      diskFull: "The disk is full.",
       editNotUnique: "The text to replace appears more than once",
       invalidFile: "That file cannot be edited",
       unavailable: "That tool is unavailable",
@@ -954,6 +1045,8 @@ export const en = {
       none: "No provider is ready yet. Go back and get one ready, or skip this step.",
     },
     permissions: {
+      limitDetail: "Optional. Without a limit, agents only stop at the credit each task receives.",
+      limitToggle: "Set a spending limit",
       title: "Choose what agents may do",
       lead: "How much the main agent can do without asking you. Subagents never get more than their parent.",
       recommended: "Recommended",

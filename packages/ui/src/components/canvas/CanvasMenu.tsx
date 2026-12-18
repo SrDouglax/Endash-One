@@ -8,16 +8,18 @@ import {
   Square,
   Trash,
   type LucideIcon,
+  Unlink,
 } from "lucide-react";
 import { motion } from "motion/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import type { Agent, CreditPresetId } from "../../data/types";
 import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import type { CanvasMenu as CanvasMenuState } from "../../state/ViewStore";
 import { Button } from "../common/Button";
 import { ModelPicker } from "../models/ModelPicker";
-import { usePickerModels } from "../models/pickerModels";
+import { CreditView } from "../../support/CreditView";
+import { childModels, usePickerModels } from "../models/pickerModels";
 import { Segmented } from "../common/Segmented";
 import { useDismiss } from "../common/useDismiss";
 
@@ -88,7 +90,18 @@ function ActionList({ menu }: { readonly menu: Extract<CanvasMenuState, { kind: 
       run: () => runtime.view.openMenu({ kind: "create", screen: menu.screen, flow: null, parentId: agent.id }),
     });
     items.push({ id: "connect", label: t("menu.connect"), icon: Link, run: () => runtime.view.startConnecting(agent.id) });
-    if (AgentGraph.isActive(agent.state)) {
+    for (const link of state.links) {
+      if (link.from !== agent.id && link.to !== agent.id) continue;
+      const other = state.agents[link.from === agent.id ? link.to : link.from];
+      if (!other || items.some((item) => item.id === `disconnect-${other.id}`)) continue;
+      items.push({
+        id: `disconnect-${other.id}`,
+        label: t("menu.disconnect", { name: other.name }),
+        icon: Unlink,
+        run: () => void runtime.controller.disconnect(agent.id, other.id),
+      });
+    }
+    if (AgentGraph.isBusy(agent)) {
       items.push({ id: "stop", label: t("menu.stop"), icon: Square, run: () => void runtime.controller.stopAgent(agent.id) });
     }
     if (hasChildren) {
@@ -176,7 +189,8 @@ function insideFolder(child: string, parent: string): boolean {
 function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { kind: "create" }> }) {
   const runtime = useRuntime();
   const { t, format } = useI18n();
-  const models = usePickerModels();
+  const allModels = usePickerModels();
+  const models = useMemo(() => childModels(allModels), [allModels]);
   const presets = useWorkspace((state) => state.creditPresets);
   const parent: Agent | undefined = useWorkspace((state) => state.agents[menu.parentId]);
   const [name, setName] = useState("");
@@ -184,8 +198,12 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
     () => models.find((model) => model.id === parent?.model.id)?.id ?? models[0]?.id ?? "",
   );
   const [folder, setFolder] = useState(parent?.folder ?? "");
-  const affordable = presets.filter((preset) => !parent || preset.credits <= Math.max(parent.credit.remaining, 0));
-  const [presetId, setPresetId] = useState<CreditPresetId>(() => affordable[0]?.id ?? presets[0]?.id ?? "small");
+  const parentCredit = parent ? CreditView.of(parent) : null;
+  const capped = parentCredit !== null && parentCredit.assigned && !parentCredit.closed;
+  const affordable = presets.filter((preset) => !capped || preset.credits <= Math.max(parentCredit.remaining, 0));
+  const [presetId, setPresetId] = useState<CreditPresetId | null>(
+    () => (affordable.find((preset) => preset.id === "medium") ?? affordable[0])?.id ?? null,
+  );
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -202,7 +220,7 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (name.trim().length === 0 || folderError) {
+    if (name.trim().length === 0 || folderError || !presetId || !affordable.some((preset) => preset.id === presetId)) {
       if (name.trim().length === 0) nameRef.current?.focus();
       return;
     }
@@ -255,9 +273,9 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
           {folderError ?? t("createForm.folderHint")}
         </span>
       </label>
-      <Segmented
+      <Segmented<CreditPresetId>
         label={t("createForm.credit")}
-        value={presetId}
+        value={presetId ?? ("" as CreditPresetId)}
         onChange={setPresetId}
         options={presets.map((preset) => ({
           value: preset.id,

@@ -2,7 +2,7 @@ import { RefreshCw, TriangleAlert } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { importKind } from "../../data/importKinds";
 import type { ImportReport, ImportSource } from "../../data/ServicesSource";
-import type { PermissionMode } from "../../data/types";
+import type { CreditWindow, PermissionMode } from "../../data/types";
 import { SUPPORTED_LOCALES, type LocaleCode } from "../../i18n/locales";
 import { useI18n, useProviders, useRuntime, useWorkspace } from "../../runtime/context";
 import { Button } from "../common/Button";
@@ -12,6 +12,7 @@ import { ProviderGroups } from "../settings/ProvidersSection";
 import { Toggle } from "../settings/services/kit";
 import { useStepCommit } from "./Onboarding";
 
+const WINDOWS: readonly CreditWindow[] = ["day", "month", "sinceStart"];
 const MODES: readonly PermissionMode[] = ["askEverything", "readFreely", "freeInFolder", "fullAccess"];
 const SOURCES: readonly ImportSource[] = ["claude", "codex", "t3"];
 
@@ -97,10 +98,20 @@ export function PermissionsStep() {
   const main = useMainAgent();
   const current = main?.permissionMode ?? "readFreely";
   const [mode, setMode] = useState<PermissionMode>(current);
+  const [limited, setLimited] = useState(false);
+  const [credits, setCredits] = useState(1000);
+  const [period, setPeriod] = useState<CreditWindow>("day");
 
   useStepCommit(async () => {
-    if (!main || mode === current) return true;
-    return runtime.services.attempt((source) => source.setAgentMode(main.id, mode));
+    if (main && mode !== current) {
+      const ok = await runtime.services.attempt((source) => source.setAgentMode(main.id, mode));
+      if (!ok) return false;
+    }
+    if (!limited) return true;
+    return runtime.services.attempt(async (source) => {
+      const status = await source.creditStatus();
+      await source.configureCredits({ ...status.settings, limit: { credits, window: period } });
+    });
   });
 
   return (
@@ -128,6 +139,39 @@ export function PermissionsStep() {
           {text({ key: "backend.permissions.fullWarning" })}
         </p>
       ) : null}
+      <div className="ed-onboarding__limit">
+        <Toggle
+          checked={limited}
+          label={t("onboarding.permissions.limitToggle")}
+          detail={t("onboarding.permissions.limitDetail")}
+          onChange={setLimited}
+        />
+        {limited ? (
+          <div className="ed-form__row">
+            <label className="ed-field">
+              <span className="ed-field__label">{t("services.core.limitAmount")}</span>
+              <input
+                className="ed-input"
+                type="number"
+                min={1}
+                step={1}
+                value={credits}
+                onChange={(event) => setCredits(Math.max(1, Math.round(Number(event.target.value)) || 1))}
+              />
+            </label>
+            <label className="ed-field">
+              <span className="ed-field__label">{t("services.core.limitWindow")}</span>
+              <select className="ed-select" value={period} onChange={(event) => setPeriod(event.target.value as CreditWindow)}>
+                {WINDOWS.map((value) => (
+                  <option key={value} value={value}>
+                    {t(`services.core.window.${value}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }

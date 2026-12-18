@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import type { PluginStatus } from "../../../data/ServicesSource";
 import { useI18n, useRuntime } from "../../../runtime/context";
 import { Button, IconButton } from "../../common/Button";
-import { Empty, Group, Loading, Row, Rows, Section, Toggle, useServiceData } from "./kit";
+import { Empty, Group, Row, Rows, Section, ServiceStatus, Toggle, useServiceData } from "./kit";
 
 const TONES: Readonly<Record<PluginStatus, "ok" | "warn" | "danger" | "muted">> = {
   running: "ok",
@@ -48,14 +48,14 @@ function PluginGroup() {
 
   return (
     <Group title={t("services.extensions.plugins")}>
-      {!plugins.data ? <Loading /> : null}
+      <ServiceStatus service={plugins} />
       <Rows>
         {(plugins.data ?? []).map(({ name: raw, ...plugin }) => ({ ...plugin, name: text({ key: `backend.plugin.${raw}`, fallback: raw }) })).map((plugin) => (
           <Row
             key={plugin.id}
             title={plugin.name}
             meta={[plugin.id, plugin.version, plugin.builtin ? t("services.extensions.builtin") : null].filter(Boolean).join(" · ")}
-            body={plugin.reason ? <p className="ed-row__text">{plugin.reason}</p> : null}
+            body={plugin.reason ? <p className="ed-row__text">{text({ key: `backend.${plugin.reason}`, fallback: plugin.reason })}</p> : null}
             aside={
               <span className="ed-chip" data-tone={TONES[plugin.status]}>
                 {t(`services.extensions.status.${plugin.status}`)}
@@ -108,11 +108,12 @@ function ThemeGroup() {
   const runtime = useRuntime();
   const { t } = useI18n();
   const themes = useServiceData(["themes"], (source) => source.listThemes());
-  if (!themes.data) return <Loading />;
+  if (!themes.data) return <ServiceStatus service={themes} />;
   const selected = themes.data.selected;
   const choose = (id: string | null) => void runtime.services.attempt((source) => source.selectTheme(id));
   return (
     <Group title={t("services.extensions.themes")} detail={t("services.extensions.themesDetail")}>
+      {selected !== null ? <p className="ed-settings__note">{t("services.extensions.themeReplacesDisplay")}</p> : null}
       <div className="ed-choices" role="radiogroup" aria-label={t("services.extensions.themes")}>
         <label className="ed-choice">
           <input type="radio" name="ed-theme" checked={selected === null} onChange={() => choose(null)} />
@@ -148,7 +149,7 @@ function SkillGroup() {
           {t("services.extensions.refreshSkills")}
         </Button>
       </div>
-      {!skills.data ? <Loading /> : null}
+      <ServiceStatus service={skills} />
       {skills.data && skills.data.length === 0 ? <Empty>{t("services.extensions.noSkills")}</Empty> : null}
       <Rows>
         {(skills.data ?? []).map((skill) => (
@@ -170,7 +171,7 @@ function FeatureGroup() {
   const features = useServiceData(["features"], (source) => source.listFeatures());
   return (
     <Group title={t("services.extensions.features")}>
-      {!features.data ? <Loading /> : null}
+      <ServiceStatus service={features} />
       {features.data && features.data.length === 0 ? <Empty>{t("services.extensions.noFeatures")}</Empty> : null}
       <div className="ed-toggles">
         {(features.data ?? []).map((feature) => (

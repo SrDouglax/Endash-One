@@ -4,7 +4,7 @@ import type { WorktreeState } from "../../../data/ServicesSource";
 import type { AgentId } from "../../../data/types";
 import { useI18n, useRuntime, useWorkspace } from "../../../runtime/context";
 import { Button } from "../../common/Button";
-import { AgentSelect, Empty, Group, Loading, Row, Rows, Section, useServiceData } from "./kit";
+import { AgentSelect, Empty, Group, Row, Rows, Section, ServiceStatus, useServiceData } from "./kit";
 
 const TONES: Readonly<Record<WorktreeState, "ok" | "warn" | "danger" | "muted">> = {
   active: "muted",
@@ -42,7 +42,7 @@ function WorktreeGroup() {
 
   return (
     <Group title={t("services.work.worktrees")} detail={t("services.work.worktreesDetail")}>
-      {!worktrees.data ? <Loading /> : null}
+      <ServiceStatus service={worktrees} />
       {worktrees.data && worktrees.data.length === 0 ? <Empty>{t("services.work.noWorktrees")}</Empty> : null}
       <Rows>
         {(worktrees.data ?? []).map((entry) => (
@@ -82,10 +82,11 @@ function CheckpointGroup() {
       <div className="ed-form__row">
         <AgentSelect value={target} label={t("services.work.agent")} onChange={setAgentId} />
       </div>
-      {checkpoints.loading && !checkpoints.data ? <Loading /> : null}
+      <ServiceStatus service={checkpoints} />
       {checkpoints.data && checkpoints.data.length === 0 ? <Empty>{t("services.work.noCheckpoints")}</Empty> : null}
-      <Rows>
+      <Rows key={target}>
         {[...(checkpoints.data ?? [])]
+          .filter((entry) => entry.agentId === target)
           .sort((a, b) => b.at - a.at)
           .map((entry) => (
             <Row
@@ -97,7 +98,11 @@ function CheckpointGroup() {
                   size="sm"
                   tone="ghost"
                   icon={Undo2}
-                  onClick={() => void runtime.services.attempt((source) => source.undoCheckpoint(entry.id), t("services.work.undone", { path: entry.path }))}
+                  disabled={checkpoints.loading}
+                  onClick={() => {
+                    if (entry.agentId !== target) return;
+                    void runtime.services.attempt((source) => source.undoCheckpoint(entry.id), t("services.work.undone", { path: entry.path }));
+                  }}
                 >
                   {t("services.work.undo")}
                 </Button>

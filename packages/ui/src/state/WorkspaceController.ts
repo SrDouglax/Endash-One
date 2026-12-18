@@ -64,6 +64,20 @@ export class WorkspaceController {
     this.source.dispose();
   }
 
+  get supportsAttachments(): boolean {
+    return this.source.supportsAttachments !== false;
+  }
+
+  async grantCredits(agentId: AgentId, credits: number): Promise<void> {
+    const ok = await this.run(() => this.source.grantCredits(agentId, credits));
+    if (ok) this.view.toast(this.i18n.t("toast.creditAdded", { credits: this.i18n.getSnapshot().format.credits(credits), name: this.name(agentId) }));
+  }
+
+  async disconnect(from: AgentId, to: AgentId): Promise<void> {
+    const ok = await this.run(() => this.source.disconnect({ from, to }));
+    if (ok) this.view.toast(this.i18n.t("toast.disconnected", { a: this.name(from), b: this.name(to) }));
+  }
+
   async sendMessage(to: AgentId, text: string, attachments: readonly AttachmentDraft[]): Promise<boolean> {
     return this.run(() => this.source.sendMessage({ to, text, attachments }));
   }

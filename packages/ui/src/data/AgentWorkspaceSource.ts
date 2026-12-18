@@ -35,6 +35,8 @@ export interface WorkspaceCommands {
   sendMessage(input: SendMessageInput): Promise<void>;
   createAgent(input: CreateAgentInput): Promise<AgentId>;
   connect(input: ConnectInput): Promise<void>;
+  disconnect(input: ConnectInput): Promise<void>;
+  grantCredits(agentId: AgentId, credits: number): Promise<void>;
   approve(approvalId: string): Promise<void>;
   deny(approvalId: string): Promise<void>;
   stop(agentId: AgentId): Promise<void>;
@@ -43,6 +45,7 @@ export interface WorkspaceCommands {
 }
 
 export interface AgentWorkspaceSource extends WorkspaceCommands {
+  readonly supportsAttachments?: boolean;
   loadSnapshot(): Promise<WorkspaceSnapshot>;
   subscribe(listener: WorkspaceEventListener): Unsubscribe;
   dispose(): void;

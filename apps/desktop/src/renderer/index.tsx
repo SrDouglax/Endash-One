@@ -32,7 +32,13 @@ class DesktopApp {
     i18n: this.i18n,
   })
 
+  private readonly detachLocale = this.i18n.locales.subscribe(() => {
+    this.announceLocale()
+    this.backend.workspace.relabel()
+  })
+
   mount(element: HTMLElement) {
+    this.announceLocale()
     createRoot(element).render(
       <StrictMode>
         <EndashWorkspace runtime={this.runtime} />
@@ -41,7 +47,12 @@ class DesktopApp {
     window.addEventListener('pagehide', () => this.dispose(), { once: true })
   }
 
+  private announceLocale() {
+    void window.endash.setLocale(this.i18n.locales.locale).catch(() => undefined)
+  }
+
   private dispose() {
+    this.detachLocale()
     this.runtime.dispose()
     this.backend.dispose()
     this.frame.dispose()

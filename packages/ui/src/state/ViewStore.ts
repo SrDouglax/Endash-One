@@ -50,6 +50,21 @@ export interface Toast {
 
 export type PanelFilter = "all" | "received" | "sent";
 
+export interface ComposerAttachment {
+  readonly key: string;
+  readonly name: string;
+  readonly kind: "file" | "image" | "folder";
+  readonly size: number | null;
+  readonly path: string | null;
+}
+
+export interface ComposerDraft {
+  readonly text: string;
+  readonly attachments: readonly ComposerAttachment[];
+}
+
+export const EMPTY_DRAFT: ComposerDraft = { text: "", attachments: [] };
+
 export interface ViewState {
   readonly selectedAgentId: AgentId | null;
   readonly focusedAgentId: AgentId | null;
@@ -69,6 +84,8 @@ export interface ViewState {
   readonly panelFilter: PanelFilter;
   readonly announcement: { readonly id: number; readonly text: string } | null;
   readonly composerFocus: number;
+  readonly drafts: Readonly<Record<AgentId, ComposerDraft>>;
+  readonly sending: Readonly<Record<AgentId, boolean>>;
 }
 
 const INITIAL_VIEW: ViewState = {
@@ -90,6 +107,8 @@ const INITIAL_VIEW: ViewState = {
   panelFilter: "all",
   announcement: null,
   composerFocus: 0,
+  drafts: {},
+  sending: {},
 };
 
 export class ViewStore {
@@ -125,6 +144,24 @@ export class ViewStore {
 
   focusApproval(id: string): void {
     this.api.setState({ approvalFocus: { id, nonce: (this.state.approvalFocus?.nonce ?? 0) + 1 }, settings: null, menu: null });
+  }
+
+  draft(agentId: AgentId): ComposerDraft {
+    return this.state.drafts[agentId] ?? EMPTY_DRAFT;
+  }
+
+  setDraft(agentId: AgentId, draft: ComposerDraft): void {
+    const drafts = { ...this.state.drafts };
+    if (draft.text === "" && draft.attachments.length === 0) delete drafts[agentId];
+    else drafts[agentId] = draft;
+    this.api.setState({ drafts });
+  }
+
+  setSending(agentId: AgentId, sending: boolean): void {
+    const next = { ...this.state.sending };
+    if (sending) next[agentId] = true;
+    else delete next[agentId];
+    this.api.setState({ sending: next });
   }
 
   focusComposer(): void {

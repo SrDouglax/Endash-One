@@ -1,15 +1,23 @@
 import { Plus, ShieldCheck, Trash } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { CreditSettingsDraft, Policy, PolicyAction, PolicyDecision, PolicyRule, PolicyRuleKind } from "../../../data/ServicesSource";
 import type { AgentId, CreditWindow, PermissionMode } from "../../../data/types";
 import { useI18n, useRuntime, useWorkspace } from "../../../runtime/context";
 import { Button, IconButton } from "../../common/Button";
-import { AgentSelect, Empty, Group, Loading, Row, Rows, Section, Toggle, useAgentOptions, useServiceData } from "./kit";
+import { AgentSelect, Empty, Group, Row, Rows, Section, ServiceStatus, Toggle, useAgentOptions, useServiceData } from "./kit";
 
 const MODES: readonly PermissionMode[] = ["askEverything", "readFreely", "freeInFolder", "fullAccess"];
 const WINDOWS: readonly CreditWindow[] = ["day", "month", "sinceStart"];
 const KINDS: readonly PolicyRuleKind[] = ["folder", "command", "domain"];
-const ACTIONS: readonly PolicyAction[] = ["read", "write", "execute", "network"];
+const ACTIONS: Readonly<Record<PolicyRuleKind, readonly PolicyAction[]>> = {
+  folder: ["read", "write", "execute"],
+  command: ["execute"],
+  domain: ["network"],
+};
+
+function sameRule(a: PolicyRule, b: PolicyRule): boolean {
+  return a.kind === b.kind && a.value === b.value && a.action === b.action && a.decision === b.decision && a.agentId === b.agentId;
+}
 const DECISIONS: readonly PolicyDecision[] = ["allow", "ask", "deny"];
 
 export function CoreSection() {
@@ -28,15 +36,47 @@ function ModeGroup() {
   const { t } = useI18n();
   const agents = useAgentOptions();
   const modes = useWorkspace((state) => state.agents);
-  const change = (agentId: AgentId, mode: PermissionMode) =>
+  const [confirming, setConfirming] = useState<AgentId | null>(null);
+  const sandbox = useServiceData(["policy"], (source) => source.sandboxAvailable(), "sandbox");
+  const change = (agentId: AgentId, mode: PermissionMode) => {
+    if (mode === "fullAccess") {
+      setConfirming(agentId);
+      return;
+    }
+    setConfirming(null);
     void runtime.services.attempt((source) => source.setAgentMode(agentId, mode), t("services.core.modeSaved"));
+  };
+  const grant = (agentId: AgentId) => {
+    setConfirming(null);
+    void runtime.services.attempt((source) => source.setAgentMode(agentId, "fullAccess"), t("services.core.modeSaved"));
+  };
   return (
     <Group title={t("services.core.modes")} detail={t("services.core.modesDetail")}>
+      {sandbox.data === false ? (
+        <div className="ed-callout ed-callout--danger" role="status">
+          <p>{t("services.core.sandboxUnavailable")}</p>
+        </div>
+      ) : null}
       <Rows>
         {agents.map((agent) => (
           <Row
             key={agent.id}
             title={agent.name}
+            body={
+              confirming === agent.id ? (
+                <div className="ed-callout ed-callout--danger" role="alert">
+                  <p>{t("backend.permissions.fullWarning")}</p>
+                  <div className="ed-form__actions ed-form__actions--start">
+                    <Button size="sm" tone="danger" onClick={() => grant(agent.id)}>
+                      {t("services.core.fullConfirm")}
+                    </Button>
+                    <Button size="sm" tone="secondary" onClick={() => setConfirming(null)}>
+                      {t("services.core.fullKeep")}
+                    </Button>
+                  </div>
+                </div>
+              ) : null
+            }
             actions={
               <select
                 className="ed-select"
@@ -69,7 +109,7 @@ function CreditGroup() {
     if (status.data) setDraft(status.data.settings);
   }, [status.data]);
 
-  if (!status.data || !draft) return <Loading />;
+  if (!status.data || !draft) return <ServiceStatus service={status} />;
   const limit = draft.limit;
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -157,12 +197,34 @@ function PolicyGroup() {
   const agents = useAgentOptions();
   const [path, setPath] = useState("");
   const [rule, setRule] = useState<PolicyRule>({ agentId: null, kind: "folder", value: "", action: null, decision: "ask" });
+  const [shown, setShown] = useState<Policy | null>(null);
+  const acknowledged = useRef<Policy | null>(null);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const inFlight = useRef(0);
 
-  if (!policy.data) return <Loading />;
-  const current = policy.data;
-  const save = (next: Policy, success: string) => {
-    void runtime.services.attempt((source) => source.setPolicy(next), success).then((ok) => {
-      if (ok) policy.reload();
+  useEffect(() => {
+    if (!policy.data || inFlight.current > 0) return;
+    acknowledged.current = policy.data;
+    setShown(policy.data);
+  }, [policy.data]);
+
+  if (!policy.data || !shown) return <ServiceStatus service={policy} />;
+  const current = shown;
+  const save = (change: (policy: Policy) => Policy, success: string) => {
+    inFlight.current += 1;
+    setShown((previous) => (previous ? change(previous) : previous));
+    queue.current = queue.current.then(async () => {
+      const base = acknowledged.current;
+      if (base) {
+        const next = change(base);
+        const ok = await runtime.services.attempt((source) => source.setPolicy(next), success);
+        if (ok) acknowledged.current = next;
+      }
+      inFlight.current -= 1;
+      if (inFlight.current === 0) {
+        setShown(acknowledged.current);
+        policy.reload();
+      }
     });
   };
   const agentName = (id: AgentId | null) => (id ? (agents.find((agent) => agent.id === id)?.name ?? id) : t("services.core.allAgents"));
@@ -181,7 +243,7 @@ function PolicyGroup() {
                   icon={Trash}
                   size="sm"
                   label={t("services.core.remove")}
-                  onClick={() => save({ ...current, sensitive: current.sensitive.filter((value) => value !== entry) }, t("services.core.policySaved"))}
+                  onClick={() => save((policy) => ({ ...policy, sensitive: policy.sensitive.filter((value) => value !== entry) }), t("services.core.policySaved"))}
                 />
               }
             />
@@ -193,7 +255,10 @@ function PolicyGroup() {
             event.preventDefault();
             const value = path.trim();
             if (!value || current.sensitive.includes(value)) return;
-            save({ ...current, sensitive: [...current.sensitive, value] }, t("services.core.policySaved"));
+            save(
+              (policy) => (policy.sensitive.includes(value) ? policy : { ...policy, sensitive: [...policy.sensitive, value] }),
+              t("services.core.policySaved"),
+            );
             setPath("");
           }}
         >
@@ -231,7 +296,7 @@ function PolicyGroup() {
                   icon={Trash}
                   size="sm"
                   label={t("services.core.remove")}
-                  onClick={() => save({ ...current, rules: current.rules.filter((_, position) => position !== index) }, t("services.core.policySaved"))}
+                  onClick={() => save((policy) => ({ ...policy, rules: policy.rules.filter((candidate) => !sameRule(candidate, entry)) }), t("services.core.policySaved"))}
                 />
               }
             />
@@ -242,14 +307,21 @@ function PolicyGroup() {
           onSubmit={(event) => {
             event.preventDefault();
             if (!rule.value.trim()) return;
-            save({ ...current, rules: [...current.rules, { ...rule, value: rule.value.trim() }] }, t("services.core.policySaved"));
+            const added = { ...rule, value: rule.value.trim() };
+            save(
+              (policy) => (policy.rules.some((candidate) => sameRule(candidate, added)) ? policy : { ...policy, rules: [...policy.rules, added] }),
+              t("services.core.policySaved"),
+            );
             setRule({ ...rule, value: "" });
           }}
         >
           <div className="ed-form__row">
             <label className="ed-field">
               <span className="ed-field__label">{t("services.core.ruleKind")}</span>
-              <select className="ed-select" value={rule.kind} onChange={(event) => setRule({ ...rule, kind: event.target.value as PolicyRuleKind })}>
+              <select className="ed-select" value={rule.kind} onChange={(event) => {
+                  const kind = event.target.value as PolicyRuleKind;
+                  setRule({ ...rule, kind, action: rule.action && ACTIONS[kind].includes(rule.action) ? rule.action : null });
+                }}>
                 {KINDS.map((kind) => (
                   <option key={kind} value={kind}>
                     {t(`services.core.kind.${kind}`)}
@@ -271,7 +343,7 @@ function PolicyGroup() {
                 onChange={(event) => setRule({ ...rule, action: (event.target.value || null) as PolicyAction | null })}
               >
                 <option value="">{t("services.core.anyAction")}</option>
-                {ACTIONS.map((action) => (
+                {ACTIONS[rule.kind].map((action) => (
                   <option key={action} value={action}>
                     {t(`services.core.action.${action}`)}
                   </option>

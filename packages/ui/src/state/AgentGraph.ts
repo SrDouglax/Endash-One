@@ -29,6 +29,10 @@ export class AgentGraph {
     return ACTIVE_STATES.has(state);
   }
 
+  static isBusy(agent: Agent): boolean {
+    return ACTIVE_STATES.has(agent.state) || agent.turnOpen === true;
+  }
+
   private readonly childrenById = new Map<AgentId | null, AgentId[]>();
 
   private constructor(private readonly source: AgentGraphSource) {
@@ -111,6 +115,6 @@ export class AgentGraph {
   activeAgents(): Agent[] {
     return this.source.agentOrder
       .map((id) => this.source.agents[id])
-      .filter((agent): agent is Agent => Boolean(agent && AgentGraph.isActive(agent.state)));
+      .filter((agent): agent is Agent => Boolean(agent && AgentGraph.isBusy(agent)));
   }
 }

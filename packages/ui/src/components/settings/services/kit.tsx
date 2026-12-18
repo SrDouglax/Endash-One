@@ -1,12 +1,21 @@
+import { RotateCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ServicesSource, ServicesTopic } from "../../../data/ServicesSource";
 import type { AgentId } from "../../../data/types";
 import { useI18n, useRuntime, useWorkspace } from "../../../runtime/context";
+import { Button } from "../../common/Button";
 
 export interface ServiceData<T> {
   readonly data: T | null;
   readonly loading: boolean;
+  readonly error: string | null;
   readonly reload: () => void;
+}
+
+interface Loaded<T> {
+  readonly key: string;
+  readonly data: T | null;
+  readonly error: string | null;
 }
 
 export function useServiceData<T>(
@@ -15,20 +24,28 @@ export function useServiceData<T>(
   key = "",
 ): ServiceData<T> {
   const runtime = useRuntime();
-  const [data, setData] = useState<T | null>(null);
+  const [loaded, setLoaded] = useState<Loaded<T>>({ key: "", data: null, error: null });
   const [loading, setLoading] = useState(true);
   const loader = useRef(load);
   loader.current = load;
   const generation = useRef(0);
+  const current = useRef(key);
+  current.current = key;
   const topicKey = topics.join(",");
 
   const reload = useCallback(() => {
-    const current = ++generation.current;
+    const ticket = ++generation.current;
+    const requested = current.current;
     setLoading(true);
-    void runtime.services.run((source) => loader.current(source)).then((result) => {
-      if (current !== generation.current) return;
-      setData(result);
+    void runtime.services.load((source) => loader.current(source)).then((result) => {
+      if (ticket !== generation.current) return;
       setLoading(false);
+      if (!result) return;
+      setLoaded(
+        result.ok
+          ? { key: requested, data: result.value, error: null }
+          : (previous) => ({ key: requested, data: previous.key === requested ? previous.data : null, error: result.error }),
+      );
     });
   }, [runtime]);
 
@@ -37,7 +54,24 @@ export function useServiceData<T>(
     return runtime.services.watch(topicKey.split(",") as ServicesTopic[], reload);
   }, [runtime, reload, topicKey, key]);
 
-  return { data, loading, reload };
+  const fresh = loaded.key === key;
+  return { data: fresh ? loaded.data : null, loading, error: fresh ? loaded.error : null, reload };
+}
+
+export function ServiceStatus({ service }: { readonly service: ServiceData<unknown> }) {
+  const { t } = useI18n();
+  if (service.error && !service.data) {
+    return (
+      <div className="ed-callout ed-callout--danger" role="alert">
+        <p>{t("services.loadFailed", { reason: service.error })}</p>
+        <Button size="sm" tone="secondary" icon={RotateCw} busy={service.loading} onClick={service.reload}>
+          {t("services.retry")}
+        </Button>
+      </div>
+    );
+  }
+  if (!service.data) return <Loading />;
+  return null;
 }
 
 export interface SectionProps {

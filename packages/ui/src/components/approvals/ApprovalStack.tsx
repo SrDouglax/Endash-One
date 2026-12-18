@@ -6,7 +6,6 @@ import { BrandIcon } from "../../icons/BrandIcon";
 import { PROVIDER_MARKS } from "../../icons/brandMarks";
 import { useI18n, useMotionSnapshot, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
-import { shortFolder } from "../../support/paths";
 import { Button } from "../common/Button";
 
 export const APPROVAL_KIND_ICONS: Readonly<Record<ApprovalKind, LucideIcon>> = {
@@ -19,7 +18,7 @@ export const APPROVAL_KIND_ICONS: Readonly<Record<ApprovalKind, LucideIcon>> = {
 
 const SHEETS = 2;
 
-export function ApprovalStack() {
+export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "canvas" | "modal" }) {
   const runtime = useRuntime();
   const { t } = useI18n();
   const { tokens } = useThemeSnapshot();
@@ -46,7 +45,7 @@ export function ApprovalStack() {
     let frame = 0;
     let tries = 0;
     const attempt = () => {
-      const card = regionRef.current?.querySelector<HTMLElement>(`[data-approval-id="${CSS.escape(focus.id)}"] .ed-approval__approve`);
+      const card = regionRef.current?.querySelector<HTMLElement>(`[data-approval-id="${CSS.escape(focus.id)}"]`);
       if (card) {
         card.focus();
         card.scrollIntoView({ block: "nearest" });
@@ -67,7 +66,7 @@ export function ApprovalStack() {
       holdsFocus.current = false;
       return;
     }
-    const next = regionRef.current?.querySelector<HTMLElement>(".ed-approval__approve");
+    const next = regionRef.current?.querySelector<HTMLElement>(".ed-approval");
     if (next) next.focus();
     else {
       holdsFocus.current = false;
@@ -92,7 +91,7 @@ export function ApprovalStack() {
   return (
     <section
       ref={regionRef}
-      className="ed-approvals"
+      className={placement === "modal" ? "ed-approvals ed-approvals--modal" : "ed-approvals"}
       data-open={open || undefined}
       aria-label={t("approvals.title")}
       aria-describedby={hintId}
@@ -179,6 +178,7 @@ function ApprovalCard({ approval }: { readonly approval: ApprovalRequest }) {
       className="ed-approval"
       data-approval-id={approval.id}
       aria-labelledby={titleId}
+      tabIndex={-1}
       initial={{ opacity: 0, x: reduced ? 0 : 16 }}
       animate={{ opacity: 1, x: 0 }}
       exit={{ opacity: 0, x: reduced ? 0 : 16 }}
@@ -214,7 +214,17 @@ function ApprovalCard({ approval }: { readonly approval: ApprovalRequest }) {
       </p>
       <code className="ed-approval__subject">{approval.subject}</code>
       {approval.reason ? <p className="ed-approval__reason">{text(approval.reason)}</p> : null}
-      {approval.folder ? <p className="ed-approval__folder">{shortFolder(approval.folder)}</p> : null}
+      {approval.folder ? (
+        <p className="ed-approval__folder">
+          <span className="ed-visually-hidden">{t("approvals.folder")}</span>
+          {approval.folder}
+        </p>
+      ) : null}
+      {approval.kind === "runCommand" && approval.network !== undefined ? (
+        <p className="ed-approval__network" data-network={approval.network || undefined}>
+          {approval.network ? t("approvals.withNetwork") : t("approvals.withoutNetwork")}
+        </p>
+      ) : null}
       <div className="ed-approval__actions">
         <Button
           size="sm"

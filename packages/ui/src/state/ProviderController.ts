@@ -6,6 +6,7 @@ import type { ViewStore } from "./ViewStore";
 
 export class ProviderController {
   private unsubscribe: Unsubscribe | null = null;
+  private attempt = 0;
 
   constructor(
     private readonly source: ProviderSource | null,
@@ -17,20 +18,30 @@ export class ProviderController {
   async start(): Promise<void> {
     if (!this.source || this.unsubscribe) return;
     const source = this.source;
+    const ticket = ++this.attempt;
     this.store.setStatus("loading");
     this.unsubscribe = source.subscribe((event) => {
       this.store.apply(event);
       if (event.type === "catalogFailed") this.view.toast(this.i18n.text(event.message), "danger");
     });
     try {
-      this.store.hydrate(await source.loadProviders());
+      const snapshot = await source.loadProviders();
+      if (ticket === this.attempt) this.store.hydrate(snapshot);
     } catch (error) {
+      if (ticket !== this.attempt) return;
       this.store.setStatus("failed");
       this.fail(error);
     }
   }
 
+  async retry(): Promise<void> {
+    if (this.store.state.status === "ready" || this.store.state.status === "loading") return;
+    this.stop();
+    await this.start();
+  }
+
   stop(): void {
+    this.attempt += 1;
     this.unsubscribe?.();
     this.unsubscribe = null;
   }
@@ -69,6 +80,13 @@ export class ProviderController {
   async removeApiKey(entryId: string): Promise<void> {
     const name = this.name(entryId);
     if (await this.run((source) => source.removeApiKey(entryId))) this.view.toast(this.i18n.t("providers.toast.keyRemoved", { name }));
+  }
+
+  async configureExecutable(entryId: string, executable: string, args: readonly string[]): Promise<boolean> {
+    const name = this.name(entryId);
+    const ok = await this.run((source) => source.configureExecutable(entryId, executable, args));
+    if (ok) this.view.toast(this.i18n.t("providers.toast.executableSaved", { name }));
+    return ok;
   }
 
   async refreshCatalog(): Promise<void> {

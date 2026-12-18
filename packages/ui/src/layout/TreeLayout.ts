@@ -206,9 +206,10 @@ export class TreeLayout {
       const pin = pinned[id];
       if (!pin || boxes.has(id)) continue;
       const ancestors = graph.ancestors(id);
-      if (!ancestors.every((ancestor) => modeOf(ancestor) === "expanded")) continue;
+      if (ancestors.some((ancestor) => modeOf(ancestor) === "collapsed")) continue;
+      const compact = ancestors.some((ancestor) => modeOf(ancestor) === "minimized");
       const depth = graph.depth(id);
-      const block = measure(id, depth, false);
+      const block = measure(id, depth, compact);
       place(block, pin.x - block.nodeDx, pin.y, null);
     }
 

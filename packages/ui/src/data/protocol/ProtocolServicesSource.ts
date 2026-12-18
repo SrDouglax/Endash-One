@@ -197,8 +197,10 @@ export class ProtocolServicesSource implements ServicesSource {
         mode: theme.mode,
         colors: theme.colors,
         fonts: theme.fonts,
+        spacing: theme.spacing,
         radii: theme.radii,
         durations: theme.durations,
+        easings: theme.easings,
       })),
     };
   }
@@ -233,6 +235,11 @@ export class ProtocolServicesSource implements ServicesSource {
 
   async rollback(revision: string): Promise<void> {
     await this.connection.call("history.rollback", { revision });
+  }
+
+  async sandboxAvailable(): Promise<boolean> {
+    const status = await this.connection.call("sandbox.status", {});
+    return status.available;
   }
 
   async getPolicy(): Promise<Policy> {

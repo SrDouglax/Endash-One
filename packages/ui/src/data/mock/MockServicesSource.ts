@@ -70,7 +70,7 @@ export class MockServicesSource implements ServicesSource {
     rules: [{ agentId: null, kind: "domain", value: "github.com", action: "network", decision: "allow" }],
   };
   private credits: CreditStatus = {
-    settings: { limit: { credits: 10_000, window: "day" }, presets: { small: 50, medium: 200, large: 1000 } },
+    settings: { limit: null, presets: { small: 50, medium: 200, large: 1000 } },
     spent: 3180,
     paused: false,
   };
@@ -93,8 +93,8 @@ export class MockServicesSource implements ServicesSource {
       { id: "c2", agentId: "main", path: "src/cart.test.ts", existed: false, at: now - 18 * 60_000 },
     ];
     const builtin: ThemeItem[] = [
-      { id: "endash.themes.light", name: "Light", mode: "light", colors: { background: "#ffffff", foreground: "#111111" }, fonts: {}, radii: {}, durations: {} },
-      { id: "endash.themes.dark", name: "Dark", mode: "dark", colors: { background: "#111111", foreground: "#f5f5f5" }, fonts: {}, radii: {}, durations: {} },
+      { id: "endash.themes.light", name: "Light", mode: "light", colors: { background: "#ffffff", foreground: "#111111" }, fonts: {}, spacing: {}, radii: {}, durations: {}, easings: {} },
+      { id: "endash.themes.dark", name: "Dark", mode: "dark", colors: { background: "#111111", foreground: "#f5f5f5" }, fonts: {}, spacing: {}, radii: {}, durations: {}, easings: {} },
       {
         id: "studio.themes.paper",
         name: "Paper",
@@ -103,6 +103,8 @@ export class MockServicesSource implements ServicesSource {
         fonts: {},
         radii: { md: 10 },
         durations: {},
+        spacing: {},
+        easings: {},
       },
     ];
     this.themes = { selected: null, themes: builtin };
@@ -318,6 +320,10 @@ export class MockServicesSource implements ServicesSource {
       this.credits = { ...this.credits, paused: false };
       this.changed("credits");
     });
+  }
+
+  sandboxAvailable(): Promise<boolean> {
+    return this.later(() => true);
   }
 
   telemetry(): Promise<TelemetryStatus> {

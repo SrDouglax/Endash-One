@@ -892,3 +892,46 @@ button.ed-approval__name:hover span {
     right: var(--ed-space-5);
   }
 }
+
+.ed-approval:focus-visible {
+  outline: 2px solid var(--ed-color-focus);
+  outline-offset: 2px;
+}
+
+.ed-approval__network {
+  color: var(--ed-color-text-muted);
+  font-size: var(--ed-type-size-small);
+}
+
+.ed-approval__network[data-network] {
+  color: var(--ed-color-warning-text);
+  font-weight: var(--ed-type-weight-strong);
+}
+
+.ed-approvals--modal {
+  position: fixed;
+  z-index: 60;
+  right: var(--ed-space-5);
+  bottom: var(--ed-space-5);
+  max-height: calc(100vh - 2 * var(--ed-space-5));
+}
+
+.ed-conversation__earlier {
+  justify-self: start;
+}
+
+.ed-conversation__unread {
+  position: sticky;
+  bottom: var(--ed-space-3);
+  justify-self: center;
+}
+
+.ed-onboarding__limit {
+  display: grid;
+  gap: var(--ed-space-3);
+  margin-top: var(--ed-space-5);
+}
+
+.ed-details__topup {
+  justify-self: start;
+}

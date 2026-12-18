@@ -27,6 +27,8 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
   private caught: Promise<void>;
   private release: () => void = () => {};
   private readonly receivers = new Set<BackendListener>();
+  private readonly faults = new Set<() => void>();
+  private faultQueued = false;
 
   constructor(private readonly provider: ConnectionProvider) {
     super();
@@ -56,6 +58,13 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
     await this.caught;
   }
 
+  onFault(listener: () => void): Unsubscribe {
+    this.faults.add(listener);
+    return () => {
+      this.faults.delete(listener);
+    };
+  }
+
   listen(listener: BackendListener): Unsubscribe {
     this.receivers.add(listener);
     return () => {
@@ -78,30 +87,49 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
     this.client?.close();
     this.client = null;
     this.receivers.clear();
+    this.faults.clear();
   }
 
   private async establish(): Promise<void> {
-    const connection = typeof this.provider === "function" ? await this.provider() : this.provider;
-    const client = this.client ?? new Client(connection, (status) => this.setState(status));
-    this.client = client;
-    await client.connect().catch(() => this.waitFor("connected"));
-    const info = await client.call("server.info", {});
-    this.history = info.sequence;
-    if (this.history === 0) this.release();
-    await client.subscribe(0, (event) => this.dispatch(event));
+    try {
+      const connection = typeof this.provider === "function" ? await this.provider() : this.provider;
+      const client = this.client ?? new Client(connection, (status) => this.setState(status));
+      this.client = client;
+      await client.connect().catch(() => this.waitFor("connected"));
+      const info = await client.call("server.info", {});
+      this.history = Math.max(this.history, info.sequence);
+      if (this.reached >= this.history) this.release();
+      await client.subscribe(this.reached, (event) => this.dispatch(event));
+    } catch (error) {
+      throw this.translate(error);
+    }
   }
 
   private dispatch(event: BackendEvent): void {
-    const live = event.sequence > this.history;
+    if (event.sequence <= this.reached) return;
+    const age = Date.now() - (Date.parse(event.timestamp) || Date.now());
+    const live = event.sequence > this.history && age < 15_000;
     this.reached = event.sequence;
+    let failed = false;
     for (const listener of this.receivers) {
       try {
         listener({ event, live });
       } catch (error) {
+        failed = true;
         console.error(error);
       }
     }
     if (this.reached >= this.history) this.release();
+    if (failed) this.fault();
+  }
+
+  private fault(): void {
+    if (this.faultQueued) return;
+    this.faultQueued = true;
+    setTimeout(() => {
+      this.faultQueued = false;
+      for (const listener of this.faults) listener();
+    }, 0);
   }
 
   private waitFor(target: ConnectionState): Promise<void> {
@@ -140,6 +168,7 @@ export class BackendConnection extends Observable implements ConnectionMonitor {
     }
     const fallback = error instanceof Error ? error.message : String(error);
     if (fallback === "Disconnected" || fallback === "Connection closed") return new WorkspaceCommandError({ key: "connection.offline" });
+    if (error instanceof Error && error.name === "ZodError") return new WorkspaceCommandError({ key: "connection.invalidInput", fallback });
     return new WorkspaceCommandError({ key: "connection.failed", params: { reason: fallback }, fallback });
   }
 }

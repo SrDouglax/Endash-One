@@ -41,6 +41,7 @@ function WorkspaceShell() {
   const { reduced } = useMotionSnapshot();
   const status = useWorkspace((state) => state.status);
   const onboarding = useOnboarding((state) => state.open);
+  const settingsOpen = useView((state) => state.settings !== null);
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "never"}>
       <ReactFlowProvider>
@@ -52,7 +53,7 @@ function WorkspaceShell() {
             ) : (
               <>
                 {status === "ready" ? <AgentCanvas /> : <StageState failed={status === "failed"} />}
-                {status === "ready" ? <ApprovalStack /> : null}
+                {status === "ready" && !settingsOpen ? <ApprovalStack /> : null}
                 <AgentPanel />
               </>
             )}
@@ -90,7 +91,13 @@ function StageState({ failed }: { readonly failed: boolean }) {
       {failed ? (
         <>
           {failure ? <p className="ed-stage__detail">{failure}</p> : null}
-          <Button tone="primary" onClick={() => void runtime.controller.start()}>
+          <Button
+            tone="primary"
+            onClick={() => {
+              void runtime.controller.start();
+              void runtime.providers.retry();
+            }}
+          >
             {t("app.retry")}
           </Button>
         </>

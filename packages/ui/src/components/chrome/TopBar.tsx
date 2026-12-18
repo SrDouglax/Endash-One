@@ -56,7 +56,7 @@ function TopBarTools() {
   return (
     <div className="ed-topbar__side">
       <ConnectionChip />
-      <p className="ed-topbar__credit" data-high={ratio >= 0.85 || undefined} title={ratio >= 0.85 ? t("credit.nearLimit") : undefined}>
+      <p className="ed-topbar__credit" data-high={ratio >= 0.8 || undefined} title={ratio >= 0.8 ? t("credit.nearLimit") : undefined}>
         <span className="ed-visually-hidden">{t("credit.label")}</span>
         {usage}
       </p>

@@ -27,6 +27,8 @@ const BASE_ENTRY = {
   checkedAt: null,
   operation: null,
   message: null,
+  executable: null,
+  capabilities: { setup: false, login: false, key: false, baseUrl: false, executable: false },
 } as const;
 
 const HARNESS_MODELS: readonly CatalogModel[] = [
@@ -94,7 +96,19 @@ export class MockProviderSource implements ProviderSource {
       { ...BASE_ENTRY, id: "google", name: "Google", kind: "apiKey", brand: { kind: "company", id: "google" }, health: "unreachable", keyHint: "77b0", checkedAt: now - 3 * 60_000, message: say("providerMessage.unreachable", { host: "generativelanguage.googleapis.com" }) },
       { ...BASE_ENTRY, id: "openai-compatible", name: "OpenAI compatible", kind: "apiKey", brand: { kind: "generic" }, health: "needsKey" },
     ];
-    for (const entry of seed) this.entries.set(entry.id, entry);
+    for (const entry of seed) {
+      const local = entry.kind !== "apiKey";
+      this.entries.set(entry.id, {
+        ...entry,
+        capabilities: {
+          setup: local,
+          login: local,
+          key: !local,
+          baseUrl: entry.brand.kind === "generic",
+          executable: false,
+        },
+      });
+    }
     this.rebuildCatalog();
   }
 
@@ -187,6 +201,11 @@ export class MockProviderSource implements ProviderSource {
     this.patch(entryId, { health: "needsKey", keyHint: null, message: null, checkedAt: this.clock.now() });
     this.rebuildCatalog();
     this.emitCatalog();
+  }
+
+  async configureExecutable(entryId: string, executable: string): Promise<void> {
+    await this.delay(300);
+    this.patch(entryId, { executable, health: "ready", checkedAt: this.clock.now() });
   }
 
   async refreshCatalog(): Promise<void> {

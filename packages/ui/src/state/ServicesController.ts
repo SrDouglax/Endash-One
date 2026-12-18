@@ -7,6 +7,8 @@ import type { ViewStore } from "./ViewStore";
 
 export type ScreenCapture = () => Promise<string>;
 
+export type LoadResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
+
 export class ServicesController {
   private unsubscribe: Unsubscribe | null = null;
   private readonly mapper = new BackendThemeMapper();
@@ -61,6 +63,15 @@ export class ServicesController {
     } catch (error) {
       this.fail(error);
       return null;
+    }
+  }
+
+  async load<T>(task: (source: ServicesSource) => Promise<T>): Promise<LoadResult<T> | null> {
+    if (!this.source) return null;
+    try {
+      return { ok: true, value: await task(this.source) };
+    } catch (error) {
+      return { ok: false, error: this.describe(error) };
     }
   }
 

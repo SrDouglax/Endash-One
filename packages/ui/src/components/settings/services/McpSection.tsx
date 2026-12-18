@@ -5,7 +5,8 @@ import type { AgentId } from "../../../data/types";
 import { useI18n, useRuntime, useWorkspace } from "../../../runtime/context";
 import { Button } from "../../common/Button";
 import { Segmented } from "../../common/Segmented";
-import { AgentSelect, Empty, Group, Loading, Row, Rows, Section, useServiceData } from "./kit";
+import { splitArguments } from "./arguments";
+import { AgentSelect, Empty, Group, Row, Rows, Section, ServiceStatus, useServiceData } from "./kit";
 
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 
@@ -23,14 +24,15 @@ export function McpSection() {
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const validName = NAME.test(name);
-  const ready = validName && Boolean(agentId ?? mainAgentId) && (kind === "stdio" ? command.trim() : url.trim());
+  const parsed = splitArguments(args);
+  const ready = validName && Boolean(agentId ?? mainAgentId) && (kind === "stdio" ? command.trim() && parsed.complete : url.trim());
 
   const connect = async (event: FormEvent) => {
     event.preventDefault();
     const target = agentId ?? mainAgentId;
     if (!ready || !target) return;
     const transport: McpTransport =
-      kind === "stdio" ? { kind, command: command.trim(), args: args.split(" ").map((value) => value.trim()).filter(Boolean) } : { kind, url: url.trim() };
+      kind === "stdio" ? { kind, command: command.trim(), args: parsed.args } : { kind, url: url.trim() };
     setBusy(true);
     const ok = await runtime.services.attempt((source) => source.connectMcp(target, name, transport), t("services.mcp.connected", { name }));
     setBusy(false);
@@ -44,7 +46,7 @@ export function McpSection() {
 
   return (
     <Section id="ed-mcp-title" title={t("services.mcp.title")} detail={t("services.mcp.detail")}>
-      {!servers.data ? <Loading /> : null}
+      <ServiceStatus service={servers} />
       {servers.data && servers.data.length === 0 ? <Empty>{t("services.mcp.none")}</Empty> : null}
       <Rows>
         {(servers.data ?? []).map((server) => (
@@ -99,8 +101,33 @@ export function McpSection() {
               </label>
               <label className="ed-field ed-field--grow">
                 <span className="ed-field__label">{t("services.mcp.args")}</span>
-                <input className="ed-input ed-input--mono" value={args} placeholder="-y @scope/server" onChange={(event) => setArgs(event.target.value)} />
+                <input
+                  className="ed-input ed-input--mono"
+                  value={args}
+                  placeholder={'-y @scope/server "/path with spaces"'}
+                  aria-invalid={!parsed.complete}
+                  aria-describedby="ed-mcp-args"
+                  onChange={(event) => setArgs(event.target.value)}
+                />
               </label>
+            </div>
+          ) : null}
+          {kind === "stdio" ? (
+            <div id="ed-mcp-args" className="ed-field__hint">
+              {!parsed.complete ? (
+                <span className="ed-field__error">{t("services.mcp.argsOpenQuote")}</span>
+              ) : command.trim() ? (
+                <>
+                  <span>{t("services.mcp.argsExact")}</span>
+                  <ol className="ed-facts">
+                    {[command.trim(), ...parsed.args].map((value, index) => (
+                      <li key={index} className="ed-facts__item">
+                        <code className="ed-code">{value === "" ? '""' : value}</code>
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : null}
             </div>
           ) : (
             <label className="ed-field">

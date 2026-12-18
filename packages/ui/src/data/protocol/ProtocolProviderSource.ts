@@ -30,6 +30,8 @@ const OPERATIONS: Readonly<Record<SetupAction, ProviderOperation>> = {
 };
 
 const SUBSCRIPTIONS = new Set(["claude", "codex"]);
+const INSTALLABLE = new Set(["claude", "codex", "opencode", "gemini"]);
+const SIGN_IN = new Set(["claude", "codex", "opencode"]);
 
 export class ProtocolProviderSource implements ProviderSource {
   private readonly listeners = new Set<ProviderEventListener>();
@@ -39,6 +41,8 @@ export class ProtocolProviderSource implements ProviderSource {
   private readonly settled = new Map<string, SetupEvent>();
   private readonly detach: Unsubscribe;
   private refreshedAt: number | null = null;
+  private refreshFailures: Set<string> | null = null;
+  private readonly executables = new Map<string, string>();
   private reloadTimer: ReturnType<typeof setTimeout> | null = null;
   private catalogTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -115,15 +119,31 @@ export class ProtocolProviderSource implements ProviderSource {
     await this.reloadProviders();
   }
 
+  async configureExecutable(entryId: string, executable: string, args: readonly string[]): Promise<void> {
+    await this.connection.call("providers.configure", { id: entryId, executable, args: [...args] });
+    this.executables.set(entryId, executable);
+    await this.reloadProviders();
+  }
+
   async refreshCatalog(): Promise<void> {
+    const failures = new Set<string>();
+    this.refreshFailures = failures;
     this.send({ type: "catalogRefreshing" });
     try {
       const health = await this.connection.call("models.refresh", {});
       for (const entry of health) this.health.set(entry.id, entry);
       await this.reloadCatalog();
     } catch (error) {
-      this.send({ type: "catalogUpdated", models: this.directory.catalogModels(), refreshedAt: this.refreshedAt ?? Date.now() });
+      this.send({ type: "catalogSettled" });
       throw error;
+    } finally {
+      if (this.refreshFailures === failures) this.refreshFailures = null;
+    }
+    if (failures.size > 0) {
+      throw new WorkspaceCommandError({
+        key: "providers.catalogPartial",
+        params: { names: [...failures].map((id) => ModelDirectory.displayName(id)).join(", ") },
+      });
     }
   }
 
@@ -172,6 +192,8 @@ export class ProtocolProviderSource implements ProviderSource {
         return;
       case "provider.keyChanged":
       case "provider.configured":
+      case "plugin.lifecycle":
+      case "feature.changed":
         this.scheduleReload();
         return;
       case "models.refreshed":
@@ -179,6 +201,10 @@ export class ProtocolProviderSource implements ProviderSource {
         this.scheduleCatalog();
         return;
       case "models.refreshFailed":
+        if (this.refreshFailures) {
+          this.refreshFailures.add(event.payload.id);
+          return;
+        }
         this.send({ type: "catalogFailed", message: { key: "providers.catalogFailed", params: { name: ModelDirectory.displayName(event.payload.id) } } });
         return;
       default:
@@ -206,14 +232,14 @@ export class ProtocolProviderSource implements ProviderSource {
     await this.directory.load(true);
     const health = await this.connection.call("providers.health", {});
     for (const entry of health) this.health.set(entry.id, entry);
-    for (const entry of this.entries()) this.send({ type: "providerUpdated", provider: entry });
+    this.send({ type: "providersReplaced", providers: this.entries() });
+    this.send({ type: "catalogUpdated", models: this.directory.catalogModels(), refreshedAt: this.refreshedAt });
   }
 
   private async reloadCatalog(): Promise<void> {
     await this.directory.load(true);
-    this.refreshedAt = this.refreshedAt ?? Date.now();
     this.send({ type: "catalogUpdated", models: this.directory.catalogModels(), refreshedAt: this.refreshedAt });
-    for (const entry of this.entries()) this.send({ type: "providerUpdated", provider: entry });
+    this.send({ type: "providersReplaced", providers: this.entries() });
   }
 
   private mark(entryId: string, operation: ProviderOperation | null): void {
@@ -238,10 +264,13 @@ export class ProtocolProviderSource implements ProviderSource {
   private entry(info: BackendProviderInfo): ProviderEntry {
     const short = ModelDirectory.shortName(info.id);
     const harness = ModelDirectory.harnessOf(info.id);
+    const local = info.kind !== "plugin";
     const kind: ProviderEntryKind = info.kind === "harness" || harness ? (SUBSCRIPTIONS.has(short) ? "subscription" : "acp") : "apiKey";
     const health = this.health.get(info.id);
-    let status: ProviderHealth = health?.status ?? (kind === "apiKey" ? (info.hasKey ? "unreachable" : "needsKey") : "notInstalled");
-    if (kind === "apiKey" && status === "needsLogin") status = "needsKey";
+    let status: ProviderHealth =
+      health?.status ?? (!local ? (info.detected ? "ready" : "unreachable") : kind === "apiKey" ? (info.hasKey ? "unreachable" : "needsKey") : "notInstalled");
+    if (kind === "apiKey" && local && status === "needsLogin") status = "needsKey";
+    if (!local && status === "needsKey") status = "ready";
     const operation = this.busy.get(info.id) ?? null;
     return {
       id: info.id,
@@ -258,6 +287,14 @@ export class ProtocolProviderSource implements ProviderSource {
       checkedAt: health ? Date.parse(health.checkedAt) || null : null,
       operation,
       message: status === "unreachable" ? { key: "core.providerMessage.unreachable" } : null,
+      capabilities: {
+        setup: local && info.kind === "harness" && INSTALLABLE.has(short),
+        login: local && info.kind === "harness" && SIGN_IN.has(short),
+        key: info.kind === "api" && short !== "acp" && !harness,
+        baseUrl: info.kind === "api" && short === "compatible",
+        executable: local && short === "acp",
+      },
+      executable: this.executables.get(info.id) ?? null,
     };
   }
 

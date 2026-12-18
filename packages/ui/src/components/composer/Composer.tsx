@@ -1,19 +1,15 @@
 import { ArrowUp, File, Image, Paperclip, Square, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { AttachmentDraft } from "../../data/AgentWorkspaceSource";
+import { useEffect, useId, useLayoutEffect, useRef, type FormEvent, type KeyboardEvent } from "react";
 import type { AgentId } from "../../data/types";
 import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
+import { EMPTY_DRAFT, type ComposerAttachment, type ComposerDraft } from "../../state/ViewStore";
 import { IconButton } from "../common/Button";
 
 export interface ComposerProps {
   readonly agentId: AgentId;
   readonly variant: "node" | "panel";
-}
-
-interface DraftAttachment extends AttachmentDraft {
-  readonly key: string;
 }
 
 const MAX_HEIGHT = 168;
@@ -24,9 +20,13 @@ export function Composer({ agentId, variant }: ComposerProps) {
   const { tokens } = useThemeSnapshot();
   const agent = useWorkspace((state) => state.agents[agentId]);
   const permissionMode = useWorkspace((state) => state.permissionMode);
-  const [text, setText] = useState("");
-  const [attachments, setAttachments] = useState<DraftAttachment[]>([]);
-  const [sending, setSending] = useState(false);
+  const draft = useView((state) => state.drafts[agentId] ?? EMPTY_DRAFT);
+  const sending = useView((state) => state.sending[agentId] === true);
+  const { text, attachments } = draft;
+  const update = (change: (current: ComposerDraft) => ComposerDraft) => runtime.view.setDraft(agentId, change(runtime.view.draft(agentId)));
+  const setText = (value: string) => update((current) => ({ ...current, text: value }));
+  const setAttachments = (change: (current: readonly ComposerAttachment[]) => readonly ComposerAttachment[]) =>
+    update((current) => ({ ...current, attachments: change(current.attachments) }));
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const hintId = useId();
@@ -54,24 +54,31 @@ export function Composer({ agentId, variant }: ComposerProps) {
   }, [text]);
 
   if (!agent) return null;
-  const active = AgentGraph.isActive(agent.state);
-  const canSend = text.trim().length > 0 && !sending;
+  const busy = AgentGraph.isBusy(agent);
+  const canSend = text.trim().length > 0 && !sending && !busy;
+  const canAttach = runtime.controller.supportsAttachments;
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!canSend) return;
-    setSending(true);
+    const target = agent.id;
+    const submitted = runtime.view.draft(target);
+    runtime.view.setDraft(target, EMPTY_DRAFT);
+    runtime.view.setSending(target, true);
     const ok = await runtime.controller.sendMessage(
-      agent.id,
-      text.trim(),
-      attachments.map(({ key: _key, ...draft }) => draft),
+      target,
+      submitted.text.trim(),
+      submitted.attachments.map(({ key: _key, ...rest }) => rest),
     );
-    setSending(false);
-    if (ok) {
-      setText("");
-      setAttachments([]);
-      textareaRef.current?.focus();
+    runtime.view.setSending(target, false);
+    if (!ok) {
+      const current = runtime.view.draft(target);
+      runtime.view.setDraft(target, {
+        text: current.text ? `${submitted.text}\n${current.text}` : submitted.text,
+        attachments: [...submitted.attachments, ...current.attachments],
+      });
     }
+    if (document.activeElement === document.body) textareaRef.current?.focus();
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -142,17 +149,21 @@ export function Composer({ agentId, variant }: ComposerProps) {
         {t("composer.hint")}
       </span>
       <div className="ed-composer__bar">
-        <IconButton icon={Paperclip} label={t("composer.attach")} tooltipSide="top" onClick={() => fileRef.current?.click()} />
-        <input
-          ref={fileRef}
-          type="file"
-          multiple
-          hidden
-          onChange={(event) => {
-            addFiles(event.target.files);
-            event.target.value = "";
-          }}
-        />
+        {canAttach ? (
+          <>
+            <IconButton icon={Paperclip} label={t("composer.attach")} tooltipSide="top" onClick={() => fileRef.current?.click()} />
+            <input
+              ref={fileRef}
+              type="file"
+              multiple
+              hidden
+              onChange={(event) => {
+                addFiles(event.target.files);
+                event.target.value = "";
+              }}
+            />
+          </>
+        ) : null}
         {variant === "node" ? (
           <span className="ed-composer__meta">
             <span>{agent.model.name}</span>
@@ -162,7 +173,7 @@ export function Composer({ agentId, variant }: ComposerProps) {
         ) : (
           <span className="ed-composer__meta" />
         )}
-        {active ? (
+        {busy ? (
           <IconButton
             icon={Square}
             label={t("composer.stop")}
@@ -178,6 +189,7 @@ export function Composer({ agentId, variant }: ComposerProps) {
           tooltipSide="top"
           type="submit"
           disabled={!canSend}
+          title={busy ? t("composer.busy", { name: agent.name }) : undefined}
           aria-busy={sending || undefined}
         />
       </div>

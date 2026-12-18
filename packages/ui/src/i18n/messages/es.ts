@@ -59,6 +59,7 @@ export const es = {
     large: "Grande",
   },
   credit: {
+    unassigned: "Sin crédito asignado",
     unlimited: "{used} gastados",
     label: "Crédito usado",
     of: "{remaining} de {granted}",
@@ -75,13 +76,14 @@ export const es = {
     note: "Funciona a través de {name}, así que algunas garantías funcionan de otra forma.",
   },
   node: {
+    creditsSpent: { one: "{credits} crédito gastado", other: "{credits} créditos gastados" },
     noFolder: "Sin carpeta",
     hidden: { one: "{count} oculto", other: "{count} ocultos" },
     collapse: "Contraer rama",
     expand: "Expandir rama",
     stop: "Detener {name}",
     needsApproval: "Necesita aprobación",
-    creditsLeft: "quedan {credits} créditos",
+    creditsLeft: { one: "queda {credits} crédito", other: "quedan {credits} créditos" },
     folder: "carpeta {folder}",
     approvalsWaiting: { one: "{count} aprobación pendiente", other: "{count} aprobaciones pendientes" },
   },
@@ -98,6 +100,7 @@ export const es = {
     fit: "Encuadrar el árbol",
   },
   menu: {
+    disconnect: "Desconectar de {name}",
     agentActions: "Acciones del agente",
     canvasActions: "Acciones del lienzo",
     open: "Abrir",
@@ -127,6 +130,7 @@ export const es = {
     creditTooHigh: "Más de lo que le queda a {parent}",
   },
   composer: {
+    busy: "{name} sigue trabajando. Espera a que termine o detenlo.",
     placeholder: "Mensaje para {name}",
     label: "Mensaje para {name}",
     attach: "Adjuntar archivos",
@@ -136,6 +140,9 @@ export const es = {
     hint: "Intro para enviar, Mayús e Intro para una nueva línea",
   },
   panel: {
+    showEarlier: { one: "Mostrar {count} elemento anterior", other: "Mostrar {count} elementos anteriores" },
+    newMessages: "Mensajes nuevos",
+    addCredit: "Añadir {credits}",
     label: "Detalles de {name}",
     close: "Cerrar panel",
     stop: "Detener",
@@ -189,6 +196,9 @@ export const es = {
     denied: "Rechazaste {subject}",
   },
   approvals: {
+    withoutNetwork: "Sin acceso a la red",
+    withNetwork: "Con acceso a la red",
+    folder: "Carpeta",
     title: "Solicitudes de aprobación",
     approve: "Aprobar",
     deny: "Rechazar",
@@ -236,6 +246,8 @@ export const es = {
     cancel: "Conservar",
   },
   toast: {
+    disconnected: "{a} y {b} ya no están conectados",
+    creditAdded: "Se añadieron {credits} a {name}",
     stoppedAll: { zero: "No había nada en marcha", one: "{count} agente detenido", other: "{count} agentes detenidos" },
     stopped: "{name} detenido",
     deleted: "{name} eliminado",
@@ -281,6 +293,15 @@ export const es = {
     sections: "Secciones de la configuración",
   },
   providers: {
+    programForm: {
+      save: "Guardar programa",
+      argRule: "Cada argumento puede usar letras, números, puntos, guiones y guiones bajos.",
+      args: "Argumentos",
+      absolute: "Usa la ruta completa del programa.",
+      program: "Programa",
+    },
+    catalogPartial: "La lista de modelos se actualizó, pero estos proveedores no respondieron. {names}",
+    loadFailed: "No se pudieron cargar los proveedores.",
     catalogFailed: "No se pudieron actualizar los modelos de {name}",
     title: "Proveedores",
     group: {
@@ -315,6 +336,8 @@ export const es = {
     models: { zero: "Sin modelos", one: "{count} modelo", other: "{count} modelos" },
     checked: "Comprobado {time}",
     action: {
+      changeProgram: "Cambiar programa",
+      setProgram: "Elegir programa",
       install: "Instalar",
       update: "Actualizar",
       logIn: "Iniciar sesión",
@@ -344,6 +367,7 @@ export const es = {
       note: "La clave se guarda en el núcleo protegido y no se vuelve a mostrar.",
     },
     toast: {
+      executableSaved: "Programa guardado para {name}",
       installed: "{name} instalado",
       updated: "{name} actualizado",
       loggedIn: "Sesión iniciada en {name}",
@@ -442,6 +466,9 @@ export const es = {
       finishNow: "{agent} recibió el aviso de terminar ya",
     },
     commandError: {
+      noOpenTask: "Este agente no tiene ninguna tarea en curso.",
+      deletePartial: "Se eliminaron {count} de {total} agentes. El resto no pudo eliminarse.",
+      branchBusy: "{name} sigue trabajando. Detenlo antes de eliminar esta rama.",
       keyTooShort: "Esta clave parece demasiado corta.",
       providerMissing: "Este proveedor ya no está disponible.",
       agentMissing: "Este agente ya no existe.",
@@ -451,6 +478,7 @@ export const es = {
     },
   },
   connection: {
+    invalidInput: "El backend no pudo aceptar estos datos.",
     connecting: "Reconectando",
     connected: "Conectado",
     disconnected: "Sin conexión",
@@ -472,9 +500,14 @@ export const es = {
     checkpointRestored: "Se deshizo un cambio en un archivo",
   },
   services: {
+    retry: "Reintentar",
+    loadFailed: "No se pudo cargar esta sección. {reason}",
     loading: "Cargando",
     unavailable: "No disponible sin el backend",
     core: {
+      sandboxUnavailable: "El aislamiento no está disponible en este sistema, así que el acceso total no puede contenerse. Instala Bubblewrap y permite los espacios de nombres de usuario para activarlo.",
+      fullKeep: "Mantener el modo actual",
+      fullConfirm: "Activar acceso total",
       title: "Ajustes protegidos",
       detail: "Solo tú puedes cambiarlos. Los agentes pueden leerlos, pero nunca aplicarlos.",
       modes: "Modo de permisos por agente",
@@ -534,6 +567,7 @@ export const es = {
       },
     },
     memory: {
+      undoneToNothing: "Se deshizo el cambio en {title}. No había nada antes, así que ahora está olvidado.",
       title: "Memoria",
       detail: "Lo que los agentes recuerdan entre tareas. Busca, lee, olvida o deshaz un cambio.",
       search: "Buscar",
@@ -578,6 +612,8 @@ export const es = {
       undone: "Se deshizo el cambio en {path}",
     },
     mcp: {
+      argsExact: "El servidor se inicia exactamente con estos valores, en este orden.",
+      argsOpenQuote: "Hay una comilla sin cerrar. Ciérrala para ver los argumentos exactos.",
       title: "Servidores MCP",
       detail: "Servidores de herramientas conectados a tus agentes.",
       none: "No hay servidores conectados.",
@@ -601,6 +637,7 @@ export const es = {
       connected: "Se conectó {name}",
     },
     imports: {
+      destination: "Todos los agentes comparten lo importado.",
       kind: {
         memory: {
           one: "{count} recuerdo",
@@ -644,15 +681,15 @@ export const es = {
         },
       },
       title: "Importar",
-      detail: "Trae recuerdos, habilidades y servidores de otras herramientas. Primero revisa, luego importa.",
+      detail: "Trae recuerdos y habilidades de otras herramientas a la memoria compartida. Primero revisa, luego importa.",
       source: "Desde",
       from: {
         claude: "Claude Code",
         codex: "Codex",
         t3: "T3 Code",
       },
-      agent: "Hacia",
-      everyAgent: "El agente principal",
+      agent: "Leer archivos del proyecto de",
+      everyAgent: "Sin carpeta de proyecto",
       preview: "Revisar",
       run: "Importar",
       found: "Encontrado",
@@ -664,6 +701,7 @@ export const es = {
       },
     },
     extensions: {
+      themeReplacesDisplay: "Mientras un tema de plugin esté activo, reemplaza la elección entre claro y oscuro. Elige el tema del sistema para volver a usarla.",
       title: "Extensiones",
       detail: "Plugins, temas, habilidades y funciones opcionales.",
       plugins: "Plugins",
@@ -715,6 +753,21 @@ export const es = {
       rolledBack: "Ajustes revertidos",
     },
     privacy: {
+      keptLocal: "Esta versión no tiene una dirección para comentarios, así que el informe se queda en este equipo.",
+      localOnly: "Esta versión no tiene una dirección para comentarios, así que los conteos y los informes se quedan en este equipo.",
+      event: {
+        misc: "Otros eventos",
+        mcpConnected: "Servidores conectados",
+        workspaceChanged: "Cambios en el espacio de trabajo",
+        contextCompacted: "Conversaciones compactadas",
+        memoryChanged: "Cambios en la memoria",
+        agentCreated: "Agentes creados",
+        toolCompleted: "Llamadas a herramientas terminadas",
+        taskFailed: "Tareas fallidas",
+        taskCompleted: "Tareas completadas",
+        taskStopped: "Tareas detenidas",
+        taskStarted: "Tareas iniciadas",
+      },
       title: "Privacidad y comentarios",
       telemetry: "Recuentos de uso",
       telemetryDetail: "Solo recuentos anónimos. Ningún mensaje, archivo ni nombre sale de tu equipo.",
@@ -725,7 +778,7 @@ export const es = {
       reportDetail: "Se guarda primero en tu equipo. Tú decides si enviarlo.",
       what: "Qué pasó",
       screenshot: "Incluir una captura de esta ventana",
-      screenshotDetail: "Se toma al crear el informe.",
+      screenshotDetail: "Desactivado por defecto. La imagen muestra todo el texto visible en esta ventana al crear el informe.",
       create: "Crear informe",
       created: "Informe guardado",
       saved: "Guardado en {folder}",
@@ -734,6 +787,35 @@ export const es = {
     },
   },
   backend: {
+    plugins: {
+      unknownTheme: "Este tema no existe.",
+      unknownSkill: "Esta habilidad no existe.",
+      unknownMethod: "Este plugin no admite esa acción.",
+      unknownFeature: "Esta función no existe.",
+      unknown: "Este plugin no existe.",
+      unexpectedRepository: "Este plugin viene de un origen inesperado.",
+      storageFull: "Este plugin usó todo su almacenamiento.",
+      startupLimit: "Este plugin tardó demasiado en iniciarse.",
+      shuttingDown: "Endash One se está cerrando.",
+      providerApproval: "Esperando tu aprobación para añadir su proveedor de modelos.",
+      notUserPlugin: "Los plugins integrados no se pueden quitar.",
+      migrationConflict: "Este plugin no pudo actualizar sus datos guardados.",
+      invalidSkill: "Una habilidad de este plugin no es válida.",
+      invalidPackage: "Este paquete de plugin no es válido.",
+      invalidAssetPath: "Una ruta de este plugin no está permitida.",
+      invalidAsset: "Un archivo de este plugin no es válido.",
+      incompatibleEngine: "Este plugin necesita otra versión de Endash One.",
+      duplicate: "Otro plugin ya usa este nombre.",
+      alreadyInstalled: "Este plugin ya está instalado.",
+    },
+    history: {
+      unknownRevision: "Esta versión ya no existe.",
+      pendingChanges: "Guarda o descarta primero los cambios pendientes.",
+      invalidRepository: "El historial de ajustes está dañado.",
+    },
+    skills: {
+      unknown: "Esta habilidad no existe.",
+    },
     plugin: {
       memory: {
         title: "Memoria",
@@ -791,6 +873,7 @@ export const es = {
       protectedFolder: "Esa carpeta está protegida",
     },
     workspace: {
+      gitFailed: "Git no pudo completar esta acción.",
       merge: "Fusionar {branch} en {target}",
       releaseFailed: "No se pudo cerrar el worktree de esta tarea",
       branchChanged: "La rama cambió",
@@ -804,6 +887,7 @@ export const es = {
       unsafePath: "Esa ruta no es segura",
     },
     approval: {
+      pluginProvider: "El plugin {name} quiere añadir un proveedor de modelos",
       read: "Quiere leer una ruta protegida",
       write: "Quiere cambiar un archivo",
       execute: "Quiere ejecutar un comando",
@@ -817,6 +901,8 @@ export const es = {
       },
     },
     providers: {
+      keyringUnavailable: "El llavero del sistema no está disponible, así que la clave no puede guardarse de forma segura.",
+      binaryChanged: "El programa del proveedor cambió desde que se aprobó. Detéctalo de nuevo para confiar en él.",
       install: {
         pending: "Esperando para instalar {provider}",
         running: "Instalando {provider}",
@@ -891,6 +977,7 @@ export const es = {
       internalError: "Algo salió mal en el backend",
     },
     checkpoint: {
+      sizeLimit: "Este cambio es demasiado grande para guardar una copia para deshacerlo.",
       conflict: "El archivo cambió desde entonces, así que no se puede deshacer",
       unknown: "Ese cambio ya no existe",
     },
@@ -910,18 +997,22 @@ export const es = {
       unknownTool: "El servidor no tiene esa herramienta",
     },
     memory: {
+      invalidJournal: "No se pudieron leer algunos registros de memoria.",
       invalidEndpoint: "Esa dirección no es válida",
-      invalidMetadata: "Algunos detalles no son válidos",
+      invalidMetadata: "No se pudieron leer algunos detalles de memoria.",
       invalidPredecessor: "Ese recuerdo cambió mientras tanto",
       noRevision: "No hay nada que deshacer",
       unknown: "Ese recuerdo ya no existe",
     },
     shell: {
+      timeout: "El comando tardó demasiado y se detuvo.",
       protectionUnavailable: "La protección de comandos no está disponible en este sistema",
       sandboxUnavailable: "El sandbox no está disponible",
       startFailed: "El comando no arrancó",
     },
     tools: {
+      fileMissing: "El archivo no existe.",
+      diskFull: "El disco está lleno.",
       editNotUnique: "El texto a reemplazar aparece más de una vez",
       invalidFile: "Ese archivo no se puede editar",
       unavailable: "Esa herramienta no está disponible",
@@ -957,6 +1048,8 @@ export const es = {
       none: "Aún no hay ningún proveedor listo. Vuelve atrás para preparar uno, u omite este paso.",
     },
     permissions: {
+      limitDetail: "Opcional. Sin límite, los agentes solo se detienen al agotar el crédito de cada tarea.",
+      limitToggle: "Fijar un límite de gasto",
       title: "Elige qué pueden hacer los agentes",
       lead: "Cuánto puede hacer el agente principal sin preguntarte. Los subagentes nunca tienen más que su padre.",
       recommended: "Recomendado",

@@ -1,12 +1,13 @@
 import { File, MessageSquare, OctagonPause, ShieldCheck, ShieldX, Square, Trash, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ACTION_STYLES } from "../../actions/actionCatalog";
 import type { Agent, ConversationItem, Party } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
 import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
+import { CreditView } from "../../support/CreditView";
 import type { PanelFilter } from "../../state/ViewStore";
 import { APPROVAL_KIND_ICONS } from "../approvals/ApprovalStack";
 import { Button, IconButton } from "../common/Button";
@@ -50,7 +51,7 @@ function PanelContent({ agent }: { readonly agent: Agent }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const harnessMark = agent.harness ? HARNESS_MARKS[agent.harness.id] : null;
-  const active = AgentGraph.isActive(agent.state);
+  const active = AgentGraph.isBusy(agent);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -179,6 +180,8 @@ function itemVisual(item: ConversationItem): { icon: LucideIcon; color: string |
   }
 }
 
+const PAGE = 200;
+
 function ConversationView({ agent }: { readonly agent: Agent }) {
   const runtime = useRuntime();
   const { t, format } = useI18n();
@@ -187,8 +190,14 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
   const partyName = usePartyName();
   const listRef = useRef<HTMLOListElement>(null);
   const all = items ?? [];
-  const visible = filter === "all" ? all : all.filter((item) => item.direction === filter);
+  const filtered = filter === "all" ? all : all.filter((item) => item.direction === filter);
+  const [limit, setLimit] = useState(PAGE);
+  const visible = filtered.length > limit ? filtered.slice(filtered.length - limit) : filtered;
+  const earlier = filtered.length - visible.length;
   const [now, setNow] = useState(() => Date.now());
+  const pinned = useRef(true);
+  const seen = useRef({ agent: agent.id, count: 0 });
+  const [unread, setUnread] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30_000);
@@ -196,9 +205,40 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
   }, []);
 
   useEffect(() => {
-    const list = listRef.current;
-    if (list) list.scrollTop = list.scrollHeight;
-  }, [visible.length, agent.id]);
+    const scroller = listRef.current?.closest<HTMLElement>(".ed-panel__body");
+    if (!scroller) return;
+    const onScroll = () => {
+      pinned.current = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 48;
+      if (pinned.current) setUnread(false);
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroller.removeEventListener("scroll", onScroll);
+  }, [visible.length > 0]);
+
+  useLayoutEffect(() => {
+    const scroller = listRef.current?.closest<HTMLElement>(".ed-panel__body");
+    const changedAgent = seen.current.agent !== agent.id;
+    const grew = all.length > seen.current.count;
+    seen.current = { agent: agent.id, count: all.length };
+    if (!scroller) return;
+    if (changedAgent) {
+      pinned.current = true;
+      setLimit(PAGE);
+    }
+    if (changedAgent || pinned.current) {
+      scroller.scrollTop = scroller.scrollHeight;
+      setUnread(false);
+    } else if (grew) {
+      setUnread(true);
+    }
+  }, [all.length, agent.id]);
+
+  const jump = () => {
+    const scroller = listRef.current?.closest<HTMLElement>(".ed-panel__body");
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+    pinned.current = true;
+    setUnread(false);
+  };
 
   const title = (item: ConversationItem) => {
     const counterpart = partyName(item.counterpart);
@@ -239,6 +279,12 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
       {visible.length === 0 ? (
         <p className="ed-empty">{all.length === 0 ? t("panel.empty") : t("panel.emptyFiltered")}</p>
       ) : (
+        <>
+        {earlier > 0 ? (
+          <Button size="sm" tone="ghost" className="ed-conversation__earlier" onClick={() => setLimit((current) => current + PAGE)}>
+            {t("panel.showEarlier", { count: Math.min(PAGE, earlier) })}
+          </Button>
+        ) : null}
         <ol ref={listRef} className="ed-conversation__list">
           {visible.map((item) => {
             const visual = itemVisual(item);
@@ -272,6 +318,12 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
             );
           })}
         </ol>
+        {unread ? (
+          <Button size="sm" tone="primary" className="ed-conversation__unread" onClick={jump}>
+            {t("panel.newMessages")}
+          </Button>
+        ) : null}
+        </>
       )}
     </div>
   );
@@ -279,8 +331,11 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
 
 function DetailsView({ agent }: { readonly agent: Agent }) {
   const { t, text, format } = useI18n();
-  const ratio = agent.credit.granted > 0 ? Math.max(0, Math.min(1, agent.credit.remaining / agent.credit.granted)) : 0;
-  const overBudget = agent.state === "overBudget" || agent.credit.remaining <= 0;
+  const runtime = useRuntime();
+  const topUp = useWorkspace((state) => state.creditPresets[0]?.credits ?? 0);
+  const credit = CreditView.of(agent);
+  const ratio = credit.ratio;
+  const overBudget = credit.overBudget;
   return (
     <div className="ed-details">
       <dl className="ed-details__list">
@@ -303,11 +358,22 @@ function DetailsView({ agent }: { readonly agent: Agent }) {
           <dt>{t("panel.credit")}</dt>
           <dd className="ed-details__meter-cell">
             <span className={overBudget ? "ed-chip ed-chip--danger" : "ed-tabular"}>
-              {overBudget ? t("state.overBudget") : t("credit.of", { remaining: format.credits(agent.credit.remaining), granted: format.credits(agent.credit.granted) })}
+              {overBudget
+                ? t("state.overBudget")
+                : !credit.assigned
+                  ? t("credit.unassigned")
+                  : credit.closed
+                    ? t("node.creditsSpent", { count: credit.spent, credits: format.credits(credit.spent) })
+                    : t("credit.of", { remaining: format.credits(credit.remaining), granted: format.credits(credit.granted) })}
             </span>
             <span className="ed-meter" aria-hidden="true">
               <span className="ed-meter__fill" style={{ transform: `scaleX(${ratio})` }} data-low={ratio < 0.2 || undefined} />
             </span>
+            {credit.assigned && !credit.closed && AgentGraph.isBusy(agent) && topUp ? (
+              <Button size="sm" tone="ghost" className="ed-details__topup" onClick={() => void runtime.controller.grantCredits(agent.id, topUp)}>
+                {t("panel.addCredit", { credits: format.credits(topUp) })}
+              </Button>
+            ) : null}
           </dd>
         </div>
         <div className="ed-details__row">

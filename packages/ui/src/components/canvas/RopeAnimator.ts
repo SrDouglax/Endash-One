@@ -92,13 +92,11 @@ export class RopeAnimator {
     }
     const latest = active[active.length - 1];
     const tint = latest ? tintEnvelope(latest.t) : 0;
-    const color = latest ? ACTION_STYLES[latest.pulse.kind].color : "";
-    this.line.style.stroke = `color-mix(in srgb, ${color} ${(tint * 100).toFixed(0)}%, var(--ed-color-edge))`;
-    this.line.style.strokeWidth = (1.5 + tint * 0.9).toFixed(2);
     if (this.badge) this.badge.style.opacity = tint.toFixed(3);
-    if (this.reduced) {
-      this.line.setAttribute("d", this.base);
-    } else {
+    if (!this.reduced) {
+      const color = latest ? ACTION_STYLES[latest.pulse.kind].color : "";
+      this.line.style.stroke = `color-mix(in srgb, ${color} ${(tint * 100).toFixed(0)}%, var(--ed-color-edge))`;
+      this.line.style.strokeWidth = (1.5 + tint * 0.9).toFixed(2);
       this.line.setAttribute("d", this.shape(active));
     }
     this.schedule();

@@ -20,6 +20,14 @@ export type ProviderBrand =
   | { readonly kind: "company"; readonly id: "anthropic" | "google" }
   | { readonly kind: "generic" };
 
+export interface ProviderCapabilities {
+  readonly setup: boolean;
+  readonly login: boolean;
+  readonly key: boolean;
+  readonly baseUrl: boolean;
+  readonly executable: boolean;
+}
+
 export interface ProviderEntry {
   readonly id: string;
   readonly name: string;
@@ -35,6 +43,8 @@ export interface ProviderEntry {
   readonly checkedAt: number | null;
   readonly operation: ProviderOperation | null;
   readonly message: LocalizedText | null;
+  readonly capabilities: ProviderCapabilities;
+  readonly executable: string | null;
 }
 
 export type ModelCapability = "tools" | "vision" | "reasoning" | "audio";
@@ -60,8 +70,10 @@ export interface ProviderSnapshot {
 
 export type ProviderEvent =
   | { readonly type: "providerUpdated"; readonly provider: ProviderEntry }
+  | { readonly type: "providersReplaced"; readonly providers: readonly ProviderEntry[] }
   | { readonly type: "catalogRefreshing" }
-  | { readonly type: "catalogUpdated"; readonly models: readonly CatalogModel[]; readonly refreshedAt: number }
+  | { readonly type: "catalogUpdated"; readonly models: readonly CatalogModel[]; readonly refreshedAt: number | null }
+  | { readonly type: "catalogSettled" }
   | { readonly type: "catalogFailed"; readonly message: LocalizedText };
 
 export type ProviderEventListener = (event: ProviderEvent) => void;
@@ -73,6 +85,7 @@ export interface ProviderCommands {
   logIn(entryId: string): Promise<void>;
   setApiKey(entryId: string, apiKey: string, baseUrl?: string): Promise<void>;
   removeApiKey(entryId: string): Promise<void>;
+  configureExecutable(entryId: string, executable: string, args: readonly string[]): Promise<void>;
   refreshCatalog(): Promise<void>;
 }
 

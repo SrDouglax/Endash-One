@@ -39,13 +39,25 @@ export function MemorySection() {
   };
 
   const undo = async (entry: MemoryEntry) => {
-    const restored = await runtime.services.run((source) => source.undoMemory(entry.id), t("services.memory.undone", { title: entry.title }));
+    const outcome = await runtime.services.load((source) => source.undoMemory(entry.id));
+    if (!outcome) return;
+    if (!outcome.ok) {
+      runtime.view.toast(t("toast.failed", { reason: outcome.error }), "danger", 5200);
+      return;
+    }
+    const restored = outcome.value;
+    if (!restored) {
+      setForgotten((current) => new Set(current).add(entry.id));
+      runtime.view.toast(t("services.memory.undoneToNothing", { title: entry.title }));
+      return;
+    }
     setForgotten((current) => {
       const next = new Set(current);
       next.delete(entry.id);
       return next;
     });
-    if (restored) setResults((current) => current?.map((candidate) => (candidate.id === restored.id ? { ...restored, score: candidate.score } : candidate)) ?? null);
+    setResults((current) => current?.map((candidate) => (candidate.id === restored.id ? { ...restored, score: candidate.score } : candidate)) ?? null);
+    runtime.view.toast(t("services.memory.undone", { title: entry.title }));
   };
 
   return (

@@ -4,6 +4,8 @@ import {
   LogIn,
   Plug,
   RefreshCw,
+  RotateCw,
+  SquareTerminal,
   Trash,
   type LucideIcon,
 } from "lucide-react";
@@ -14,6 +16,7 @@ import { COMPANY_MARKS, HARNESS_MARKS, PROVIDER_MARKS, type BrandMark } from "..
 import { useI18n, useProviders, useRuntime } from "../../runtime/context";
 import { Button } from "../common/Button";
 import { Dialog } from "../common/Dialog";
+import { splitArguments } from "./services/arguments";
 
 const GROUPS: readonly ProviderEntryKind[] = ["subscription", "acp", "apiKey"];
 
@@ -54,6 +57,14 @@ export function ProvidersSection() {
         </Button>
       </header>
       {status === "loading" ? <p className="ed-settings__note">{t("providers.health.checking")}</p> : null}
+      {status === "failed" ? (
+        <div className="ed-callout ed-callout--danger" role="alert">
+          <p>{t("providers.loadFailed")}</p>
+          <Button size="sm" tone="secondary" icon={RotateCw} onClick={() => void runtime.providers.retry()}>
+            {t("services.retry")}
+          </Button>
+        </div>
+      ) : null}
       <ProviderGroups />
     </section>
   );
@@ -117,10 +128,20 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
   ].filter((value): value is string => Boolean(value));
 
   const actions: { readonly id: string; readonly label: string; readonly icon: LucideIcon; readonly tone: "primary" | "secondary" | "ghost"; readonly run: () => void }[] = [];
-  if (entry.health === "notInstalled") actions.push({ id: "install", label: t("providers.action.install"), icon: Download, tone: "primary", run: () => onConfirm({ kind: "install", entry }) });
-  if (entry.health === "needsUpdate") actions.push({ id: "update", label: t("providers.action.update"), icon: Download, tone: "primary", run: () => onConfirm({ kind: "update", entry }) });
-  if (entry.health === "needsLogin") actions.push({ id: "login", label: t("providers.action.logIn"), icon: LogIn, tone: "primary", run: () => void runtime.providers.logIn(entry.id) });
-  if (entry.kind === "apiKey") {
+  const caps = entry.capabilities;
+  if (entry.health === "notInstalled" && caps.setup) actions.push({ id: "install", label: t("providers.action.install"), icon: Download, tone: "primary", run: () => onConfirm({ kind: "install", entry }) });
+  if (entry.health === "needsUpdate" && caps.setup) actions.push({ id: "update", label: t("providers.action.update"), icon: Download, tone: "primary", run: () => onConfirm({ kind: "update", entry }) });
+  if (entry.health === "needsLogin" && caps.login) actions.push({ id: "login", label: t("providers.action.logIn"), icon: LogIn, tone: "primary", run: () => void runtime.providers.logIn(entry.id) });
+  if (caps.executable) {
+    actions.push({
+      id: "program",
+      label: entry.executable ? t("providers.action.changeProgram") : t("providers.action.setProgram"),
+      icon: SquareTerminal,
+      tone: entry.health === "ready" ? "ghost" : "primary",
+      run: () => onEditKey(!editingKey),
+    });
+  }
+  if (caps.key) {
     actions.push({
       id: "key",
       label: entry.keyHint ? t("providers.action.replaceKey") : t("providers.action.addKey"),
@@ -161,7 +182,8 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
             {t("providers.checked", { time: format.relativeTime(entry.checkedAt) })}
           </p>
         ) : null}
-        {editingKey ? <KeyForm entry={entry} onDone={() => onEditKey(false)} /> : null}
+        {editingKey && caps.key ? <KeyForm entry={entry} onDone={() => onEditKey(false)} /> : null}
+        {editingKey && caps.executable ? <ProgramForm entry={entry} onDone={() => onEditKey(false)} /> : null}
       </div>
       <div className="ed-provider__actions">
         {actions.map((action) => (
@@ -171,7 +193,7 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
             tone={action.tone}
             icon={action.icon}
             disabled={busy}
-            aria-expanded={action.id === "key" ? editingKey : undefined}
+            aria-expanded={action.id === "key" || action.id === "program" ? editingKey : undefined}
             onClick={action.run}
           >
             {action.label}
@@ -179,6 +201,58 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
         ))}
       </div>
     </li>
+  );
+}
+
+const ARGUMENT = /^[a-zA-Z0-9._-]+$/;
+
+function ProgramForm({ entry, onDone }: { readonly entry: ProviderEntry; readonly onDone: () => void }) {
+  const runtime = useRuntime();
+  const { t } = useI18n();
+  const [program, setProgram] = useState(entry.executable ?? "");
+  const [line, setLine] = useState("");
+  const [busy, setBusy] = useState(false);
+  const parsed = splitArguments(line);
+  const badArgument = parsed.args.find((value) => !ARGUMENT.test(value) || value.length > 80);
+  const absolute = program.trim().startsWith("/");
+  const valid = absolute && parsed.complete && !badArgument && parsed.args.length <= 16;
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!valid) return;
+    setBusy(true);
+    const ok = await runtime.providers.configureExecutable(entry.id, program.trim(), parsed.args);
+    setBusy(false);
+    if (ok) onDone();
+  };
+
+  return (
+    <form className="ed-keyform" onSubmit={submit}>
+      <label className="ed-field">
+        <span className="ed-field__label">{t("providers.programForm.program")}</span>
+        <input
+          className="ed-input ed-input--mono"
+          value={program}
+          placeholder="/usr/local/bin/agent"
+          aria-invalid={program.trim().length > 0 && !absolute}
+          onChange={(event) => setProgram(event.target.value)}
+        />
+        {program.trim().length > 0 && !absolute ? <span className="ed-field__error">{t("providers.programForm.absolute")}</span> : null}
+      </label>
+      <label className="ed-field">
+        <span className="ed-field__label">{t("providers.programForm.args")}</span>
+        <input className="ed-input ed-input--mono" value={line} placeholder="--acp" aria-invalid={Boolean(badArgument) || !parsed.complete} onChange={(event) => setLine(event.target.value)} />
+        {badArgument || !parsed.complete ? <span className="ed-field__error">{t("providers.programForm.argRule")}</span> : null}
+      </label>
+      <div className="ed-keyform__row">
+        <Button type="submit" size="sm" tone="primary" busy={busy} disabled={!valid}>
+          {t("providers.programForm.save")}
+        </Button>
+        <Button size="sm" tone="ghost" onClick={onDone}>
+          {t("providers.cancel")}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -190,7 +264,7 @@ function KeyForm({ entry, onDone }: { readonly entry: ProviderEntry; readonly on
   const [busy, setBusy] = useState(false);
   const keyId = useId();
   const noteId = useId();
-  const needsBaseUrl = entry.brand.kind === "generic";
+  const needsBaseUrl = entry.capabilities.baseUrl;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();

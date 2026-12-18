@@ -9,6 +9,7 @@ export interface WindowState {
 export interface Bridge {
   connection(): Promise<Connection>
   capture(): Promise<string>
+  setLocale(code: string): Promise<void>
   windowState(): Promise<WindowState>
   onWindowState(listener: (state: WindowState) => void): () => void
   minimize(): Promise<void>
@@ -28,6 +29,7 @@ export interface SystemNotice {
 const bridge: Bridge = {
   connection: () => ipcRenderer.invoke('backend.connection'),
   capture: () => ipcRenderer.invoke('window.capture'),
+  setLocale: code => ipcRenderer.invoke('app.locale', code),
   windowState: () => ipcRenderer.invoke('window.state'),
   onWindowState: listener => {
     const receive = (_event: unknown, state: unknown) => {

@@ -56,6 +56,8 @@ export interface Harness {
 export interface CreditBalance {
   readonly granted: number;
   readonly remaining: number;
+  readonly spent?: number;
+  readonly closed?: boolean;
 }
 
 export interface Agent {
@@ -73,6 +75,7 @@ export interface Agent {
   readonly delegationDepth: number;
   readonly contextUsage: number;
   readonly createdAt: number;
+  readonly turnOpen?: boolean;
 }
 
 export interface Link {
@@ -112,6 +115,7 @@ export interface ApprovalRequest {
   readonly subject: string;
   readonly reason: LocalizedText | null;
   readonly folder: string | null;
+  readonly network?: boolean;
   readonly at: number;
 }
 

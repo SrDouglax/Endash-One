@@ -1,3 +1,4 @@
+import { ApprovalStack } from "../approvals/ApprovalStack";
 import { Boxes, Brain, Cable, Compass, FolderInput, GitBranch, History, Lock, PlugZap, Puzzle, ShieldCheck, X } from "lucide-react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { useI18n, useRuntime, useView } from "../../runtime/context";
@@ -55,6 +56,7 @@ export function SettingsDialog() {
 
   return (
     <Dialog open={section !== null} title={t("settings.title")} onClose={close} size="lg" hideTitle>
+      <ApprovalStack placement="modal" />
       <div className="ed-settings">
         <nav className="ed-settings__nav">
           <p className="ed-settings__nav-title" aria-hidden="true">

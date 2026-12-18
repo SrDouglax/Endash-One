@@ -4,7 +4,7 @@ import type { ChangeItem } from "../../../data/ServicesSource";
 import { useI18n, useRuntime } from "../../../runtime/context";
 import { Button } from "../../common/Button";
 import { Dialog } from "../../common/Dialog";
-import { Empty, Loading, Row, Rows, Section, useServiceData } from "./kit";
+import { Empty, Row, Rows, Section, ServiceStatus, useServiceData } from "./kit";
 
 export function HistorySection() {
   const runtime = useRuntime();
@@ -15,7 +15,7 @@ export function HistorySection() {
 
   return (
     <Section id="ed-history-title" title={t("services.history.title")} detail={t("services.history.detail")}>
-      {!changes.data ? <Loading /> : null}
+      <ServiceStatus service={changes} />
       {changes.data && changes.data.length === 0 ? <Empty>{t("services.history.none")}</Empty> : null}
       <Rows>
         {(changes.data ?? []).map((change, index) => (

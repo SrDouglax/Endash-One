@@ -53,13 +53,21 @@ export class ProviderStore {
         });
         return;
       }
+      case "providersReplaced":
+        this.api.setState({ providers: [...event.providers] });
+        return;
       case "catalogRefreshing":
         this.api.setState({ catalogRefreshing: true });
         return;
       case "catalogUpdated":
-        this.api.setState({ models: [...event.models], catalogRefreshedAt: event.refreshedAt, catalogRefreshing: false });
+        this.api.setState({
+          models: [...event.models],
+          catalogRefreshedAt: event.refreshedAt ?? this.state.catalogRefreshedAt,
+          catalogRefreshing: false,
+        });
         return;
       case "catalogFailed":
+      case "catalogSettled":
         this.api.setState({ catalogRefreshing: false });
         return;
     }

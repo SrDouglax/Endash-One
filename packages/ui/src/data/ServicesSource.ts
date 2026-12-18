@@ -73,9 +73,13 @@ export interface ThemeItem {
   readonly mode: "light" | "dark";
   readonly colors: Readonly<Record<string, string>>;
   readonly fonts: Readonly<Record<string, string>>;
+  readonly spacing: Readonly<Record<string, number>>;
   readonly radii: Readonly<Record<string, number>>;
   readonly durations: Readonly<Record<string, number>>;
+  readonly easings: Readonly<Record<string, ThemeEasing>>;
 }
+
+export type ThemeEasing = "ease" | "ease-in" | "ease-out" | "ease-in-out";
 
 export interface ThemeList {
   readonly selected: string | null;
@@ -184,6 +188,7 @@ export interface ServicesSource {
   listChanges(): Promise<readonly ChangeItem[]>;
   rollback(revision: string): Promise<void>;
   getPolicy(): Promise<Policy>;
+  sandboxAvailable(): Promise<boolean>;
   setPolicy(policy: Policy): Promise<void>;
   setAgentMode(agentId: AgentId, mode: PermissionMode): Promise<void>;
   setAgentModel(agentId: AgentId, modelId: string): Promise<void>;
