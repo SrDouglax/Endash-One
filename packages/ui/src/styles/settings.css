@@ -295,10 +295,20 @@
   max-width: 100%;
 }
 
+.ed-models {
+  container-type: inline-size;
+}
+
 .ed-models__table-wrap {
   overflow-x: auto;
   border: 1px solid var(--ed-color-border);
   border-radius: var(--ed-radius-lg);
+}
+
+@container (min-width: 562px) {
+  .ed-models__table-wrap {
+    overflow: visible;
+  }
 }
 
 .ed-models__table {
@@ -351,7 +361,9 @@
 .ed-models__table thead th {
   position: sticky;
   top: 0;
+  z-index: 1;
   background: var(--ed-color-surface-sunken);
+  box-shadow: inset 0 -1px 0 var(--ed-color-border);
   color: var(--ed-color-text-muted);
   font-weight: var(--ed-type-weight-medium);
   vertical-align: bottom;

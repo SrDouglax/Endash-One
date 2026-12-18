@@ -59,7 +59,7 @@ export function ModelsSection() {
     value === null ? (included ? t("models.included") : t("models.unknown")) : format.usd(value);
 
   return (
-    <section className="ed-settings__section" aria-labelledby="ed-models-title">
+    <section className="ed-settings__section ed-models" aria-labelledby="ed-models-title">
       <header className="ed-settings__head">
         <h3 id="ed-models-title" className="ed-settings__title">
           {t("models.title")}
