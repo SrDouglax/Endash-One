@@ -1,3 +1,4 @@
+import { Antigravity } from '../antigravity.js'
 import { claudeWindows, codexWindows, CodexRateRead } from '../windows.js'
 import type { PlanWindow } from '@endash/protocol'
 import { base, bwrap, systemPath } from '../../core/sandbox.js'
@@ -38,11 +39,11 @@ export class Probe {
     return this.providers.worker(name.split('.').at(-1)!, path, [...args, '--'])
   }
 
-  private run(path: string, args: string[]) {
+  private run(path: string, args: string[], name?: Harness) {
     return new Promise<{ code: number; output: string }>((resolve, reject) => {
       execFile(
         bwrap,
-        this.worker(path).command(args),
+        this.worker(path, name).command(args),
         {
           env: { PATH: systemPath },
           timeout: 20000,
@@ -59,14 +60,21 @@ export class Probe {
     })
   }
 
-  async version(path: string) {
-    const { output, code } = await this.run(path, ['--version'])
+  async version(path: string, name: Harness) {
+    const { output, code } = await this.run(path, ['--version'], name)
     const version = output.match(/\b\d+\.\d+\.\d+(?:-[\w.-]+)?/)?.[0]
     if (!version || code) throw new Error('providers.versionFailed')
     return version
   }
 
-  async status(name: Exclude<Harness, 'gemini'>, path: string) {
+  async antigravity(id: string, path: string) {
+    const cli = new Antigravity(this.worker(path, 'antigravity'))
+    const info = await cli.discover(id, this.signal)
+    if (!this.signal.aborted && info.windows.length) this.report(id, info.windows)
+    return info
+  }
+
+  async status(name: Exclude<Harness, 'antigravity'>, path: string) {
     if (name === 'claude') {
       const { output } = await this.run(path, ['auth', 'status', '--json'])
       return z.object({ loggedIn: z.boolean() }).parse(JSON.parse(output)).loggedIn

@@ -1,3 +1,4 @@
+import { retiredProvider, unconfigured } from '../providers/retired.js'
 import { nextRevision } from '../revision.js'
 import { randomUUID } from 'node:crypto'
 import { realpathSync, statSync } from 'node:fs'
@@ -130,14 +131,21 @@ export class Graph {
   }
 
   providerAllowed(agent: Agent) {
+    if (
+      agent.needsModel ||
+      agent.provider === retiredProvider ||
+      agent.provider === unconfigured ||
+      agent.model === unconfigured
+    )
+      throw new Rejected('providers.modelRequired')
     if (agent.parent && !ProviderGuarantees.permits(agent, this.get(agent.parent)))
       throw new Rejected('permissions.parentCap')
   }
 
   private validate(agent: Agent, parent?: Agent, checkProvider = true) {
     if (!statSync(agent.folder, { throwIfNoEntry: false })?.isDirectory()) throw new Rejected('agent.invalidFolder')
+    if (checkProvider && !agent.needsModel) this.providerAllowed(agent)
     if (!parent) return
-    if (checkProvider) this.providerAllowed(agent)
     if (agent.depth >= parent.depth || agent.depth < 0) throw new Rejected('agent.depthExceeded')
     if (modes.indexOf(agent.mode) > modes.indexOf(parent.mode)) throw new Rejected('permissions.parentCap')
     if (!within(parent.folder, agent.folder)) throw new Rejected('agent.folderOutsideParent')
@@ -170,6 +178,10 @@ export class Graph {
       ...patch,
       revision: nextRevision(current.revision, revision),
       folder: this.folder(current.folder, patch.folder),
+    }
+    if (current.needsModel && (patch.provider || patch.model)) {
+      if (!patch.provider || !patch.model || patch.model === unconfigured) throw new Rejected('providers.modelRequired')
+      delete next.needsModel
     }
     this.validate(next, next.parent ? this.get(next.parent) : undefined)
     const changes: Agent[] = [next]

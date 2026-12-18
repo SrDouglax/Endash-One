@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { BackendEvent, PlanWindow, ProviderUsage, WindowReading } from '@endash/protocol'
 import type { EventBus } from '../events.js'
 
-export const plans = new Set(['claude', 'codex', 'acp', 'opencode', 'gemini'].map((name) => 'endash.providers.' + name))
+export const plans = new Set(['claude', 'codex', 'acp', 'opencode', 'antigravity'].map((name) => 'endash.providers.' + name))
 
 export function localDate(timestamp: string) {
   const time = new Date(timestamp)

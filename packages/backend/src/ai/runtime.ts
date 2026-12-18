@@ -149,7 +149,7 @@ export class Runtime {
         'endash.providers.acp',
         'endash.providers.codex',
         'endash.providers.opencode',
-        'endash.providers.gemini',
+        'endash.providers.antigravity',
       ].includes(agent.provider)
     ) {
       throw new Rejected('providers.readOnlyUnavailable')

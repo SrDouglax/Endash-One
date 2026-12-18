@@ -1,3 +1,4 @@
+import { retiredProvider, unconfigured } from '../providers/retired.js'
 import { isDeepStrictEqual } from 'node:util'
 import type { EventDraft, UsageLimits } from '@endash/protocol'
 import { plans, budgetDefaults } from '../core/usage.js'
@@ -11,6 +12,19 @@ export function eventVersion(type: EventDraft['type']) {
 export function migrate(raw: Record<string, unknown>): Stored | undefined {
   const { type, agentId } = raw
   const p = raw.payload as Record<string, unknown>
+  if ((type === 'agent.created' || type === 'agent.updated') && p.provider === retiredProvider) {
+    return { ...raw, payload: { ...p, provider: unconfigured, model: unconfigured, needsModel: true } } as Stored
+  }
+  if (type === 'memory.embedding' && (p.embedding as { provider?: string } | null)?.provider === retiredProvider)
+    return { ...raw, payload: { ...p, embedding: null } } as Stored
+  if (type === 'preferences.changed' && Array.isArray(p.favoriteModels)) {
+    p.favoriteModels = p.favoriteModels.filter((id) => !String(id).startsWith(retiredProvider + '::'))
+  }
+  if (type === 'usage.limits') {
+    const limits = raw.payload as UsageLimits
+    limits.plans = limits.plans.filter((entry) => entry.provider !== retiredProvider)
+    for (const id of Object.keys(limits.prices)) if (id.startsWith(retiredProvider + '/')) delete limits.prices[id]
+  }
   if (type === 'usage.limits' && Number(raw.version ?? 0) < 2) {
     const { presets } = raw.payload as UsageLimits
     if (isDeepStrictEqual(presets?.percent, { small: 1, medium: 5, large: 10 })) {

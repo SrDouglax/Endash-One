@@ -1,6 +1,4 @@
-import { lstatSync } from 'node:fs'
-import { homedir } from 'node:os'
-import { basename, join } from 'node:path'
+import { basename } from 'node:path'
 import { spawn } from 'node:child_process'
 import { bwrap, systemPath, workerFiles } from '../core/sandbox.js'
 import { Rejected } from '../ai/errors.js'
@@ -14,8 +12,12 @@ export class HarnessWorker {
     private readonly name: string,
     readonly path: string,
     private readonly sandbox: string[],
-    private readonly geminiLoginApproved: boolean,
+    private readonly profile?: string,
   ) {}
+
+  isolated(options: string[]) {
+    return new HarnessWorker(this.pins, this.name, this.path, [...options, '--'], this.profile)
+  }
 
   command(args: string[], command = this.path) {
     const interpreters = this.pins.resolve(this.name, this.path)
@@ -26,27 +28,32 @@ export class HarnessWorker {
       command = runtime
     }
     const options = this.sandbox.slice(0, -1)
+    if (this.profile) options.unshift('--clearenv')
     workerFiles(options, this.path, this.name, interpreters)
+    if (this.profile) {
+      const home = '/tmp/endash-agy-home'
+      options.push(
+        '--bind',
+        this.profile,
+        home,
+        '--setenv',
+        'HOME',
+        home,
+        '--setenv',
+        'XDG_CONFIG_HOME',
+        home + '/.config',
+        '--setenv',
+        'TERM',
+        'xterm-256color',
+      )
+    }
     return [...options, '--', command, ...args]
   }
 
   spawn(args: string[], extra: NodeJS.ProcessEnv = {}, command = this.path, detached = false) {
     const launch = this.command(args, command)
     const options = { detached, env: { ...extra, PATH: systemPath, LANG: process.env.LANG } }
-    const googleLogin =
-      this.geminiLoginApproved &&
-      args.includes('--acp') &&
-      lstatSync(join(homedir(), '.gemini/oauth_creds.json'), { throwIfNoEntry: false })?.isFile()
-    if (googleLogin)
-      launch.splice(launch.indexOf('--'), 0, '--ro-bind-data', '3', join(homedir(), '.gemini/settings.json'))
-    const child = googleLogin
-      ? spawn(bwrap, launch, { ...options, stdio: ['pipe', 'pipe', 'pipe', 'pipe'] })
-      : spawn(bwrap, launch, options)
-    const settings = child.stdio[3]
-    if (settings && 'end' in settings) {
-      settings.on('error', () => {})
-      settings.end(JSON.stringify({ security: { auth: { selectedType: 'oauth-personal' } } }))
-    }
+    const child = spawn(bwrap, launch, options)
     child.stderr.resume()
     child.stdin.on('error', () => {})
     child.on('error', () => child.stdout.destroy(new Rejected('providers.workerFailed')))

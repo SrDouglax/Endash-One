@@ -1,3 +1,4 @@
+import { retiredProvider } from '../providers/retired.js'
 import { nextRevision } from '../revision.js'
 import { planWindow, type Params, type UsageLimits, type UsageMeter, type PlanWindow } from '@endash/protocol'
 import { notice, Rejected } from '../ai/errors.js'
@@ -31,7 +32,8 @@ export class UsagePolicy {
 
   constructor(private readonly events: EventBus) {
     events.subscribe(0, (e) => {
-      if (e.type === 'usage.recorded' || e.type === 'usage.window') this.provider(e.payload.provider).apply(e)
+      if ((e.type === 'usage.recorded' || e.type === 'usage.window') && e.payload.provider !== retiredProvider)
+        this.provider(e.payload.provider).apply(e)
       if (e.type === 'usage.limits') {
         for (const m of this.confirmed.values()) if (m.limit !== this.value(e.payload, m)) this.confirmed.delete(key(m))
         this.settings = e.payload

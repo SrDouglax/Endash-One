@@ -39,7 +39,7 @@ export class ProviderSetup {
     this.cwd = cwd
     this.catalog = new Catalog(home)
     this.probe = new Probe(cwd, this.controller.signal, providers, (provider, windows) => limit.observe(provider, windows))
-    this.actions = new SetupActions(inbox,events,cwd,providers.pins,async id => {
+    this.actions = new SetupActions(inbox,events,cwd,providers,async id => {
       this.providers.binary(id.slice(prefix.length),true)
       await this.active.get(id)
       return this.refresh(id)
@@ -114,7 +114,12 @@ export class ProviderSetup {
 
   private async latest(name: Harness): Promise<string | null> {
     try {
-      const response = await fetch('https://registry.npmjs.org/' + harnesses[name].package + '/latest',
+      const platform = process.arch === 'x64' ? 'amd64' : process.arch === 'arm64' ? 'arm64' : null
+      if (name === 'antigravity' && !platform) return null
+      const url = name === 'antigravity'
+        ? 'https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_' + platform + '.json'
+        : 'https://registry.npmjs.org/' + harnesses[name].package + '/latest'
+      const response = await fetch(url,
         { signal:AbortSignal.any([this.controller.signal,AbortSignal.timeout(5000)]) })
       const data = await response.json() as { version?: string }
       return valid(data.version)
@@ -125,15 +130,19 @@ export class ProviderSetup {
 
   private async harness(result: ProviderHealth, name: Harness | 'acp', path: string) {
     const { id } = result
-    if (name === 'acp' || name === 'gemini') {
-      if (name === 'gemini') result.version = await this.probe.version(path)
-      const args = name === 'gemini' ? ['--acp'] : this.providers.config(id)?.args ?? []
+    if (name === 'acp') {
+      const args = this.providers.config(id)?.args ?? []
       const info = await this.probe.acp(id,path,args)
       result.version ??= info.version ?? null
       result.loggedIn = info.loggedIn
       return info.models
     }
-    result.version = await this.probe.version(path)
+    result.version = await this.probe.version(path, name)
+    if (name === 'antigravity') {
+      const info = await this.probe.antigravity(id, path)
+      result.loggedIn = info.loggedIn
+      return info.models
+    }
     result.loggedIn = await this.probe.status(name,path)
     return this.probe[name](id,path)
   }
@@ -166,7 +175,8 @@ export class ProviderSetup {
       failed = true
       const missing = result.loggedIn === false || error instanceof Error && error.message === 'providers.needsLogin'
       if (missing) result.loggedIn = false
-      result.status = missing ? 'needsLogin' : 'unreachable'
+      result.status = error instanceof Error && error.message === 'providers.needsUpdate'
+        ? 'needsUpdate' : missing ? 'needsLogin' : 'unreachable'
     }
     result.latest = await latest
     result.checkedAt = new Date().toISOString()

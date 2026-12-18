@@ -1,14 +1,22 @@
 import { Rejected } from '../ai/errors.js'
 import { Readable, Writable } from 'node:stream'
-import { ClientApp, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
+import { type McpServer, type PromptRequest, ClientApp, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
 import type { Answer, Invocation } from '../ai/contracts.js'
 import type { HarnessWorker } from './worker.js'
+
+function field(input: unknown, keys: string[]) {
+  if (!input || typeof input !== 'object') return
+  const values = new Set(keys.filter((key) => Object.hasOwn(input, key)).map((key) => Reflect.get(input, key)))
+  const [value] = values
+  if (values.size === 1 && typeof value === 'string' && value.trim()) return value
+}
 
 export async function acp(
   ctx: Invocation,
   prompt: string,
   worker: HarnessWorker,
   args: string[] = [],
+  endash?: { url: string; token: string },
 ): Promise<Answer> {
   const child = worker.spawn(args)
   const stream = ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout))
@@ -28,12 +36,19 @@ export async function acp(
         }
       }
     } else if (allowed && tool.kind === 'execute') {
-      const raw = tool.rawInput as { command?: unknown; cwd?: unknown } | undefined
+      const command = field(
+        tool.rawInput,
+        endash ? ['command', 'command_line', 'CommandLine', 'commandLine'] : ['command'],
+      )
+      const cwd = field(
+        tool.rawInput,
+        endash ? ['cwd', 'Cwd', 'workingDir', 'working_dir', 'WorkingDirectory'] : ['cwd'],
+      )
       allowed =
-        typeof raw?.command === 'string' &&
-        typeof raw.cwd === 'string' &&
-        raw.cwd === ctx.agent.folder &&
-        (await ctx.authorize('execute', raw.command, { cwd: raw.cwd }))
+        typeof command === 'string' && cwd === ctx.agent.folder && (await ctx.authorize('execute', command, { cwd }))
+    } else if (allowed && endash && tool.kind === 'fetch') {
+      const url = field(tool.rawInput, ['url', 'Url', 'URL'])
+      allowed = !!url && /^https?:\/\//i.test(url) && (await ctx.authorize('network', url))
     } else allowed = false
     return allowed && option
       ? { outcome: { outcome: 'selected', optionId: option.optionId } }
@@ -63,12 +78,26 @@ export async function acp(
     const images = ctx.files?.filter((file) => file.kind === 'image') ?? []
     if (images.length && !init.agentCapabilities?.promptCapabilities?.image)
       throw new Rejected('attachments.unsupported')
-    const session = await agent.request('session/new', { cwd: ctx.agent.folder, mcpServers: [] })
+    const mcpServers: McpServer[] =
+      endash && init.agentCapabilities?.mcpCapabilities?.http
+        ? [
+            {
+              type: 'http' as const,
+              name: 'endash',
+              url: endash.url,
+              headers: [{ name: 'Authorization', value: 'Bearer ' + endash.token }],
+            },
+          ]
+        : []
+    const session = await agent.request('session/new', { cwd: ctx.agent.folder, mcpServers })
     sessionId = session.sessionId
-    const model = session.configOptions?.find((c) => c.category === 'model')
+    if (endash && session.modes?.availableModes.some((mode) => mode.id === 'default'))
+      await agent.request('session/set_mode', { sessionId, modeId: 'default' })
+    const model = session.configOptions?.find((c) => c.category === 'model' || c.id === 'model')
+    if (endash && !model) throw new Rejected('providers.modelRequired')
     if (model)
       await agent.request('session/set_config_option', { sessionId, configId: model.id, value: ctx.agent.model })
-    await agent.request('session/prompt', {
+    const request: PromptRequest = {
       sessionId,
       prompt: [
         { type: 'text', text: prompt },
@@ -78,7 +107,9 @@ export async function acp(
           data: file.data.toString('base64'),
         })),
       ],
-    })
+    }
+    const result = await agent.request('session/prompt', request)
+    if (endash && result.stopReason === 'cancelled') throw new Rejected('providers.requestFailed')
     return answer
   } finally {
     ctx.signal.removeEventListener('abort', abort)

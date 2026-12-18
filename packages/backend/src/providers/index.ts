@@ -1,3 +1,6 @@
+import { Antigravity } from './antigravity.js'
+import { mkdirSync, realpathSync } from 'node:fs'
+import type { Home } from '../home.js'
 import { attachmentTypes } from './attachments.js'
 import { nextRevision } from '../revision.js'
 import { ProviderGuarantees } from './guarantees.js'
@@ -28,7 +31,7 @@ const models = {
   openrouter: [],
   compatible: [],
   opencode: [],
-  gemini: [],
+  antigravity: [],
   claude: ['sonnet'],
   codex: ['gpt-5.2-codex'],
   acp: [],
@@ -37,7 +40,6 @@ const owner = 'endash.providers'
 
 export class Providers implements TrustedPlugin {
   private readonly configs = new Map<string, ProviderConfig>()
-  private geminiLoginApproved = false
   readonly manifest = defineManifest({
     id: owner,
     name: 'providers.title',
@@ -59,21 +61,19 @@ export class Providers implements TrustedPlugin {
     private readonly vault: CredentialVault,
     private readonly workspaces: Workspaces,
     readonly pins: BinaryPins,
+    private readonly home: Home,
   ) {
     events.subscribe(0, (e) => {
       if (e.type === 'provider.configured') this.configs.set(e.payload.id, e.payload)
-      if (
-        e.type === 'provider.setup' &&
-        e.payload.id === owner + '.gemini' &&
-        e.payload.action === 'login' &&
-        e.payload.phase === 'checking'
-      )
-        this.geminiLoginApproved = true
     })
   }
 
   worker(name: string, path: string, sandbox: string[]) {
-    return new HarnessWorker(this.pins, name, path, sandbox, name === 'gemini' && this.geminiLoginApproved)
+    if (name !== 'antigravity') return new HarnessWorker(this.pins, name, path, sandbox)
+    const profile = resolve(this.home.state, 'antigravity')
+    mkdirSync(profile, { recursive: true, mode: 0o700 })
+    if (realpathSync(profile) !== profile) throw new Rejected('providers.invalidConfig')
+    return new HarnessWorker(this.pins, name, path, sandbox, profile)
   }
 
   config(id: string) {
@@ -129,7 +129,14 @@ export class Providers implements TrustedPlugin {
                 }) as typeof ctx.authorize,
               }
               if (name === 'opencode') return acp(scoped, prompt, worker, ['acp'])
-              if (name === 'gemini') return acp(scoped, prompt, worker, ['--acp'])
+              if (name === 'antigravity') {
+                const connection = await bridge(scoped, registry)
+                try {
+                  return await new Antigravity(worker).run(scoped, prompt, connection)
+                } finally {
+                  connection.close()
+                }
+              }
               if (name === 'acp') return acp(scoped, prompt, worker, this.configs.get(id)?.args)
               const mediated = name === 'codex' && !nativeCodexWrites
               const connection = await bridge(mediated ? ctx : scoped, registry, mediated)
@@ -165,7 +172,8 @@ export class Providers implements TrustedPlugin {
       const limitations = harness ? ['externalTools', 'externalContext', 'reportedUsage'] : []
       if (harness && name === 'codex') limitations.push('restrictedTools', 'noConsultation')
       if (harness && name === 'claude') limitations.push('restrictedTools')
-      if (harness && ['opencode', 'gemini', 'acp'].includes(name))
+      if (harness && name === 'antigravity') limitations.push('externalPermissions', 'noConsultation')
+      if (harness && ['opencode', 'acp'].includes(name))
         limitations.push('externalPermissions', 'noConsultation', 'noDelegation')
       return {
         id,

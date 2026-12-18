@@ -45,6 +45,7 @@ const actor = z.enum(['user', 'parent', 'system'])
 const exchange = { exchangeId: z.uuid().optional() }
 const options = obj({ ...selection, folder: text, mode, depth: count.max(32) })
 const agent = options.extend({
+  needsModel: z.literal(true).optional(),
   revision,
   profile: profile.optional(),
   id,
@@ -97,6 +98,7 @@ const preferences = obj({
   locale: z.enum(['system', 'en', 'es', 'ru', 'pt-BR']),
   theme: z.enum(['system', 'light', 'dark']),
   motion: z.enum(['system', 'reduced', 'full']),
+  sound: z.enum(['on', 'off']).default('on'),
   onboarding: obj({
     step: z.enum(['welcome', 'providers', 'model', 'permissions', 'import', 'privacy']),
     completed: z.boolean(),

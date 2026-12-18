@@ -42,7 +42,7 @@ export class AIService {
     const vault = new EncryptedVault(store.credentials, encryption)
     this.core = new BaseCore(vault, history, permissions, inbox, limit)
     const workspaces = new Workspaces(home, this.core, events)
-    const providers = new Providers(events, vault, workspaces, new BinaryPins(home, permissions.protectedPaths))
+    const providers = new Providers(events, vault, workspaces, new BinaryPins(home, permissions.protectedPaths), home)
     this.setup = new ProviderSetup(home, providers, vault, events, methods, inbox, limit)
     const ledger = new Ledger(events, limit, this.setup.catalog, () => registry.list('provider').map((e) => e.id))
     this.services = new Services(home, events, graph, this.core, this.setup.catalog, extensions, workspaces, ledger)

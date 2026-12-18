@@ -1,3 +1,4 @@
+import { retiredProvider } from '../retired.js'
 import Database from 'better-sqlite3'
 import { join } from 'node:path'
 import { catalogModel, type CatalogModel, type Params } from '@endash/protocol'
@@ -47,6 +48,7 @@ export class Catalog {
     this.db.exec(`CREATE TABLE IF NOT EXISTS models(
       provider TEXT NOT NULL, id TEXT NOT NULL, data TEXT NOT NULL, refreshed TEXT NOT NULL,
       PRIMARY KEY(provider,id))`)
+    this.clear(retiredProvider)
   }
 
   replace(id: string, models: CatalogModel[]) {
@@ -70,7 +72,7 @@ export class Catalog {
 
   private enrich(entry: CatalogModel) {
     const name = entry.provider.slice(prefix.length)
-    const vendor = name === 'codex' ? 'openai' : name === 'gemini' ? 'google' : name
+    const vendor = name === 'codex' ? 'openai' : name
     if (!['openai','anthropic','google'].includes(vendor)) return entry
     const router = this.get(prefix + 'openrouter', vendor + '/' + entry.id)
     if (!router) return entry

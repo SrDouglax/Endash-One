@@ -15,7 +15,7 @@ export class ProviderGuarantees {
       case 'endash.providers.codex':
         return ['read', 'folder', 'full']
       case 'endash.providers.opencode':
-      case 'endash.providers.gemini':
+      case 'endash.providers.antigravity':
       case 'endash.providers.acp':
         return ['full']
       default:

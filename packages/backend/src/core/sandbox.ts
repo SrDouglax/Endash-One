@@ -278,7 +278,6 @@ export function workerFiles(args: string[], binary: string, provider: string, in
   const credentials: Record<string, string[]> = {
     codex: ['.codex/auth.json'],
     claude: ['.claude/.credentials.json', '.claude.json'],
-    gemini: ['.gemini/oauth_creds.json'],
     opencode: ['.local/share/opencode/auth.json'],
   }
   const name = provider.split('.').at(-1)!

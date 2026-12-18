@@ -8,7 +8,7 @@ export const harnesses = {
   claude: { package: '@anthropic-ai/claude-code', login: ['auth','login'], update: ['update'] },
   codex: { package: '@openai/codex', login: ['login'], update: ['update'] },
   opencode: { package: 'opencode-ai', login: ['auth','login'], update: ['upgrade'] },
-  gemini: { package: '@google/gemini-cli', login: [], update: [] },
+  antigravity: { package: null, login: ['login','--no-browser'], update: ['update'] },
 }
 export type Harness = keyof typeof harnesses
 export function isHarness(name: string): name is Harness {
@@ -16,6 +16,7 @@ export function isHarness(name: string): name is Harness {
 }
 
 export function locate(name: string) {
+  if (name === 'antigravity') name = 'agy'
   if (name.startsWith('/')) return executable(name)
   const env = executable(name)
   if (env) return env
