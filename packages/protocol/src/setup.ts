@@ -9,6 +9,8 @@ export const catalogModel = z.strictObject({
   contextSize: z.int().positive().nullable(),
   capabilities: z.array(text),
   inputPrice: price, outputPrice: price, cachedPrice: price,
+  releasedAt: z.iso.datetime().nullable().optional(),
+  rank: z.int().nonnegative().optional(),
 })
 export const providerHealth = z.strictObject({
   id: text, status: z.enum(['ready','needsLogin','needsUpdate','notInstalled','unreachable']),

@@ -12,10 +12,18 @@ export const remote = z.object({
   limit: z.object({ context: maybe }).optional(),
   cost: z.object({ input: maybe, output: maybe, cache: z.object({ read: maybe }).optional() }).optional(),
   capabilities: z.record(z.string(), z.unknown()).nullish(),
+  created: z.number().positive().nullish(),
+  created_at: z.string().nullish(),
+  release_date: z.string().nullish(),
 })
 
 export function model(provider: string, id: string, name = id, capabilities: string[] = []): CatalogModel {
   return { provider, id, name, capabilities, inputPrice: null, outputPrice: null, cachedPrice: null, contextSize: null }
+}
+
+function released(seconds?: number | null, stamp?: string | null) {
+  const time = seconds ? seconds * 1000 : stamp ? Date.parse(stamp) : NaN
+  return Number.isFinite(time) && time > 0 ? new Date(time).toISOString() : null
 }
 
 function perMillion(price?: number) {
@@ -40,5 +48,6 @@ export function normalize(provider: string, raw: unknown, qualified?: string) {
   result.inputPrice = m.cost?.input ?? perMillion(m.pricing?.prompt)
   result.outputPrice = m.cost?.output ?? perMillion(m.pricing?.completion)
   result.cachedPrice = m.cost?.cache?.read ?? perMillion(m.pricing?.input_cache_read)
+  result.releasedAt = released(m.created, m.created_at ?? m.release_date)
   return result
 }

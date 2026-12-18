@@ -4,6 +4,40 @@ import { catalogModel, type CatalogModel, type Params } from '@endash/protocol'
 import type { Home } from '../../home.js'
 import { prefix } from './harnesses.js'
 
+class ModelOrder {
+  static compare(a: CatalogModel, b: CatalogModel) {
+    if (a.provider !== b.provider) return a.provider < b.provider ? -1 : 1
+    const dated = ModelOrder.time(b) - ModelOrder.time(a)
+    if (dated !== 0) return dated
+    const version = ModelOrder.version(b.id, a.id)
+    if (version !== 0) return version
+    const stamped = ModelOrder.stamp(b.id) - ModelOrder.stamp(a.id)
+    if (stamped !== 0) return stamped
+    return (a.rank ?? 0) - (b.rank ?? 0)
+  }
+
+  private static time(entry: CatalogModel) {
+    const stamp = entry.releasedAt ? Date.parse(entry.releasedAt) : NaN
+    return Number.isFinite(stamp) ? stamp : 0
+  }
+
+  private static stamp(id: string) {
+    const day = /(?:^|\D)(20\d{2})-?(\d{2})-?(\d{2})(?:\D|$)/.exec(id)
+    return day ? Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])) : 0
+  }
+
+  private static version(left: string, right: string) {
+    const parts = (id: string) => (id.match(/\d+(?:\.\d+)?/g) ?? []).filter((part) => part.length < 8).map(Number)
+    const a = parts(left)
+    const b = parts(right)
+    for (let index = 0; index < Math.max(a.length, b.length); index += 1) {
+      const delta = (a[index] ?? -1) - (b[index] ?? -1)
+      if (delta !== 0) return delta
+    }
+    return 0
+  }
+}
+
 export class Catalog {
   private readonly db: Database.Database
 
@@ -20,7 +54,7 @@ export class Catalog {
     const insert = this.db.prepare('INSERT OR REPLACE INTO models VALUES (?,?,?,?)')
     this.db.transaction(() => {
       this.clear(id)
-      for (const item of models) insert.run(id, item.id, JSON.stringify(catalogModel.parse(item)), refreshedAt)
+      models.forEach((item, rank) => insert.run(id, item.id, JSON.stringify(catalogModel.parse({ ...item, rank })), refreshedAt))
     })()
     return { id, count: models.length, refreshedAt }
   }
@@ -76,6 +110,7 @@ export class Catalog {
       const result = this.enrich(item)
       if (!capability || result.capabilities.includes(capability)) matches.push(result)
     }
+    matches.sort(ModelOrder.compare)
     return { total: matches.length, models: matches.slice(offset,offset + limit) }
   }
 
