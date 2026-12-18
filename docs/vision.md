@@ -200,9 +200,9 @@ There is no app currency. Usage is shown in the unit the person actually pays in
 
 **Running out, without ever forcing a stop.** The app never terminates an agent by force.
 
-1. Near the end, the agent gets a warning that its budget is running out.
-2. When it runs out, the agent is told to finish now and must wrap up on its own with a final answer.
-3. If it keeps going past a small tolerance, the app still does not stop it. It only blocks new heavy actions (delegating, writing, running commands), lets the final answer through, and marks the node as over budget so you or the parent decide.
+1. Near the end, the agent gets a warning that its budget is running out. It can ask its parent for more, with a short reason and what is left to do.
+2. When it runs out, the parent agent decides. It receives what the child spent, what it has done and what it still needs, and either grants more from its own remaining budget (within its limits and the global limits) or tells the child to finish. The child holds new heavy actions while it waits. If the parent does not answer in time, or has nothing left to give, the child is told to finish now and wraps up on its own with a final answer. You can always grant more or end it yourself from the node.
+3. If it keeps going past a small tolerance after being told to finish, the app still does not stop it. It only blocks new heavy actions (delegating, writing, running commands), lets the final answer through, and marks the node as over budget so you or the parent decide.
 
 **Agents understand their budget.** The explanation lives in the delegation tool itself, so it only enters the context when the agent is about to delegate. It explains what a percentage of a plan window and an amount of money mean, how much typical actions use, and how the budget it gives or receives affects the depth and quality of the result.
 
