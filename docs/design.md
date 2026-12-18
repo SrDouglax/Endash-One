@@ -10,7 +10,7 @@ Swiss grotesque. The interface takes its character from Swiss poster design, not
 - **Black and white, high contrast.** The neutral palette is close to pure black and white. Color appears only where it means something (action types, states, warnings).
 - **Solid blocks instead of soft cards.** The main agent is a solid inverted block. Subagents are marked by a thick rule on their left, not boxed in rounded cards. Few borders, no shadows, small or no corner radius.
 - **Grid and alignment.** Everything sits on a strict grid with generous space, flush left, like a poster.
-- **The header** is the wordmark "One" next to the logo, the credit as plain figures, and no approval control, since approvals arrive as notifications. No pills, no chips, and no border or divider under the header.
+- **The header** is the wordmark "One" next to the logo, usage as plain figures (each plan as a percentage with its reset time, and API spending as money), and no approval control, since approvals arrive as notifications. No pills, no chips, and no border or divider under the header.
 - Dark mode inverts the same system, it does not change its character.
 
 ## Principles
@@ -66,7 +66,7 @@ Each node shows, at a glance,
 - the provider's official icon,
 - a badge when it runs through a subscription harness or ACP ("via Claude Code"),
 - its state, through the status line,
-- its remaining credit, going down as it works, and an over budget mark when it runs out,
+- what it is spending, as a percentage of its plan or as money, and an over budget mark when its budget runs out,
 - its attached folder, when it has one.
 
 Details stay in the side panel, not on the node.
@@ -103,7 +103,7 @@ The logo is a solid O with the en dash cut out of it, its ends cut on a diagonal
 | Finishing | Told to finish now, wrapping up |
 | Done | Task returned |
 | Error | Something failed |
-| Over budget | Credit ran out |
+| Over budget | Its budget ran out |
 
 The line is free to change shape, but it is always one single continuous line, like a rope. It can bend, wave, curl, coil, tighten, slacken, stretch or shrink, never split into pieces, dashes or dots, and it starts from and returns to the straight idle dash. Each animation is defined in the prototype.
 
@@ -139,7 +139,7 @@ The line is free to change shape, but it is always one single continuous line, l
 
 - The interface is localized from the start. Every piece of text goes through translation keys, never hardcoded.
 - The first languages are English, Spanish, Russian and Brazilian Portuguese. The app follows the system language by default, and you can change it in settings.
-- Dates, numbers, credits and durations are formatted for the chosen locale.
+- Dates, numbers, percentages, money and durations are formatted for the chosen locale.
 - Messages the backend shows to people (errors, warnings, approval requests) are sent as keys with parameters and translated by the interface.
 - Plugins can ship their own translations.
 

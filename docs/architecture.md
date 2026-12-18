@@ -17,7 +17,7 @@ flowchart TB
     Core[Protected core]
     Runtime[Agent runtime]
     Memory[Memory engine]
-    Others[Providers, credits, workspaces, plugins, MCP]
+    Others[Providers, usage, workspaces, plugins, MCP]
   end
   PluginHost[Plugin hosts]
   Harness[Harness workers, Claude Code and Codex]
@@ -47,12 +47,12 @@ Every module talks to the others through typed interfaces, so any one of them ca
 
 | Module | Responsibility |
 |---|---|
-| Protected core | Permission modes and rules, the approval inbox, credentials, the global credit limit and the self-modification history. Only the interface can change it. |
+| Protected core | Permission modes and rules, the approval inbox, credentials, the global limits and the self-modification history. Only the interface can change it. |
 | Agent runtime | The agent graph, delegation, lifecycle, scheduling, the agent loop for API agents, and the stop control. |
 | Provider layer | One adapter per provider. API adapters speak to model APIs directly. Harness adapters drive Claude Code and Codex and translate their events. An ACP adapter connects any agent that speaks the Agent Client Protocol. |
 | Context manager | Builds each agent's context, applies the compaction policy and loads tool guidance only when needed. |
 | Memory engine | Files and the event log as source of truth, indexes, retrieval, and the secret filter. |
-| Credit ledger | Translates usage into credits, tracks balances per agent and task, and raises warnings and the finish-now signal. |
+| Usage ledger | Records usage in each provider's own unit (plan window percentage with resets for subscriptions, money for API keys), tracks budgets per agent and task, and raises warnings and the finish-now signal. |
 | Workspace manager | Folders attached to agents, the worktree pool, sparse checkout, reflink copies, write serialization outside Git, and checkpoints. |
 | Plugin manager | Installs, loads, isolates and updates plugins, themes and skills. |
 | MCP hub | Connects to external MCP servers and serves Endash One's own MCP tools (memory, delegation) to harness agents. |
@@ -62,7 +62,7 @@ Every module talks to the others through typed interfaces, so any one of them ca
 
 ## State and events
 
-All agent activity is stored as an append-only event log (agent created, task sent, tool used, credit spent, result returned and so on). Current state is derived from it.
+All agent activity is stored as an append-only event log (agent created, task sent, tool used, usage recorded, result returned and so on). Current state is derived from it.
 
 - The animated tree is just a live view of this stream, so every edge animation corresponds to a real event.
 - Replaying past activity in the tree comes for free.
@@ -74,7 +74,7 @@ The event log and derived state are stored in SQLite, in WAL mode.
 
 ### Agent loop for API agents
 
-Each turn the runtime builds the context, calls the model, runs the requested tools through the permission engine, records events and charges credits. The built-in tools are file access, shell, delegate, ask parent, consult, memory, and finish.
+Each turn the runtime builds the context, calls the model, runs the requested tools through the permission engine, records events and records usage. The built-in tools are file access, shell, delegate, ask parent, consult, memory, and finish.
 
 ### Harness agents
 

@@ -26,7 +26,7 @@ Any agent can delegate to another one, and when it does it chooses the model of 
 
 Each agent can use a different model, for example a strong model for the main agent and a cheaper one for subagents.
 
-A child never exceeds its parent. Its permissions, delegation depth and credit are always at most what its parent has. The permission mode is set per agent, capped by the parent's.
+A child never exceeds its parent. Its permissions, delegation depth and budget are always at most what its parent has. The permission mode is set per agent, capped by the parent's.
 
 ### Folders instead of projects
 
@@ -50,7 +50,7 @@ As a general principle, anything the agents can do on their own, you can also do
 - Every agent has a stop control, and there is a "stop all".
 - Stopping interrupts the agent's current turn, like pressing Esc in Claude Code. The agent and its context stay, ready to continue.
 - Only you stop an agent this way. The app itself never does.
-- The global credit limit pause applies to all agents at once.
+- The global limit pause applies to all agents at once.
 
 ### Parallel work in the same repository
 
@@ -129,8 +129,8 @@ The main agent always has its composer right on the canvas, the message box with
 - Right-click anywhere on the canvas to create a subagent there.
 - You can talk to that agent directly. Its conversation stays until you delete it.
 - You can connect agents to each other, like linking items on a real canvas.
-- An agent created on the canvas is a child of the node you right-clicked, or of the main agent if you clicked on empty space, and it inherits that parent's defaults (model, credit, permissions, folder).
-- A connection lets one agent consult another, ask and get an answer, but not command it. The agent that asks pays the credit.
+- An agent created on the canvas is a child of the node you right-clicked, or of the main agent if you clicked on empty space, and it inherits that parent's defaults (model, budget, permissions, folder).
+- A connection lets one agent consult another, ask and get an answer, but not command it. The agent that asks pays for the answer.
 
 In practice the tree is a graph, since an agent can also consult an agent in another branch. The top-to-bottom tree stays as the main layout, with branches that collapse and group, and cross links drawn on top of it.
 
@@ -178,34 +178,33 @@ Connecting a provider should feel automatic, in the spirit of T3 Code.
 Claude Code and Codex run as workers with their own loop, tools, compaction and memory. Endash One enforces from the outside what it can.
 
 - Permissions through each harness's own permission settings and hooks.
-- Credits from the usage each harness reports.
+- Plan usage percentage and reset times as each harness reports them.
 - Delegation and memory offered to them as MCP tools served by Endash One.
 - Compaction is left to the harness.
 
 The interface marks these agents with a badge such as "via Claude Code" and lists what degrades in that mode. Agents on API keys get every guarantee.
 
-## Usage credits
+## Usage and budgets
 
-Usage is measured in platform credits, a single approximate unit of effort shown with a "~". One credit is worth US$ 0.01 of estimated API cost, the same scale Claude Code already reports, so subscription and API usage share one ruler. Each provider is translated into it.
+There is no app currency. Usage is shown in the unit the person actually pays in, so they always know what they are spending.
 
-- **API keys.** Estimated dollar cost from tokens and a price table.
-- **Claude Code.** The estimated cost it reports for each run.
-- **Codex.** Tokens weighted per model by an app table (output costs more than input, cache costs less). Whether Codex reports tokens on a ChatGPT subscription still needs a quick test (`codex exec --json`).
-- **No data from the provider.** Fall back to turns and time.
+- **Subscriptions (Claude Code, Codex and other plans).** Usage is the percentage of the plan used in the current usage window, as the provider reports it, with when the window resets. Windows follow the provider: a scheduled reset, or an unscheduled one, such as OpenAI resetting limits without notice, simply starts a new window. When a plan has more than one window (for example a short one and a weekly one), each is shown.
+- **API keys.** Usage is the money spent, in US dollars, from the cost the provider reports, or from tokens and the price table when it reports none, marked as an estimate.
+- **No data from the provider.** Show turns and time instead of inventing a number.
 
-**Global limit.** There is no limit by default. You can set a global limit with a time window (day, month, or since the app started), and it lives in the protected core. You get a warning at 80%, and at the limit the app pauses and asks for your confirmation.
+**Global limits.** There are no limits by default. You can set, in the protected core, a maximum percentage of each plan's window and a maximum amount of money per day or month for API keys. You get a warning at 80%, and at the limit the app pauses and asks for your confirmation.
 
-**Credit per delegation.** When an agent delegates, it can give the subagent credit, picking from presets (small, medium, large) within defaults you set. A child never gets more than its parent's remaining balance. Credit is granted per task, and what is left returns to the parent when each task finishes, so a reused subagent gets new credit for each new task.
+**Budget per delegation.** When an agent delegates, it can give the subagent a budget in the unit of the subagent's provider: a percentage of the plan's window for a subscription, or an amount of money for an API key, picking from presets within defaults you set. A child never gets more than its parent's remaining budget in that unit; where the parent has no budget in that unit, only the global limits apply. A budget is granted per task, and what is left returns to the parent when each task finishes.
 
-**In the tree.** Each node shows its remaining credit going down as it works.
+**In the tree.** Each node shows what it is spending, as a percentage of the plan or as money, going up as it works.
 
 **Running out, without ever forcing a stop.** The app never terminates an agent by force.
 
-1. Near the end, the agent gets a warning that its credit is running out.
+1. Near the end, the agent gets a warning that its budget is running out.
 2. When it runs out, the agent is told to finish now and must wrap up on its own with a final answer.
 3. If it keeps going past a small tolerance, the app still does not stop it. It only blocks new heavy actions (delegating, writing, running commands), lets the final answer through, and marks the node as over budget so you or the parent decide.
 
-**Agents understand what credits mean.** Credits are never an arbitrary number to the agent. The explanation lives in the delegation tool itself, not in the general prompt, so it only enters the context when the agent is about to delegate. It explains concretely how credits work, what they measure, how much typical actions cost, and how the amount it gives or receives affects the depth and quality of the final result, so it reasons about credit before delegating and while it works.
+**Agents understand their budget.** The explanation lives in the delegation tool itself, so it only enters the context when the agent is about to delegate. It explains what a percentage of a plan window and an amount of money mean, how much typical actions use, and how the budget it gives or receives affects the depth and quality of the result.
 
 ## Permissions and safety
 
@@ -229,7 +228,7 @@ The protected core is the part of the app that keeps you in control. It holds
 - permissions,
 - the change history and rollback,
 - credentials,
-- the global credit limit.
+- the global limits.
 
 The agent never changes the protected core, in any mode, including full access. It can only suggest a change, and you apply it yourself with a control in the interface. This way a prompt injection cannot use an approval request to gain permissions.
 
