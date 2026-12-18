@@ -1,5 +1,5 @@
 import { Check, FileText, Globe, GitMerge, Lock, SquareTerminal, X, type LucideIcon } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, type Variants } from "motion/react";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { ApprovalKind, ApprovalRequest } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
@@ -168,6 +168,8 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
   );
 }
 
+const COMPACT_TEXT: Variants = { gone: { opacity: 0, transition: { duration: 0.06 } } };
+
 function CompactApprovals({ approvals, onSummon }: { readonly approvals: readonly ApprovalRequest[]; readonly onSummon: () => void }) {
   const runtime = useRuntime();
   const { t } = useI18n();
@@ -198,28 +200,41 @@ function CompactApprovals({ approvals, onSummon }: { readonly approvals: readonl
     <motion.div
       className="ed-approvals__compact"
       onKeyDown={onKeyDown}
-      initial={{ opacity: 0, y: reduced ? 0 : 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, transition: { duration: 0.1, ease: tokens.motion.easeIn } }}
-      transition={{ opacity: { duration: 0.14, ease: tokens.motion.easeOut, delay: 0.03 }, y: reduced ? { duration: 0 } : { ...SETTLE, delay: 0.03 } }}
+      initial="hidden"
+      animate="shown"
+      exit="gone"
+      variants={{
+        hidden: { opacity: 0, y: reduced ? 0 : 8 },
+        shown: { opacity: 1, y: 0, transition: { opacity: { duration: 0.14, ease: tokens.motion.easeOut, delay: 0.03 }, y: reduced ? { duration: 0 } : { ...SETTLE, delay: 0.03 } } },
+        gone: { opacity: 0, transition: { duration: 0.1, ease: tokens.motion.easeIn, delay: 0.03 } },
+      }}
     >
-      <button type="button" className="ed-approvals__summon" aria-keyshortcuts="Control+Shift+A" aria-label={t("approvals.summon", { name })} onClick={summon}>
-        {agent ? <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={16} /> : null}
+      <motion.button
+        type="button"
+        className="ed-approvals__summon"
+        variants={COMPACT_TEXT}
+        aria-keyshortcuts="Control+Shift+A"
+        aria-label={t("approvals.summon", { name })}
+        onClick={summon}
+      >
         <span className="ed-approvals__count">{t("approvals.count", { count: approvals.length })}</span>
-        <span className="ed-approvals__who">{name}</span>
-      </button>
-      <button type="button" className="ed-approvals__quick" aria-keyshortcuts={keyApprove} onClick={() => void runtime.controller.approve(top.id)}>
+        <span className="ed-approvals__who">
+          {agent ? <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={16} /> : null}
+          <span className="ed-approvals__name">{name}</span>
+        </span>
+      </motion.button>
+      <motion.button type="button" className="ed-approvals__quick" variants={COMPACT_TEXT} aria-keyshortcuts={keyApprove} onClick={() => void runtime.controller.approve(top.id)}>
         {t("approvals.approve")}
         <kbd className="ed-kbd" aria-hidden="true">
           {keyApprove}
         </kbd>
-      </button>
-      <button type="button" className="ed-approvals__quick" aria-keyshortcuts={keyDeny} onClick={() => void runtime.controller.deny(top.id)}>
+      </motion.button>
+      <motion.button type="button" className="ed-approvals__quick" variants={COMPACT_TEXT} aria-keyshortcuts={keyDeny} onClick={() => void runtime.controller.deny(top.id)}>
         {t("approvals.deny")}
         <kbd className="ed-kbd" aria-hidden="true">
           {keyDeny}
         </kbd>
-      </button>
+      </motion.button>
     </motion.div>
   );
 }

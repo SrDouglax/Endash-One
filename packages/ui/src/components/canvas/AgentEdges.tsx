@@ -1,5 +1,7 @@
 import { useInternalNode, type Edge, type EdgeProps, type InternalNode } from "@xyflow/react";
+import { motion } from "motion/react";
 import { memo } from "react";
+import { FOLD } from "../../motion/presets";
 import type { PulseView } from "./RopeAnimator";
 import { RopeEdge } from "./RopeEdge";
 
@@ -8,6 +10,7 @@ export type TreeEdgeShape = "fan" | "below" | "right";
 export interface AgentEdgeData extends Record<string, unknown> {
   readonly pulses: readonly PulseView[];
   readonly shape?: TreeEdgeShape;
+  readonly folding?: boolean;
 }
 
 export type TreeFlowEdge = Edge<AgentEdgeData, "tree">;
@@ -50,7 +53,11 @@ function TreeEdgeView({ source, target, data }: EdgeProps<TreeFlowEdge>) {
   if (!parent || !child) return null;
   const shape = data?.shape ?? "fan";
   const path = shape === "below" ? belowPath(parent, child) : shape === "right" ? rightPath(parent, child) : fanPath(parent, child);
-  return <RopeEdge className="ed-edge ed-edge--tree" shape={shape} path={path} pulses={data?.pulses ?? NO_PULSES} />;
+  return (
+    <motion.g initial={false} animate={data?.folding ? { opacity: 0, y: -8 } : { opacity: 1, y: 0 }} transition={FOLD}>
+      <RopeEdge className="ed-edge ed-edge--tree" shape={shape} path={path} pulses={data?.pulses ?? NO_PULSES} />
+    </motion.g>
+  );
 }
 
 interface Box {

@@ -155,7 +155,7 @@
 
 .ed-onboarding .ed-collapse__inner {
   scroll-margin-top: 96px;
-  scroll-margin-bottom: 104px;
+  scroll-margin-bottom: 72px;
 }
 
 .ed-onboarding__back {
@@ -375,14 +375,6 @@
   padding-right: 128px;
 }
 
-.ed-onboarding__counts {
-  transition: opacity var(--ed-duration-component) var(--ed-ease-out);
-}
-
-.ed-onboarding__source[data-open] .ed-onboarding__counts {
-  opacity: 0.45;
-}
-
 .ed-onboarding__source .ed-check {
   gap: var(--ed-space-2);
 }
@@ -523,15 +515,27 @@
   }
 
   .ed-onboarding__step {
-    gap: var(--ed-space-3);
+    gap: var(--ed-space-2);
+  }
+
+  .ed-onboarding__head {
+    gap: var(--ed-space-2);
+  }
+
+  .ed-onboarding__content {
+    gap: 10px;
   }
 
   .ed-modes {
-    gap: 6px;
+    gap: 4px;
   }
 
   .ed-mode {
-    padding-block: 6px;
+    padding-block: 4px;
+  }
+
+  .ed-onboarding__limit .ed-collapse__inner {
+    padding-top: var(--ed-space-2);
   }
 
   .ed-onboarding .ed-onboarding__limit {

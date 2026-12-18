@@ -400,3 +400,19 @@
 .ed-node__credit[data-closed] {
   color: var(--ed-color-text-subtle);
 }
+
+.ed-node__chevron {
+  transition: transform 200ms var(--ed-ease-out);
+}
+
+.ed-node__chevron[data-open] {
+  transform: rotate(180deg);
+}
+
+.ed-chip--arrive {
+  animation: ed-fade-in 120ms var(--ed-ease-out) both;
+}
+
+[data-motion="reduced"] .ed-node__chevron {
+  transition: none;
+}

@@ -1,6 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { ChevronDown, ChevronUp, Folder, Square } from "lucide-react";
-import { EASE_IN_OUT, SETTLE, SNAP } from "../../motion/presets";
+import { ChevronDown, Folder, Square } from "lucide-react";
+import { FOLD, SETTLE, SNAP } from "../../motion/presets";
 import { motion } from "motion/react";
 import { memo, useRef, type KeyboardEvent } from "react";
 import { useBottomAnchor } from "./useBottomAnchor";
@@ -143,7 +143,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
       }
       transition={
         data.departing
-          ? { duration: 0.18, ease: EASE_IN_OUT }
+          ? FOLD
           : veiled
           ? { duration: componentS * 0.8, ease: tokens.motion.easeIn }
           : {
@@ -187,7 +187,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
           <Folder aria-hidden="true" />
           <span>{agent.folder ? shortFolder(agent.folder) : t("node.noFolder")}</span>
         </span>
-        {data.hiddenCount > 0 ? <span className="ed-chip">{t("node.hidden", { count: data.hiddenCount })}</span> : null}
+        {data.hiddenCount > 0 ? <span className="ed-chip ed-chip--arrive">{t("node.hidden", { count: data.hiddenCount })}</span> : null}
         <SpendFigure agent={agent} className="ed-node__credit" />
       </div>
       <span className="ed-node__meter" aria-hidden="true">
@@ -230,7 +230,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
             runtime.view.setBranchMode(agent.id, data.expanded ? "collapsed" : "expanded");
           }}
         >
-          {data.expanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+          <ChevronDown className="ed-node__chevron" data-open={data.expanded || undefined} aria-hidden="true" />
         </button>
       ) : null}
       <Handle id="out" type="source" position={Position.Bottom} className="ed-handle ed-handle--anchor" isConnectable={false} />
@@ -266,7 +266,7 @@ function CompactNodeView({ data }: NodeProps<CompactFlowNode>) {
       onKeyDown={onKeyDown}
       onFocus={() => runtime.view.focus(agent.id)}
       initial={{ opacity: 0, y: -4 }}
-      animate={data.departing ? { opacity: 0, y: -6, transition: { duration: 0.18, ease: EASE_IN_OUT } } : { opacity: 1, y: 0 }}
+      animate={data.departing ? { opacity: 0, y: -6, transition: FOLD } : { opacity: 1, y: 0 }}
       transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
     >
       <Handle id="in" type="target" position={Position.Top} className="ed-handle ed-handle--anchor" isConnectable={false} />
@@ -381,7 +381,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
             runtime.view.setBranchMode(agent.id, data.expanded ? "collapsed" : "expanded");
           }}
         >
-          {data.expanded ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+          <ChevronDown className="ed-node__chevron" data-open={data.expanded || undefined} aria-hidden="true" />
         </button>
       ) : null}
       <Handle id="out" type="source" position={Position.Bottom} className="ed-handle ed-handle--anchor" isConnectable={false} />

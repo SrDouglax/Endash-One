@@ -286,10 +286,9 @@ export function AgentCanvas() {
         target: id,
         sourceHandle: "out",
         targetHandle: "in",
-        className: "ed-edge--folding",
         selectable: false,
         focusable: false,
-        data: { pulses: [], shape: box.hangs ?? "fan" },
+        data: { pulses: [], shape: box.hangs ?? "fan", folding: true },
       });
     }
     const seen = new Set<string>();
