@@ -2,8 +2,10 @@ import { Checkbox } from "../common/Checkbox";
 import { isUsable, providerName } from "../../data/ProviderSource";
 import { TriangleAlert } from "lucide-react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { EASE_IN, EASE_OUT, SNAP, rise } from "../../motion/presets";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { TrackMarker } from "../../motion/TrackMarker";
+import { useTrack } from "../../motion/useTrack";
+import { EASE_IN, EASE_OUT, rise } from "../../motion/presets";
 import { importKind } from "../../data/importKinds";
 import type { ImportReport, ImportSource } from "../../data/ServicesSource";
 import type { PermissionMode } from "../../data/types";
@@ -102,6 +104,8 @@ export function PermissionsStep() {
   const [mode, setMode] = useState<PermissionMode>(current);
   const [limited, setLimited] = useState(false);
   const [amount, setAmount] = useState("5");
+  const modesRef = useRef<HTMLDivElement>(null);
+  const selection = useTrack(modesRef, `[data-mode="${mode}"]`, mode);
   const [period, setPeriod] = useState<(typeof PERIODS)[number]>("day");
 
   useStepCommit(async () => {
@@ -119,10 +123,12 @@ export function PermissionsStep() {
     <StepContent>
       <fieldset className="ed-onboarding__fieldset">
         <legend className="ed-visually-hidden">{t("permission.title")}</legend>
-        <div className="ed-modes">
+        <div ref={modesRef} className="ed-modes">
+          {selection ? (
+            <TrackMarker className="ed-mode__selection" data-risk={mode === "fullAccess" || undefined} track={selection} base={100} duration={320} appear={200} />
+          ) : null}
           {MODES.map((value) => (
-            <motion.label key={value} className="ed-mode" data-risk={value === "fullAccess" || undefined} variants={rise}>
-              {mode === value ? <motion.span layoutId="ed-onboarding-mode" className="ed-mode__selection" transition={SNAP} aria-hidden="true" /> : null}
+            <motion.label key={value} className="ed-mode" data-mode={value} data-risk={value === "fullAccess" || undefined} variants={rise}>
               <input type="radio" name="ed-onboarding-mode" checked={mode === value} onChange={() => setMode(value)} />
               <span className="ed-mode__text">
                 <span className="ed-mode__label">

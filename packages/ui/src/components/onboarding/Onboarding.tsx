@@ -64,6 +64,13 @@ export function useStepDirection(): number {
   return useContext(DirectionContext);
 }
 
+function keepTail(text: string): string {
+  const cut = text.lastIndexOf(". ", text.length - 2);
+  if (cut < 0) return text;
+  const tail = text.slice(cut + 2);
+  return tail.length > 32 ? text : `${text.slice(0, cut + 2)}${tail.replace(/ /g, "\u00a0")}`;
+}
+
 export function Onboarding() {
   const runtime = useRuntime();
   const { t } = useI18n();
@@ -163,7 +170,7 @@ function StepHeading({ step }: { readonly step: OnboardingStep }) {
       </motion.h2>
       {step === "welcome" ? null : (
         <motion.p className="ed-onboarding__lead" variants={rise}>
-          {t(`onboarding.${step}.lead`)}
+          {keepTail(t(`onboarding.${step}.lead`))}
         </motion.p>
       )}
     </header>
