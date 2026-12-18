@@ -840,7 +840,7 @@ export const es = {
       skillsDetail: "Desactiva una habilidad para ocultarla de los agentes de Endash. Al quitarla, su carpeta va a la papelera de Endash y puedes recuperarla.",
       use: "Usar {name}",
       featureGroup: {
-        providers: "Proveedores",
+        providers: "Proveedores que pueden usar los agentes",
         tools: "Herramientas de los agentes",
         misc: "Otros",
       },

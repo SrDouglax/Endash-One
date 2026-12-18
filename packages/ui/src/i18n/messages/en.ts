@@ -837,7 +837,7 @@ export const en = {
       skillsDetail: "Turn a skill off to hide it from Endash agents. Removing moves its folder to the Endash trash, so you can bring it back.",
       use: "Use {name}",
       featureGroup: {
-        providers: "Providers",
+        providers: "Providers agents can use",
         tools: "Agent tools",
         misc: "Other",
       },

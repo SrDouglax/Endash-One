@@ -840,7 +840,7 @@ export const ptBR = {
       skillsDetail: "Desligue uma habilidade para escondê-la dos agentes do Endash. Remover leva a pasta para a lixeira do Endash, então dá para trazer de volta.",
       use: "Usar {name}",
       featureGroup: {
-        providers: "Provedores",
+        providers: "Provedores que os agentes podem usar",
         tools: "Ferramentas dos agentes",
         misc: "Outros",
       },
