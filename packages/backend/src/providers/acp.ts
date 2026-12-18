@@ -2,16 +2,15 @@ import { Rejected } from '../ai/errors.js'
 import { Readable, Writable } from 'node:stream'
 import { ClientApp, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
 import type { Answer, Invocation } from '../ai/contracts.js'
-import { worker } from './worker.js'
+import type { HarnessWorker } from './worker.js'
 
 export async function acp(
   ctx: Invocation,
   prompt: string,
-  path: string,
-  sandbox: string[],
+  worker: HarnessWorker,
   args: string[] = [],
 ): Promise<Answer> {
-  const child = worker(sandbox, path, args)
+  const child = worker.spawn(args)
   const stream = ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout))
   const answer: Answer = { content: '' }
   const app = new ClientApp()

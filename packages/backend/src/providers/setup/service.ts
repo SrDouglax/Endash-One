@@ -37,7 +37,7 @@ export class ProviderSetup {
     const cwd = mkdtempSync(join(tmpdir(),'endash-providers-'))
     this.cwd = cwd
     this.catalog = new Catalog(home)
-    this.probe = new Probe(cwd,this.controller.signal)
+    this.probe = new Probe(cwd, this.controller.signal, providers.pins)
     this.actions = new SetupActions(inbox,events,cwd,providers.pins,async id => {
       this.providers.binary(id.slice(prefix.length),true)
       await this.active.get(id)

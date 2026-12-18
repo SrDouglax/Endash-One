@@ -1,3 +1,4 @@
+import { startupPath } from '../executable.js'
 import type { BinaryPins } from './pins.js'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -97,7 +98,7 @@ export class SetupActions {
     }
     signal.throwIfAborted()
     const key = cmd.path === locate(id.slice(prefix.length)) ? id.slice(prefix.length) : 'npm'
-    if (!this.pins.verify(key, cmd.path)) throw new Rejected('providers.binaryChanged')
+    const interpreters = this.pins.resolve(key, cmd.path)
     report('running')
     const terminal = locate('/usr/bin/gnome-terminal') ?? locate('/usr/bin/xterm')
     const interactive = action === 'login' || cmd.args[0] === 'update' || cmd.args[0] === 'upgrade'
@@ -111,7 +112,7 @@ export class SetupActions {
       delete env.DISABLE_AUTOUPDATER
       delete env.OPENCODE_DISABLE_AUTOUPDATE
     }
-    env.PATH = dirname(cmd.path) + ':' + env.PATH
+    env.PATH = [...interpreters.map((file) => dirname(file)), dirname(cmd.path), ...startupPath].join(':')
     await new Promise<void>((resolve, reject) => {
       const child = spawn(path, args, { cwd: this.cwd, env, signal, stdio: 'ignore' })
       child.on('error', reject)

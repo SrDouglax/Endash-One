@@ -1,6 +1,7 @@
-import { base, bwrap, workerFiles, systemPath } from '../../core/sandbox.js'
-import { worker } from '../worker.js'
-import { execFile, spawn } from 'node:child_process'
+import { base, bwrap, systemPath } from '../../core/sandbox.js'
+import type { BinaryPins } from './pins.js'
+import { HarnessWorker } from '../worker.js'
+import { execFile } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { Readable, Writable } from 'node:stream'
 import { ClientApp, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
@@ -26,20 +27,20 @@ export class Probe {
   constructor(
     private readonly cwd: string,
     private readonly signal: AbortSignal,
+    private readonly pins: BinaryPins,
   ) {}
 
-  private sandbox(path: string, name = '') {
+  private worker(path: string, name = path.split('/').at(-1)!) {
     const args = base(true)
     args.push('--dir', this.cwd, '--chdir', this.cwd)
-    workerFiles(args, path, name || path.split('/').at(-1)!)
-    return [...args, '--']
+    return new HarnessWorker(this.pins, name.split('.').at(-1)!, path, [...args, '--'])
   }
 
   private run(path: string, args: string[]) {
     return new Promise<{ code: number; output: string }>((resolve, reject) => {
       execFile(
         bwrap,
-        [...this.sandbox(path), path, ...args],
+        this.worker(path).command(args),
         {
           env: { PATH: systemPath },
           timeout: 20000,
@@ -108,7 +109,7 @@ export class Probe {
         pathToClaudeCodeExecutable: path,
         env: { PATH: systemPath },
         spawnClaudeCodeProcess: (o) => {
-          const child = worker(this.sandbox(path, 'claude'), o.command, o.args, o.env)
+          const child = this.worker(path, 'claude').spawn(o.args, o.env, o.command)
           const stop = () => {
             child.kill('SIGKILL')
           }
@@ -134,11 +135,7 @@ export class Probe {
   }
 
   private child(path: string, args: string[], provider?: string) {
-    const child = spawn(bwrap, [...this.sandbox(path, provider), path, ...args], {
-      env: { PATH: systemPath },
-      stdio: 'pipe',
-      detached: true,
-    })
+    const child = this.worker(path, provider).spawn(args, {}, path, true)
     const stop = () => {
       if (child.pid) {
         try {
@@ -153,8 +150,6 @@ export class Probe {
       this.signal.removeEventListener('abort', stop)
     })
     child.on('error', stop)
-    child.stdin.on('error', () => {})
-    child.stderr.resume()
     return Object.assign(child, { stop })
   }
 

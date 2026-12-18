@@ -15,7 +15,7 @@ import type { Extensions } from '../extensions/registry.js'
 import type { TrustedPlugin } from '../plugins/trusted.js'
 import type { CredentialVault } from '../core/vault.js'
 import { notice, Rejected } from '../ai/errors.js'
-import { executable } from './worker.js'
+import { executable, HarnessWorker } from './worker.js'
 import { ApiProvider } from './api.js'
 import { claude } from './claude.js'
 import { codex } from './codex.js'
@@ -93,7 +93,7 @@ export class Providers implements TrustedPlugin {
             const run = async (folder: string) => {
               const sandbox = await this.workspaces.sandbox.command(ctx.agent, folder, {
                 worker: path,
-                credentials: true,
+                harness: true,
                 network: true,
                 readOnly:
                   ctx.readOnly ||
@@ -101,6 +101,7 @@ export class Providers implements TrustedPlugin {
                   (name !== 'claude' && ['read', 'ask'].includes(ctx.agent.mode)),
               })
               ctx.signal.throwIfAborted()
+              const worker = new HarnessWorker(this.pins, name, path, sandbox)
               const scoped = {
                 ...ctx,
                 agent: { ...ctx.agent, folder },
@@ -114,17 +115,17 @@ export class Providers implements TrustedPlugin {
                   return ctx.authorize(action, target, scope)
                 }) as typeof ctx.authorize,
               }
-              if (name === 'opencode') return acp(scoped, prompt, path, sandbox, ['acp'])
-              if (name === 'gemini') return acp(scoped, prompt, path, sandbox, ['--acp'])
-              if (name === 'acp') return acp(scoped, prompt, path, sandbox, this.configs.get(id)?.args)
+              if (name === 'opencode') return acp(scoped, prompt, worker, ['acp'])
+              if (name === 'gemini') return acp(scoped, prompt, worker, ['--acp'])
+              if (name === 'acp') return acp(scoped, prompt, worker, this.configs.get(id)?.args)
               const mediated = name === 'codex' && !nativeCodexWrites
               const connection = await bridge(mediated ? ctx : scoped, registry, mediated)
               try {
                 if (name === 'claude')
-                  return await claude(scoped, prompt, path, sandbox, connection, () =>
+                  return await claude(scoped, prompt, worker, connection, () =>
                     this.workspaces.beginWrite(ctx.agent, ctx.taskId, folder),
                   )
-                return await codex(scoped, prompt, path, sandbox, connection, nativeCodexWrites)
+                return await codex(scoped, prompt, worker, connection, nativeCodexWrites)
               } finally {
                 connection.close()
               }
@@ -179,7 +180,7 @@ export class Providers implements TrustedPlugin {
     if (baseURL !== this.configs.get(id)?.baseURL && this.vault.has(id)) {
       throw new Rejected('providers.removeKeyFirst')
     }
-    if (program) this.pins.verify('acp', program, true)
+    if (program && !this.pins.verify('acp', program, true)) throw new Rejected('providers.invalidExecutable')
     this.events.publish({ type: 'provider.configured', payload: { ...config, revision } })
   }
 

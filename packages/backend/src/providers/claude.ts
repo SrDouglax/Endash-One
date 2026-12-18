@@ -1,4 +1,5 @@
-import { worker } from './worker.js'
+import { systemPath } from '../core/sandbox.js'
+import type { HarnessWorker } from './worker.js'
 import { query, type SDKUserMessage, type HookCallback } from '@anthropic-ai/claude-agent-sdk'
 import type { Answer, Invocation } from '../ai/contracts.js'
 import { Rejected } from '../ai/errors.js'
@@ -85,8 +86,7 @@ async function* multimodal(ctx: Invocation, prompt: string): AsyncGenerator<SDKU
 export async function claude(
   ctx: Invocation,
   prompt: string,
-  path: string,
-  sandbox: string[],
+  worker: HarnessWorker,
   mcp: { url: string; token: string },
   beginWrite: BeginWrite,
 ): Promise<Answer> {
@@ -100,7 +100,7 @@ export async function claude(
       prompt: ctx.files?.some((f) => f.mediaType !== 'text/plain') ? multimodal(ctx, prompt) : prompt,
       options: {
         spawnClaudeCodeProcess: (options) => {
-          const child = worker(sandbox, options.command, options.args, options.env)
+          const child = worker.spawn(options.args, options.env, options.command)
           const stop = () => {
             child.kill('SIGKILL')
           }
@@ -108,7 +108,7 @@ export async function claude(
           child.once('close', () => controller.signal.removeEventListener('abort', stop))
           return child
         },
-        pathToClaudeCodeExecutable: path,
+        pathToClaudeCodeExecutable: worker.path,
         cwd: ctx.agent.folder,
         model: ctx.agent.model,
         abortController: controller,
@@ -120,7 +120,7 @@ export async function claude(
         allowedTools: ['mcp__endash__*'],
         strictMcpConfig: true,
         persistSession: false,
-        env: { PATH: process.env.PATH, HOME: process.env.HOME, LANG: process.env.LANG },
+        env: { PATH: systemPath, HOME: process.env.HOME, LANG: process.env.LANG },
         hooks: {
           PreToolUse: [
             {

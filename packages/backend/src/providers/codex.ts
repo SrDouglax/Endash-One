@@ -2,7 +2,7 @@ import { createInterface } from 'node:readline'
 import { z } from 'zod'
 import { Rejected } from '../ai/errors.js'
 import type { Answer, Invocation } from '../ai/contracts.js'
-import { worker } from './worker.js'
+import type { HarnessWorker } from './worker.js'
 
 const packet = z.object({
   id: z.union([z.number(), z.string()]).optional(),
@@ -25,8 +25,7 @@ const tokens = z.object({
 export async function codex(
   ctx: Invocation,
   prompt: string,
-  path: string,
-  sandbox: string[],
+  worker: HarnessWorker,
   mcp: { url: string; token: string },
   nativeWrites: boolean,
 ): Promise<Answer> {
@@ -45,7 +44,7 @@ export async function codex(
       }
     : { type: 'readOnly', access, networkAccess: false }
   const approvalPolicy = full ? 'never' : 'on-request'
-  const child = worker(sandbox, path, ['app-server'], { ENDASH_MCP_TOKEN: mcp.token })
+  const child = worker.spawn(['app-server'], { ENDASH_MCP_TOKEN: mcp.token })
   const send = (message: object) => child.stdin.write(JSON.stringify(message) + '\n')
   const lines = createInterface({ input: child.stdout })
   const answer: Answer = { content: '' }

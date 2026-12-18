@@ -58,7 +58,7 @@ type Options = {
   network?: boolean
   readOnly?: boolean
   worker?: string
-  credentials?: boolean
+  harness?: boolean
 }
 
 export class Sandbox {
@@ -234,7 +234,7 @@ export class Sandbox {
     if (worker) {
       const binary = realpathSync(worker)
       if (this.permissions.protectedPaths.some((path) => within(path, binary))) throw denied()
-      workerFiles(args, worker, options.credentials ? agent.provider : '')
+      if (!options.harness) workerFiles(args, worker, '')
     }
     args.push(
       '--setenv',
@@ -264,16 +264,17 @@ export class Sandbox {
 
 function mountBinary(args: string[], file: string) {
   const real = realpathSync(file)
-  if (within('/usr', real) && within('/usr', file)) return
+  if (within('/usr', real) && (within('/usr', file) || within('/bin', file))) return
   const modules = real.indexOf('/node_modules/')
   const path = modules >= 0 ? real.slice(0, modules + '/node_modules'.length) : real
   args.push('--ro-bind', path, path)
   if (real !== file) args.push('--symlink', real, file)
 }
 
-export function workerFiles(args: string[], binary: string, provider: string) {
-  for (const file of new Set([binary, process.execPath])) mountBinary(args, file)
-  args.push('--dir', user, '--setenv', 'HOME', user, '--setenv', 'PATH', dirname(process.execPath) + ':' + systemPath)
+export function workerFiles(args: string[], binary: string, provider: string, interpreters = [process.execPath]) {
+  for (const file of new Set([binary, ...interpreters])) mountBinary(args, file)
+  const path = [...new Set(interpreters.map((file) => dirname(file))), systemPath].join(':')
+  args.push('--dir', user, '--setenv', 'HOME', user, '--setenv', 'PATH', path)
   const credentials: Record<string, string[]> = {
     codex: ['.codex/auth.json'],
     claude: ['.claude/.credentials.json', '.claude.json'],

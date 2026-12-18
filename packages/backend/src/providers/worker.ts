@@ -1,28 +1,41 @@
-import { bwrap, systemPath } from '../core/sandbox.js'
+import { basename } from 'node:path'
 import { spawn } from 'node:child_process'
-import { accessSync, constants, statSync } from 'node:fs'
-import { isAbsolute, join } from 'node:path'
+import { bwrap, systemPath, workerFiles } from '../core/sandbox.js'
 import { Rejected } from '../ai/errors.js'
+import type { BinaryPins } from './setup/pins.js'
 
-export function executable(name: string) {
-  const directories = isAbsolute(name) ? ['/'] : (process.env.PATH ?? '').split(':')
-  for (const dir of directories) {
-    if (!isAbsolute(dir)) continue
-    const file = isAbsolute(name) ? name : join(dir, name)
-    try {
-      accessSync(file, constants.X_OK)
-      if (statSync(file).isFile()) return file
-    } catch {}
+export { executable } from './executable.js'
+
+export class HarnessWorker {
+  constructor(
+    private readonly pins: BinaryPins,
+    private readonly name: string,
+    readonly path: string,
+    private readonly sandbox: string[],
+  ) {}
+
+  command(args: string[], command = this.path) {
+    const interpreters = this.pins.resolve(this.name, this.path)
+    if (command !== this.path) {
+      const runtime = interpreters[0]
+      if (!runtime || !args.includes(this.path) || basename(command) !== basename(runtime))
+        throw new Rejected('providers.invalidExecutable')
+      command = runtime
+    }
+    const options = this.sandbox.slice(0, -1)
+    workerFiles(options, this.path, this.name, interpreters)
+    return [...options, '--', command, ...args]
   }
-}
 
-export function worker(sandbox: string[], path: string, args: string[], extra: NodeJS.ProcessEnv = {}) {
-  const child = spawn(bwrap, [...sandbox, path, ...args], {
-    stdio: 'pipe',
-    env: { ...extra, PATH: systemPath, LANG: process.env.LANG },
-  })
-  child.stderr.resume()
-  child.stdin.on('error', () => {})
-  child.on('error', () => child.stdout.destroy(new Rejected('providers.workerFailed')))
-  return child
+  spawn(args: string[], extra: NodeJS.ProcessEnv = {}, command = this.path, detached = false) {
+    const child = spawn(bwrap, this.command(args, command), {
+      detached,
+      stdio: 'pipe',
+      env: { ...extra, PATH: systemPath, LANG: process.env.LANG },
+    })
+    child.stderr.resume()
+    child.stdin.on('error', () => {})
+    child.on('error', () => child.stdout.destroy(new Rejected('providers.workerFailed')))
+    return child
+  }
 }
