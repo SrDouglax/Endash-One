@@ -24,7 +24,7 @@ const SPACING: Record<SoundCue, number> = {
   send: 80,
   start: 160,
   think: 400,
-  tool: 260,
+  tool: 900,
   delegate: 200,
   approval: 400,
   finish: 300,
@@ -34,7 +34,9 @@ const SPACING: Record<SoundCue, number> = {
 };
 
 const BACKGROUND = new Set<SoundCue>(["approval", "done", "error", "drain"]);
-const PER_SECOND = 5;
+const PER_SECOND = 4;
+const TOOL_PER_AGENT_MS = 2500;
+const RESTING = new Set<AgentState>(["idle", "done", "error", "overBudget"]);
 
 export class AgentSounds {
   private states = new Map<string, AgentState>();
@@ -42,6 +44,7 @@ export class AgentSounds {
   private approvals = new Set<string>();
   private primed = false;
   private readonly lastPlayed = new Map<SoundCue, number>();
+  private readonly toolTicks = new Map<string, number>();
   private recent: number[] = [];
   private detach: (() => void) | null = null;
   private readonly unlock = () => this.synth.unlock();
@@ -73,7 +76,7 @@ export class AgentSounds {
       const previous = this.states.get(agent.id);
       if (this.primed && previous !== agent.state) {
         const cue = ENTERING[agent.state];
-        if (cue && !(cue === "think" && previous === "usingTool")) cues.set(cue, { cue, state: agent.state });
+        if (cue && this.allowed(agent.id, cue, previous)) cues.set(cue, { cue, state: agent.state });
       }
       this.states.set(agent.id, agent.state);
     }
@@ -92,6 +95,15 @@ export class AgentSounds {
     this.approvals = new Set(state.approvals.map((approval) => approval.id));
     this.primed = true;
     for (const pending of cues.values()) this.schedule(pending);
+  }
+
+  private allowed(agentId: string, cue: SoundCue, previous: AgentState | undefined): boolean {
+    if (cue === "think" && previous !== undefined && !RESTING.has(previous)) return false;
+    if (cue !== "tool") return true;
+    const now = performance.now();
+    if (now - (this.toolTicks.get(agentId) ?? -Infinity) < TOOL_PER_AGENT_MS) return false;
+    this.toolTicks.set(agentId, now);
+    return true;
   }
 
   private schedule({ cue, state }: Pending): void {
