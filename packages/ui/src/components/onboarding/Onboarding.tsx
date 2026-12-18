@@ -56,11 +56,11 @@ const LOGO: Variants = {
 };
 
 const FINISH: Variants = {
-  finish: { opacity: 0, transition: { duration: 0.4, ease: EASE_IN_OUT, delay: 0.12 } },
+  finish: { opacity: 0, transition: { duration: 0.36, ease: EASE_IN_OUT, delay: 0.18 } },
 };
 
 const FRAME: Variants = {
-  finish: { opacity: 0, y: -20, scale: 0.98, transition: { duration: 0.24, ease: EASE_IN } },
+  finish: { opacity: 0, y: -20, scale: 0.98, transition: { duration: 0.2, ease: EASE_IN } },
 };
 
 const DirectionContext = createContext(0);

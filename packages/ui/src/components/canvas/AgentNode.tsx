@@ -385,7 +385,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
 
 export const MainNode = memo(MainNodeView);
 function arrival(main: boolean, depth: number): number {
-  return main ? 0.22 : 0.34 + Math.min(depth, 3) * 0.06;
+  return main ? 0.28 : 0.4 + Math.min(depth, 3) * 0.06;
 }
 
 export const AgentNode = memo(AgentNodeView);

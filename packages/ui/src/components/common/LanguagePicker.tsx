@@ -177,8 +177,8 @@ export function LanguagePicker({ value, onChange, label, locales = SUPPORTED_LOC
           <motion.div
             className="ed-language__popup"
             initial={{ opacity: 0, scaleY: 0.9 }}
-            animate={{ opacity: 1, scaleY: 1, transition: { opacity: { duration: 0.06, ease: EASE_OUT }, scaleY: { duration: 0.2, ease: EASE_OUT } } }}
-            exit={{ opacity: 0, scaleY: 0.96, transition: { duration: 0.1, ease: EASE_IN } }}
+            animate={{ opacity: 1, scaleY: 1, transition: { opacity: { duration: 0.05, ease: EASE_OUT }, scaleY: { duration: 0.2, ease: EASE_OUT } } }}
+            exit={{ opacity: 0, scaleY: 0.97, transition: { duration: 0.06, ease: EASE_IN } }}
             style={{ transformOrigin: placement === "top" ? "50% 100%" : "50% 0%" }}
           >
             <div className="ed-language__search">
