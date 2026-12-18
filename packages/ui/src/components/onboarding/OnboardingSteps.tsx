@@ -17,7 +17,7 @@ import { catalogToPicker } from "../models/pickerModels";
 import { ProviderGroups, ProvidersCheck } from "../settings/ProvidersSection";
 import { ImportItems, REVEAL as ACCORDION } from "../settings/services/ImportItems";
 import { Toggle } from "../settings/services/kit";
-import { useStepCommit } from "./Onboarding";
+import { INTRO, useStepCommit, useStepDirection } from "./Onboarding";
 
 const PERIODS = ["day", "month"] as const;
 const MODES: readonly PermissionMode[] = ["askEverything", "readFreely", "freeInFolder", "fullAccess"];
@@ -25,7 +25,11 @@ const SOURCES: readonly ImportSource[] = ["claude", "codex", "t3"];
 
 const CONTENT: Variants = {
   hidden: { opacity: 0, y: 12 },
-  shown: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EASE_OUT, staggerChildren: 0.05, delayChildren: 0.06 } },
+  shown: (sign: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.34, ease: EASE_OUT, staggerChildren: 0.05, delayChildren: 0.06, delay: sign === 0 ? INTRO.content : 0 },
+  }),
 };
 
 const REVEAL = {
@@ -36,7 +40,7 @@ const REVEAL = {
 
 function StepContent({ children }: { readonly children: ReactNode }) {
   return (
-    <motion.div className="ed-onboarding__content" variants={CONTENT}>
+    <motion.div className="ed-onboarding__content" custom={useStepDirection()} variants={CONTENT}>
       {children}
     </motion.div>
   );

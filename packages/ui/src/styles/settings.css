@@ -635,11 +635,11 @@
 .ed-toggle__track {
   position: relative;
   flex: none;
-  width: 36px;
-  height: 20px;
+  width: 40px;
+  height: 22px;
   border: 1.5px solid var(--ed-color-control-stroke);
   border-radius: 0;
-  background: transparent;
+  background: var(--ed-color-surface-pressed);
   transition:
     background-color var(--ed-duration-micro) var(--ed-ease-out),
     border-color var(--ed-duration-micro) var(--ed-ease-out);
@@ -649,10 +649,10 @@
   position: absolute;
   top: 2.5px;
   left: 2.5px;
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 0;
-  background: var(--ed-color-control-stroke);
+  background: var(--ed-color-text-muted);
   transition:
     transform 320ms var(--ed-ease-settle),
     background-color var(--ed-duration-micro) var(--ed-ease-out);
@@ -664,7 +664,7 @@
 }
 
 .ed-toggle__input:checked:active:not(:disabled) + .ed-toggle__track .ed-toggle__thumb {
-  transform: translateX(16px) scaleX(1.3);
+  transform: translateX(18px) scaleX(1.3);
   transform-origin: right center;
 }
 
@@ -679,7 +679,7 @@
 
 .ed-toggle__input:checked + .ed-toggle__track .ed-toggle__thumb {
   background: var(--ed-color-surface);
-  transform: translateX(16px);
+  transform: translateX(18px);
 }
 
 .ed-toggle__input:focus-visible + .ed-toggle__track {

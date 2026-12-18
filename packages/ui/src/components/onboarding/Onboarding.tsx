@@ -36,18 +36,20 @@ const STEPS: Readonly<Record<OnboardingStep, () => JSX.Element>> = {
 
 const SECTION: Variants = {
   hidden: {},
-  shown: (sign: number) => ({ transition: { staggerChildren: 0.06, delayChildren: sign === 0 ? 0.5 : 0.04 } }),
+  shown: (sign: number) => ({ transition: sign === 0 ? {} : { staggerChildren: 0.06, delayChildren: 0.04 } }),
   gone: (sign: number) => ({ opacity: 0, x: -28 * (sign || 1), transition: { duration: 0.18, ease: EASE_IN } }),
 };
 
 const TITLE: Variants = {
   hidden: (sign: number) => (sign === 0 ? { opacity: 0, y: 14 } : { opacity: 0, x: 40 * sign }),
-  shown: { opacity: 1, x: 0, y: 0, transition: { duration: 0.42, ease: EASE_OUT } },
+  shown: (sign: number) => ({ opacity: 1, x: 0, y: 0, transition: { duration: 0.42, ease: EASE_OUT, delay: sign === 0 ? INTRO.title : 0 } }),
 };
+
+export const INTRO = { mark: 0.1, cut: 0.28, title: 0.6, content: 0.7, footer: 0.8 } as const;
 
 const LOGO: Variants = {
   hidden: { opacity: 0, scale: 0.6 },
-  shown: { opacity: 1, scale: 1, transition: SETTLE },
+  shown: (sign: number) => ({ opacity: 1, scale: 1, transition: { ...SETTLE, delay: sign === 0 ? INTRO.mark : 0 } }),
 };
 
 const FINISH: Variants = {
@@ -152,7 +154,11 @@ export function Onboarding() {
             </motion.section>
           </AnimatePresence>
         </div>
-        <footer className="ed-onboarding__footer">
+        <motion.footer
+          className="ed-onboarding__footer"
+          initial={sign === 0 ? { opacity: 0, y: 8 } : false}
+          animate={{ opacity: 1, y: 0, transition: { duration: 0.36, ease: EASE_OUT, delay: INTRO.footer } }}
+        >
           <span className="ed-onboarding__cut" aria-hidden="true" />
           <Button tone="ghost" icon={ArrowLeft} className="ed-onboarding__back" hidden={index === 0} onClick={() => runtime.onboarding.back()}>
             {t("onboarding.back")}
@@ -168,7 +174,7 @@ export function Onboarding() {
               {last ? t("onboarding.finish") : t("onboarding.continue")}
             </Button>
           </div>
-        </footer>
+        </motion.footer>
       </motion.div>
     </motion.div>
   );
@@ -189,8 +195,8 @@ function StepHeading({ step }: { readonly step: OnboardingStep }) {
   return (
     <header className="ed-onboarding__head">
       {step === "welcome" ? (
-        <motion.div className="ed-onboarding__mark" variants={LOGO}>
-          <BrandLogo className="ed-onboarding__logo" size={64} breathe intro={sign === 0 ? 0.8 : 0.35} />
+        <motion.div className="ed-onboarding__mark" custom={sign} variants={LOGO}>
+          <BrandLogo className="ed-onboarding__logo" size={64} breathe intro={sign === 0 ? INTRO.cut : 0.3} />
         </motion.div>
       ) : null}
       <motion.h2 id="ed-onboarding-title" ref={ref} tabIndex={-1} className="ed-onboarding__title" custom={sign} variants={TITLE}>
