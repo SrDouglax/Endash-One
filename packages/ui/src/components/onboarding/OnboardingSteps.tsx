@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { EASE_IN, EASE_OUT, SNAP, rise } from "../../motion/presets";
 import { importKind } from "../../data/importKinds";
 import type { ImportReport, ImportSource } from "../../data/ServicesSource";
-import type { CreditWindow, PermissionMode } from "../../data/types";
+import type { PermissionMode } from "../../data/types";
 import { useI18n, useProviders, useRuntime, useWorkspace } from "../../runtime/context";
 import { Button } from "../common/Button";
 import { LanguagePicker } from "../common/LanguagePicker";
@@ -17,7 +17,7 @@ import { ImportItems } from "../settings/services/ImportItems";
 import { Toggle } from "../settings/services/kit";
 import { useStepCommit } from "./Onboarding";
 
-const WINDOWS: readonly CreditWindow[] = ["day", "month", "sinceStart"];
+const PERIODS = ["day", "month"] as const;
 const MODES: readonly PermissionMode[] = ["askEverything", "readFreely", "freeInFolder", "fullAccess"];
 const SOURCES: readonly ImportSource[] = ["claude", "codex", "t3"];
 
@@ -101,8 +101,8 @@ export function PermissionsStep() {
   const current = main?.permissionMode ?? "readFreely";
   const [mode, setMode] = useState<PermissionMode>(current);
   const [limited, setLimited] = useState(false);
-  const [credits, setCredits] = useState(1000);
-  const [period, setPeriod] = useState<CreditWindow>("day");
+  const [amount, setAmount] = useState("5");
+  const [period, setPeriod] = useState<(typeof PERIODS)[number]>("day");
 
   useStepCommit(async () => {
     if (main && mode !== current) {
@@ -110,7 +110,9 @@ export function PermissionsStep() {
       if (!ok) return false;
     }
     if (!limited) return true;
-    return runtime.services.attempt((source) => source.setCreditLimit({ credits, window: period }));
+    const usd = Number(amount.replace(",", "."));
+    if (!Number.isFinite(usd) || usd <= 0) return true;
+    return runtime.services.attempt((source) => source.configureUsage(period === "day" ? { usdDay: usd, usdMonth: null } : { usdDay: null, usdMonth: usd }));
   });
 
   return (
@@ -150,22 +152,15 @@ export function PermissionsStep() {
           {limited ? (
             <motion.div className="ed-form__row" {...REVEAL}>
               <label className="ed-field">
-                <span className="ed-field__label">{t("services.core.limitAmount")}</span>
-                <input
-                  className="ed-input"
-                  type="number"
-                  min={1}
-                  step={1}
-                  value={credits}
-                  onChange={(event) => setCredits(Math.max(1, Math.round(Number(event.target.value)) || 1))}
-                />
+                <span className="ed-field__label">{t("onboarding.permissions.limitAmount")}</span>
+                <input className="ed-input" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
               </label>
               <label className="ed-field">
-                <span className="ed-field__label">{t("services.core.limitWindow")}</span>
-                <select className="ed-select" value={period} onChange={(event) => setPeriod(event.target.value as CreditWindow)}>
-                  {WINDOWS.map((value) => (
+                <span className="ed-field__label">{t("onboarding.permissions.limitPeriod")}</span>
+                <select className="ed-select" value={period} onChange={(event) => setPeriod(event.target.value as (typeof PERIODS)[number])}>
+                  {PERIODS.map((value) => (
                     <option key={value} value={value}>
-                      {t(`services.core.window.${value}`)}
+                      {t(`onboarding.permissions.period.${value}`)}
                     </option>
                   ))}
                 </select>

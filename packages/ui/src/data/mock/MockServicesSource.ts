@@ -2,8 +2,6 @@ import { WorkspaceCommandError, type Unsubscribe } from "../AgentWorkspaceSource
 import type {
   ChangeItem,
   Checkpoint,
-  CreditSettingsDraft,
-  CreditStatus,
   EmbeddingSettings,
   FeatureItem,
   FeedbackBundle,
@@ -23,12 +21,15 @@ import type {
   ServicesTopic,
   SkillItem,
   TelemetryStatus,
+  UsageSettings,
+  UsageStatusView,
   ThemeItem,
   ThemeList,
   Worktree,
 } from "../ServicesSource";
 import type { AgentId, PermissionMode } from "../types";
 import { MockClock } from "./MockClock";
+import { MOCK_PRESETS, MOCK_USAGE } from "./mockCatalog";
 
 const HOUR = 3_600_000;
 
@@ -81,14 +82,11 @@ export class MockServicesSource implements ServicesSource {
     sensitive: ["~/.ssh", "~/.aws"],
     rules: [{ agentId: null, kind: "domain", value: "github.com", action: "network", decision: "allow" }],
   };
-  private credits: CreditStatus = {
-    settings: { limit: null, presets: { small: 50, medium: 200, large: 1000 } },
-    window: { period: "session", limit: null, spent: 3180, through: 0, used: 3180, paused: false },
-    used: 3180,
-    spent: 3180,
+  private usage: UsageStatusView = {
+    settings: { usdDay: null, usdMonth: null, plans: [], presets: MOCK_PRESETS },
+    providers: MOCK_USAGE.providers,
+    meters: [],
     paused: false,
-    defaultLimit: null,
-    configured: false,
   };
   private telemetryState: TelemetryStatus = { enabled: true, endpoint: null, counts: { sessions: 12, crashes: 0 } };
 
@@ -352,29 +350,30 @@ export class MockServicesSource implements ServicesSource {
     return this.later(() => this.options.onAgentModel?.(agentId, modelId));
   }
 
-  creditStatus(): Promise<CreditStatus> {
-    return this.later(() => this.credits);
+  usageStatus(): Promise<UsageStatusView> {
+    return this.later(() => this.usage);
   }
 
-  configureCredits(settings: CreditSettingsDraft): Promise<void> {
+  configureUsage(settings: Partial<UsageSettings>): Promise<void> {
     return this.later(() => {
-      this.credits = { ...this.credits, settings, window: { ...this.credits.window, limit: settings.limit }, configured: true };
-      this.changed("credits");
+      const next = { ...this.usage.settings, ...settings };
+      const providers = this.usage.providers.map((entry) => ({
+        ...entry,
+        windows: entry.windows.map((window) => ({
+          ...window,
+          limit: next.plans.find((plan) => plan.provider === entry.provider && plan.window === window.id)?.percent ?? null,
+        })),
+      }));
+      this.usage = { ...this.usage, settings: next, providers };
+      this.changed("usage");
     });
   }
 
-  setCreditLimit(limit: CreditSettingsDraft["limit"]): Promise<void> {
+  resumeUsage(): Promise<void> {
     return this.later(() => {
-      this.credits = { ...this.credits, settings: { ...this.credits.settings, limit }, window: { ...this.credits.window, limit }, configured: true };
-      this.changed("credits");
-    });
-  }
-
-  resumeCredits(): Promise<void> {
-    return this.later(() => {
-      if (!this.credits.paused) throw new WorkspaceCommandError({ key: "backend.credits.notPaused" });
-      this.credits = { ...this.credits, paused: false, window: { ...this.credits.window, paused: false } };
-      this.changed("credits");
+      if (!this.usage.paused) throw new WorkspaceCommandError({ key: "backend.usage.notPaused" });
+      this.usage = { ...this.usage, paused: false };
+      this.changed("usage");
     });
   }
 

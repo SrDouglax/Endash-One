@@ -1,4 +1,5 @@
-import type { CreditPreset, Harness, LocalizedText, MessageParam, ModelOption } from "../types";
+import type { BudgetPresets, Harness, LocalizedText, MessageParam, ModelOption, UsageOverview } from "../types";
+import { DEFAULT_PRESETS } from "../types";
 
 export const say = (key: string, params?: Record<string, MessageParam>): LocalizedText =>
   params ? { key: `core.${key}`, params } : { key: `core.${key}` };
@@ -25,11 +26,43 @@ export const MOCK_MODELS: readonly ModelOption[] = [
   { model: { id: "deepseek-v3", name: "DeepSeek V3", provider: "openrouter" }, harness: null },
 ];
 
-export const MOCK_CREDIT_PRESETS: readonly CreditPreset[] = [
-  { id: "small", credits: 200 },
-  { id: "medium", credits: 800 },
-  { id: "large", credits: 2000 },
-];
+export const MOCK_PRESETS: BudgetPresets = DEFAULT_PRESETS;
+
+const HOUR = 3_600_000;
+
+export const MOCK_USAGE: UsageOverview = {
+  providers: [
+    {
+      provider: "claude-code",
+      kind: "plan",
+      windows: [
+        { id: "five_hour", percent: 34, minutes: 300, resetAt: Date.now() + 2.2 * HOUR, limit: null },
+        { id: "seven_day", percent: 12, minutes: 10_080, resetAt: Date.now() + 98 * HOUR, limit: null },
+      ],
+      day: null,
+      month: null,
+      estimated: false,
+      turns: 48,
+      milliseconds: 41 * 60_000,
+    },
+    {
+      provider: "codex",
+      kind: "plan",
+      windows: [{ id: "primary", percent: 18, minutes: 300, resetAt: Date.now() + 3.4 * HOUR, limit: null }],
+      day: null,
+      month: null,
+      estimated: false,
+      turns: 21,
+      milliseconds: 17 * 60_000,
+    },
+    { provider: "anthropic", kind: "api", windows: [], day: 1.84, month: 23.1, estimated: false, turns: 64, milliseconds: 52 * 60_000 },
+    { provider: "openai", kind: "api", windows: [], day: 0.42, month: 6.75, estimated: true, turns: 12, milliseconds: 9 * 60_000 },
+  ],
+  presets: DEFAULT_PRESETS,
+  usdDay: null,
+  usdMonth: null,
+  paused: false,
+};
 
 export const MOCK_TOOL_ACTIVITIES: readonly LocalizedText[] = [
   say("activity.runningTests"),

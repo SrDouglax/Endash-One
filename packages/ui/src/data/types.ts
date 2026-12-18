@@ -53,12 +53,37 @@ export interface Harness {
   readonly degraded: readonly LocalizedText[];
 }
 
-export interface CreditBalance {
-  readonly granted: number;
-  readonly remaining: number;
-  readonly spent?: number;
-  readonly closed?: boolean;
+export type BudgetUnit = "usd" | "percent";
+
+export type BudgetLevel = "normal" | "warning" | "finishNow" | "overBudget";
+
+export interface AgentSpend {
+  readonly unit: BudgetUnit | null;
+  readonly budget: number | null;
+  readonly spent: number | null;
+  readonly remaining: number | null;
+  readonly closed: boolean;
+  readonly level: BudgetLevel;
+  readonly usd: number | null;
+  readonly percent: number | null;
+  readonly estimated: boolean;
+  readonly turns: number;
+  readonly milliseconds: number;
 }
+
+export const NO_SPEND: AgentSpend = {
+  unit: null,
+  budget: null,
+  spent: null,
+  remaining: null,
+  closed: false,
+  level: "normal",
+  usd: null,
+  percent: null,
+  estimated: false,
+  turns: 0,
+  milliseconds: 0,
+};
 
 export interface Agent {
   readonly id: AgentId;
@@ -70,7 +95,7 @@ export interface Agent {
   readonly folder: string | null;
   readonly state: AgentState;
   readonly activity: LocalizedText | null;
-  readonly credit: CreditBalance;
+  readonly spend: AgentSpend;
   readonly permissionMode: PermissionMode;
   readonly delegationDepth: number;
   readonly contextUsage: number;
@@ -135,12 +160,31 @@ export interface ResolvedApproval {
 
 export type DecisionActor = "user" | "parent" | "system";
 
-export type CreditWindow = "day" | "month" | "sinceStart";
-
-export interface CreditLimit {
-  readonly used: number;
+export interface UsageWindow {
+  readonly id: string;
+  readonly percent: number;
+  readonly minutes: number | null;
+  readonly resetAt: number | null;
   readonly limit: number | null;
-  readonly window: CreditWindow;
+}
+
+export interface ProviderUsage {
+  readonly provider: string;
+  readonly kind: "plan" | "api";
+  readonly windows: readonly UsageWindow[];
+  readonly day: number | null;
+  readonly month: number | null;
+  readonly estimated: boolean;
+  readonly turns: number;
+  readonly milliseconds: number;
+}
+
+export interface UsageOverview {
+  readonly providers: readonly ProviderUsage[];
+  readonly presets: BudgetPresets;
+  readonly usdDay: number | null;
+  readonly usdMonth: number | null;
+  readonly paused: boolean;
 }
 
 export interface ModelOption {
@@ -148,12 +192,19 @@ export interface ModelOption {
   readonly harness: Harness | null;
 }
 
-export type CreditPresetId = "small" | "medium" | "large";
+export type BudgetPresetId = "small" | "medium" | "large";
 
-export interface CreditPreset {
-  readonly id: CreditPresetId;
-  readonly credits: number;
+export interface BudgetPresets {
+  readonly usd: Readonly<Record<BudgetPresetId, number>>;
+  readonly percent: Readonly<Record<BudgetPresetId, number>>;
 }
+
+export const DEFAULT_PRESETS: BudgetPresets = {
+  usd: { small: 0.1, medium: 0.5, large: 2 },
+  percent: { small: 1, medium: 5, large: 10 },
+};
+
+export const EMPTY_USAGE: UsageOverview = { providers: [], presets: DEFAULT_PRESETS, usdDay: null, usdMonth: null, paused: false };
 
 export interface WorkspaceSnapshot {
   readonly sequence: number;
@@ -163,8 +214,7 @@ export interface WorkspaceSnapshot {
   readonly conversation: readonly ConversationItem[];
   readonly approvals: readonly ApprovalRequest[];
   readonly permissionMode: PermissionMode;
-  readonly creditLimit: CreditLimit;
+  readonly usage: UsageOverview;
   readonly models: readonly ModelOption[];
-  readonly creditPresets: readonly CreditPreset[];
   readonly approvalHistory?: readonly ResolvedApproval[];
 }

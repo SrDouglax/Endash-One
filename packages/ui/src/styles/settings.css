@@ -803,3 +803,36 @@
 .ed-toggle__word {
   display: inline-block;
 }
+
+.ed-form__set {
+  display: grid;
+  gap: var(--ed-space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ed-form__legend {
+  margin-bottom: var(--ed-space-1);
+  padding: 0;
+  color: var(--ed-color-text);
+  font-weight: var(--ed-type-weight-medium);
+}
+
+.ed-usage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  align-items: end;
+  gap: var(--ed-space-4);
+}
+
+.ed-usage-row__main {
+  display: grid;
+  gap: var(--ed-space-1);
+  min-width: 0;
+}
+
+.ed-usage-row__text {
+  font-variant-numeric: tabular-nums;
+}

@@ -8,7 +8,7 @@ import {
   type Unsubscribe,
 } from "../data/AgentWorkspaceSource";
 import type { WorkspaceEvent } from "../data/events";
-import type { Agent, AgentId } from "../data/types";
+import type { Agent, AgentId, BudgetUnit } from "../data/types";
 import type { I18n } from "../i18n/I18n";
 import { AgentGraph } from "./AgentGraph";
 import { EventNarrator } from "./EventNarrator";
@@ -105,9 +105,9 @@ export class WorkspaceController {
     }
   }
 
-  async grantCredits(agentId: AgentId, credits: number): Promise<void> {
-    const ok = await this.run(() => this.source.grantCredits(agentId, credits));
-    if (ok) this.view.toast(this.i18n.t("toast.creditAdded", { credits: this.i18n.getSnapshot().format.credits(credits), name: this.name(agentId) }));
+  async grantBudget(agentId: AgentId, amount: number, unit: BudgetUnit): Promise<void> {
+    const ok = await this.run(() => this.source.grantBudget(agentId, amount, unit));
+    if (ok) this.view.toast(this.i18n.t("toast.budgetAdded", { amount: this.i18n.getSnapshot().format.budget(amount, unit), name: this.name(agentId) }));
   }
 
   async disconnect(from: AgentId, to: AgentId): Promise<void> {

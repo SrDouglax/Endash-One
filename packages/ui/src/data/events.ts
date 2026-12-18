@@ -4,15 +4,14 @@ import type {
   AgentState,
   ApprovalRequest,
   Attachment,
-  CreditBalance,
-  CreditLimit,
+  AgentSpend,
   ConversationItem,
-  CreditPreset,
   Link,
   LocalizedText,
   Party,
   DecisionActor,
   ResolvedApproval,
+  UsageOverview,
 } from "./types";
 
 export type StopCause = "agent" | "stoppedByYou" | "stoppedByParent" | "stoppedBySystem" | "stopped";
@@ -84,21 +83,16 @@ export interface StateChangedEvent extends EventBase {
   readonly cause: StopCause;
 }
 
-export interface CreditChangedEvent extends EventBase {
-  readonly type: "creditChanged";
+export interface SpendChangedEvent extends EventBase {
+  readonly type: "spendChanged";
   readonly agentId: AgentId;
-  readonly credit: CreditBalance;
+  readonly spend: AgentSpend;
   readonly contextUsage: number;
 }
 
-export interface CreditLimitChangedEvent extends EventBase {
-  readonly type: "creditLimitChanged";
-  readonly creditLimit: CreditLimit;
-}
-
-export interface CreditPresetsChangedEvent extends EventBase {
-  readonly type: "creditPresetsChanged";
-  readonly presets: readonly CreditPreset[];
+export interface UsageChangedEvent extends EventBase {
+  readonly type: "usageChanged";
+  readonly usage: UsageOverview;
 }
 
 export interface ApprovalRequestedEvent extends EventBase {
@@ -151,9 +145,8 @@ export type WorkspaceEvent =
   | ConsultedEvent
   | MessageSentEvent
   | StateChangedEvent
-  | CreditChangedEvent
-  | CreditLimitChangedEvent
-  | CreditPresetsChangedEvent
+  | SpendChangedEvent
+  | UsageChangedEvent
   | ApprovalRequestedEvent
   | ApprovalResolvedEvent
   | ApprovalHistoryLoadedEvent

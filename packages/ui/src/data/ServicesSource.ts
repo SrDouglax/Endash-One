@@ -1,5 +1,5 @@
 import type { Unsubscribe } from "./AgentWorkspaceSource";
-import type { AgentId, CreditWindow, PermissionMode } from "./types";
+import type { AgentId, BudgetPresets, BudgetUnit, PermissionMode, ProviderUsage } from "./types";
 
 export interface MemoryEntry {
   readonly id: string;
@@ -143,28 +143,33 @@ export interface Policy {
   readonly rules: readonly PolicyRule[];
 }
 
-export interface CreditSettingsDraft {
-  readonly limit: { readonly credits: number; readonly window: CreditWindow } | null;
-  readonly presets: { readonly small: number; readonly medium: number; readonly large: number };
+export interface PlanLimit {
+  readonly provider: string;
+  readonly window: string;
+  readonly percent: number;
 }
 
-export interface CreditUsage {
-  readonly period: string;
-  readonly limit: CreditSettingsDraft["limit"];
-  readonly spent: number;
-  readonly through: number;
-  readonly used: number;
-  readonly paused: boolean;
+export interface UsageSettings {
+  readonly usdDay: number | null;
+  readonly usdMonth: number | null;
+  readonly plans: readonly PlanLimit[];
+  readonly presets: BudgetPresets;
 }
 
-export interface CreditStatus {
-  readonly settings: CreditSettingsDraft;
-  readonly window: CreditUsage;
+export interface UsageMeter {
+  readonly provider: string | null;
+  readonly window: string;
+  readonly unit: BudgetUnit;
+  readonly limit: number;
   readonly used: number;
-  readonly spent: number;
+  readonly state: "normal" | "warning" | "paused" | "confirmed";
+}
+
+export interface UsageStatusView {
+  readonly settings: UsageSettings;
+  readonly providers: readonly ProviderUsage[];
+  readonly meters: readonly UsageMeter[];
   readonly paused: boolean;
-  readonly defaultLimit: CreditSettingsDraft["limit"];
-  readonly configured: boolean;
 }
 
 export interface TelemetryStatus {
@@ -190,7 +195,7 @@ export type ServicesTopic =
   | "features"
   | "history"
   | "policy"
-  | "credits"
+  | "usage"
   | "telemetry";
 
 export type ServicesListener = (topic: ServicesTopic) => void;
@@ -231,10 +236,9 @@ export interface ServicesSource {
   setPolicy(policy: Policy): Promise<void>;
   setAgentMode(agentId: AgentId, mode: PermissionMode): Promise<void>;
   setAgentModel(agentId: AgentId, modelId: string): Promise<void>;
-  creditStatus(): Promise<CreditStatus>;
-  configureCredits(settings: CreditSettingsDraft): Promise<void>;
-  setCreditLimit(limit: CreditSettingsDraft["limit"]): Promise<void>;
-  resumeCredits(): Promise<void>;
+  usageStatus(): Promise<UsageStatusView>;
+  configureUsage(settings: Partial<UsageSettings>): Promise<void>;
+  resumeUsage(): Promise<void>;
   telemetry(): Promise<TelemetryStatus>;
   setTelemetry(enabled: boolean): Promise<void>;
   createFeedback(description: string, screenshot: string | null): Promise<FeedbackBundle>;

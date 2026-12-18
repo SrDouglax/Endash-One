@@ -461,3 +461,23 @@
   color: var(--ed-color-text-subtle);
   font-weight: var(--ed-type-weight-regular, 400);
 }
+
+.ed-spend {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ed-spend__budget {
+  color: var(--ed-color-text-muted);
+}
+
+.ed-spend[data-warning] .ed-spend__amount {
+  color: var(--ed-color-warning-text);
+}
+
+.ed-spend[data-over] .ed-spend__amount {
+  color: var(--ed-color-state-over-budget);
+}

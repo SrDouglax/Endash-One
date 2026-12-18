@@ -1,11 +1,8 @@
-import type { CreditSettings, MemoryRecord, ServerConfig } from "@endash/protocol";
+import type { MemoryRecord, ServerConfig, UsageLimits } from "@endash/protocol";
 import type { Unsubscribe } from "../AgentWorkspaceSource";
 import type {
   ChangeItem,
   Checkpoint,
-  CreditSettingsDraft,
-  CreditStatus,
-  CreditUsage,
   EmbeddingSettings,
   FeatureItem,
   FeedbackBundle,
@@ -24,10 +21,13 @@ import type {
   ServicesTopic,
   SkillItem,
   TelemetryStatus,
+  UsageSettings,
+  UsageStatusView,
   ThemeList,
   Worktree,
 } from "../ServicesSource";
-import type { AgentId, CreditWindow, PermissionMode } from "../types";
+import type { AgentId, PermissionMode } from "../types";
+import { UsageMapper } from "./UsageMapper";
 import type { BackendConnection, BackendEventEnvelope } from "./BackendConnection";
 import { WorkspaceCommandError } from "../AgentWorkspaceSource";
 import { ModelDirectory } from "./ModelDirectory";
@@ -51,25 +51,18 @@ const TOPICS: Readonly<Record<string, ServicesTopic>> = {
   "history.rolled-back": "history",
   "permissions.changed": "policy",
   "agent.updated": "policy",
-  "credits.settings": "credits",
-  "credits.paused": "credits",
-  "credits.confirmed": "credits",
-  "credits.window": "credits",
+  "usage.limits": "usage",
+  "usage.paused": "usage",
+  "usage.confirmed": "usage",
+  "usage.window": "usage",
+  "usage.state": "usage",
   "memory.embedding": "embedding",
   "telemetry.settings": "telemetry",
 };
 
-type BackendLimit = { readonly credits: number; readonly window: "day" | "month" | "session" } | null;
-
-const TO_WINDOW: Readonly<Record<"day" | "month" | "session", CreditWindow>> = { day: "day", month: "month", session: "sinceStart" };
-const FROM_WINDOW: Readonly<Record<CreditWindow, "day" | "month" | "session">> = { day: "day", month: "month", sinceStart: "session" };
 
 function time(value: string): number {
   return Date.parse(value) || 0;
-}
-
-function limitOf(limit: BackendLimit): CreditSettingsDraft["limit"] {
-  return limit ? { credits: limit.credits, window: TO_WINDOW[limit.window] } : null;
 }
 
 function transportOf(server: ServerConfig): McpTransport {
@@ -91,7 +84,6 @@ function memory(record: MemoryRecord & { score?: number }): MemoryEntry {
 export class ProtocolServicesSource implements ServicesSource {
   private readonly listeners = new Set<ServicesListener>();
   private readonly detach: Unsubscribe;
-  private prices: CreditSettings["prices"] = {};
 
   constructor(private readonly connection: BackendConnection) {
     this.detach = connection.listen((envelope) => this.receive(envelope));
@@ -332,51 +324,36 @@ export class ProtocolServicesSource implements ServicesSource {
     this.connection.revisions.note(key, agent.revision);
   }
 
-  async creditStatus(): Promise<CreditStatus> {
-    const status = await this.connection.call("credits.status", {});
-    this.prices = status.settings.prices;
-    noteNewer(this.connection.revisions, "credits", status.settings.revision);
-    const window: CreditUsage = {
-      period: status.window.period,
-      limit: limitOf(status.window.limit),
-      spent: status.window.spent,
-      through: status.window.through,
-      used: status.window.used,
-      paused: status.window.paused,
-    };
+  async usageStatus(): Promise<UsageStatusView> {
+    const status = await this.connection.call("usage.status", {});
+    noteNewer(this.connection.revisions, "limits", status.limits.revision);
     return {
-      settings: { limit: limitOf(status.settings.limit), presets: status.settings.presets },
-      window,
-      used: window.used,
-      spent: status.spent,
+      settings: ProtocolServicesSource.settingsOf(status.limits),
+      providers: UsageMapper.providers(status.providers, status.limits),
+      meters: status.meters,
       paused: status.paused,
-      defaultLimit: limitOf(status.defaultLimit),
-      configured: status.configured,
     };
   }
 
-  async configureCredits(settings: CreditSettingsDraft): Promise<void> {
-    await this.guarded("credits", "credits", () => this.creditStatus(), (revision) =>
-      this.connection.call("credits.configure", {
+  async configureUsage(settings: Partial<UsageSettings>): Promise<void> {
+    const limits = await this.guarded("limits", "usage", () => this.usageStatus(), (revision) =>
+      this.connection.call("limits.set", {
         revision,
-        limit: settings.limit ? { credits: settings.limit.credits, window: FROM_WINDOW[settings.limit.window] } : null,
-        presets: { ...settings.presets },
-        prices: this.prices,
-      }),
-    );
-  }
-
-  async setCreditLimit(limit: CreditSettingsDraft["limit"]): Promise<void> {
-    const status = await this.guarded("credits", "credits", () => this.creditStatus(), (revision) =>
-      this.connection.call("credits.setLimit", {
-        revision,
-        limit: limit ? { credits: limit.credits, window: FROM_WINDOW[limit.window] } : null,
+        ...(settings.usdDay !== undefined || settings.usdMonth !== undefined
+          ? { usd: { day: settings.usdDay ?? null, month: settings.usdMonth ?? null } }
+          : {}),
+        ...(settings.plans ? { plans: settings.plans.map((plan) => ({ ...plan })) } : {}),
+        ...(settings.presets ? { presets: { usd: { ...settings.presets.usd }, percent: { ...settings.presets.percent } } } : {}),
       }), false);
-    noteNewer(this.connection.revisions, "credits", status.settings.revision);
+    noteNewer(this.connection.revisions, "limits", limits.revision);
   }
 
-  async resumeCredits(): Promise<void> {
-    await this.connection.call("credits.confirm", {});
+  async resumeUsage(): Promise<void> {
+    await this.connection.call("usage.confirm", {});
+  }
+
+  private static settingsOf(limits: UsageLimits): UsageSettings {
+    return { usdDay: limits.usd.day, usdMonth: limits.usd.month, plans: limits.plans, presets: limits.presets };
   }
 
   async telemetry(): Promise<TelemetryStatus> {
@@ -451,8 +428,8 @@ export class ProtocolServicesSource implements ServicesSource {
       case "permissions.changed":
         noteNewer(this.connection.revisions, "policy", event.payload.revision);
         return;
-      case "credits.settings":
-        noteNewer(this.connection.revisions, "credits", event.payload.revision);
+      case "usage.limits":
+        noteNewer(this.connection.revisions, "limits", event.payload.revision);
         return;
       case "memory.embedding":
         noteNewer(this.connection.revisions, "memory", event.payload.revision);

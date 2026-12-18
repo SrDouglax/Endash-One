@@ -12,13 +12,13 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import type { Agent, CreditPresetId } from "../../data/types";
+import type { Agent, BudgetPresetId } from "../../data/types";
 import { useI18n, useProviders, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
 import type { CanvasMenu as CanvasMenuState } from "../../state/ViewStore";
 import { Button } from "../common/Button";
 import { ModelPicker } from "../models/ModelPicker";
-import { CreditView } from "../../support/CreditView";
+import { SpendView } from "../../support/SpendView";
 import { childModels, usePickerModels } from "../models/pickerModels";
 import { Segmented } from "../common/Segmented";
 import { useDismiss } from "../common/useDismiss";
@@ -46,6 +46,8 @@ function usePlacement(menu: CanvasMenuState | null) {
   }, [menu]);
   return { ref, position };
 }
+
+const PRESET_IDS: readonly BudgetPresetId[] = ["small", "medium", "large"];
 
 export function CanvasMenu() {
   const menu = useView((state) => state.menu);
@@ -193,19 +195,20 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
   const providerEntries = useProviders((state) => state.providers);
   const parentMode = useWorkspace((state) => state.agents[menu.parentId]?.permissionMode ?? "readFreely");
   const models = useMemo(() => childModels(allModels, providerEntries, parentMode), [allModels, providerEntries, parentMode]);
-  const presets = useWorkspace((state) => state.creditPresets);
+  const presets = useWorkspace((state) => state.usage.presets);
   const parent: Agent | undefined = useWorkspace((state) => state.agents[menu.parentId]);
   const [name, setName] = useState("");
   const [modelId, setModelId] = useState(
     () => models.find((model) => model.id === parent?.model.id)?.id ?? models[0]?.id ?? "",
   );
   const [folder, setFolder] = useState(parent?.folder ?? "");
-  const parentCredit = parent ? CreditView.of(parent) : null;
-  const capped = parentCredit !== null && parentCredit.assigned && !parentCredit.closed;
-  const affordable = presets.filter((preset) => !capped || preset.credits <= Math.max(parentCredit.remaining, 0));
-  const [presetId, setPresetId] = useState<CreditPresetId | null>(
-    () => (affordable.find((preset) => preset.id === "medium") ?? affordable[0])?.id ?? null,
-  );
+  const unit = models.find((model) => model.id === modelId)?.harness ? "percent" : "usd";
+  const parentSpend = parent ? SpendView.of(parent) : null;
+  const capped = parentSpend !== null && parentSpend.budgeted && !parentSpend.closed && parentSpend.unit === unit;
+  const options = PRESET_IDS.map((id) => ({ id, amount: presets[unit][id] }));
+  const affordable = options.filter((preset) => !capped || preset.amount <= Math.max(parentSpend.remaining, 0)).map((preset) => preset.id);
+  const [chosen, setPresetId] = useState<BudgetPresetId>("medium");
+  const presetId = affordable.includes(chosen) ? chosen : (affordable[affordable.length - 1] ?? null);
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -222,13 +225,13 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    if (name.trim().length === 0 || folderError || !presetId || !affordable.some((preset) => preset.id === presetId)) {
+    if (name.trim().length === 0 || folderError || !presetId) {
       if (name.trim().length === 0) nameRef.current?.focus();
       return;
     }
     setBusy(true);
     const id = await runtime.controller.createAgent(
-      { parentId: parent.id, name: name.trim(), modelId, folder: folder.trim() || null, creditPresetId: presetId },
+      { parentId: parent.id, name: name.trim(), modelId, folder: folder.trim() || null, budgetPresetId: presetId },
     );
     setBusy(false);
     if (id) runtime.view.closeMenu();
@@ -275,15 +278,15 @@ function CreateAgentForm({ menu }: { readonly menu: Extract<CanvasMenuState, { k
           {folderError ?? t("createForm.folderHint")}
         </span>
       </label>
-      <Segmented<CreditPresetId>
-        label={t("createForm.credit")}
-        value={presetId ?? ("" as CreditPresetId)}
+      <Segmented<BudgetPresetId>
+        label={unit === "usd" ? t("createForm.budgetMoney") : t("createForm.budgetPlan")}
+        value={presetId ?? ("" as BudgetPresetId)}
         onChange={setPresetId}
-        options={presets.map((preset) => ({
+        options={options.map((preset) => ({
           value: preset.id,
-          label: `${t(`creditPreset.${preset.id}`)} ${format.credits(preset.credits)}`,
-          disabled: !affordable.includes(preset),
-          hint: affordable.includes(preset) ? undefined : t("createForm.creditTooHigh", { parent: parent.name }),
+          label: `${t(`budgetPreset.${preset.id}`)} ${format.budget(preset.amount, unit)}`,
+          disabled: !affordable.includes(preset.id),
+          hint: affordable.includes(preset.id) ? undefined : t("createForm.budgetTooHigh", { parent: parent.name }),
         }))}
       />
       <div className="ed-create__actions">

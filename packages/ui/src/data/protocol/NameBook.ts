@@ -1,8 +1,8 @@
-import type { AgentId, CreditPresetId } from "../types";
+import type { AgentId, BudgetPresetId } from "../types";
 
 export interface AgentProfile {
   readonly name: string;
-  readonly preset: CreditPresetId;
+  readonly preset: BudgetPresetId;
 }
 
 export interface ProfileStorage {

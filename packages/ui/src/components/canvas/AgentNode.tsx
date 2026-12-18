@@ -10,7 +10,8 @@ import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
 import { TreeNavigator } from "../../layout/TreeNavigator";
 import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
-import { CreditView } from "../../support/CreditView";
+import { SpendView } from "../../support/SpendView";
+import { SpendFigure, describeSpend } from "../common/SpendFigure";
 import { shortFolder } from "../../support/paths";
 import { Composer } from "../composer/Composer";
 import { StatusLine } from "../status/StatusLine";
@@ -91,7 +92,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
 
   const provider = PROVIDER_MARKS[agent.model.provider];
   const harnessMark = agent.harness ? HARNESS_MARKS[agent.harness.id] : null;
-  const credit = CreditView.of(agent);
+  const credit = SpendView.of(agent);
   const ratio = credit.ratio;
   const overBudget = credit.overBudget;
   const stateLabel = t(`state.${agent.state}`);
@@ -103,13 +104,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
     agent.model.name,
     agent.harness ? t("harness.via", { name: agent.harness.name }) : null,
     activity ? `${stateLabel}, ${activity}` : stateLabel,
-    overBudget
-      ? t("state.overBudget")
-      : !credit.assigned
-        ? null
-        : credit.closed
-          ? t("node.creditsSpent", { count: credit.spent, credits: format.credits(credit.spent) })
-          : t("node.creditsLeft", { count: credit.remaining, credits: format.credits(credit.remaining) }),
+    overBudget ? t("state.overBudget") : describeSpend(agent, t, format).label,
     agent.folder ? t("node.folder", { folder: agent.folder }) : null,
     flags.pendingApprovals > 0 ? t("node.approvalsWaiting", { count: flags.pendingApprovals }) : null,
   ]
@@ -180,11 +175,7 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
           <span>{agent.folder ? shortFolder(agent.folder) : t("node.noFolder")}</span>
         </span>
         {data.hiddenCount > 0 ? <span className="ed-chip">{t("node.hidden", { count: data.hiddenCount })}</span> : null}
-        {credit.assigned ? (
-          <span className="ed-node__credit" data-over={overBudget || undefined} data-closed={credit.closed || undefined}>
-            {format.credits(credit.figure)}
-          </span>
-        ) : null}
+        <SpendFigure agent={agent} className="ed-node__credit" />
       </div>
       <span className="ed-node__meter" aria-hidden="true">
         <motion.span
@@ -269,7 +260,7 @@ function CompactNodeView({ data }: NodeProps<CompactFlowNode>) {
       <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={14} />
       <span className="ed-node__name">{agent.name}</span>
       <StatusLine state={agent.state} size="sm" />
-      {agent.credit.granted > 0 ? <span className="ed-node__credit">{format.credits(CreditView.of(agent).figure)}</span> : null}
+      <SpendFigure agent={agent} className="ed-node__credit" />
       <Handle id="out" type="source" position={Position.Bottom} className="ed-handle ed-handle--anchor" isConnectable={false} />
       <Handle id="link" type="source" position={Position.Right} className="ed-handle ed-handle--anchor" isConnectable={false} />
     </motion.div>
@@ -285,8 +276,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
   const flags = useNodeFlags(data.agentId);
   const onKeyDown = useNodeKeys(data.agentId, true);
   if (!agent) return null;
-  const credit = CreditView.of(agent);
-  const ratio = credit.ratio;
+  const ratio = SpendView.of(agent).ratio;
   const stateLabel = t(`state.${agent.state}`);
   const activity = agent.activity ? text(agent.activity) : null;
   const harnessMark = agent.harness ? HARNESS_MARKS[agent.harness.id] : null;
@@ -330,19 +320,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
             {harnessMark && agent.harness ? ` ${t("harness.via", { name: agent.harness.name })}` : ""}
           </span>
         </div>
-        {credit.assigned ? (
-          <span
-            className="ed-node__credit"
-            data-closed={credit.closed || undefined}
-            title={
-              credit.closed
-                ? t("node.creditsSpent", { count: credit.spent, credits: format.credits(credit.spent) })
-                : t("credit.of", { remaining: format.credits(credit.remaining), granted: format.credits(credit.granted) })
-            }
-          >
-            {format.credits(credit.figure)}
-          </span>
-        ) : null}
+        <SpendFigure agent={agent} className="ed-node__credit" />
       </div>
       <div className="ed-node__status">
         <StatusLine state={agent.state} size="md" />

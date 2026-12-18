@@ -7,8 +7,7 @@ import type {
   Attachment,
   ConversationItem,
   ConversationKind,
-  CreditLimit,
-  CreditPreset,
+  UsageOverview,
   Link,
   ModelOption,
   Party,
@@ -16,6 +15,7 @@ import type {
   ResolvedApproval,
   WorkspaceSnapshot,
 } from "../data/types";
+import { EMPTY_USAGE } from "../data/types";
 
 export type WorkspaceStatus = "loading" | "ready" | "failed";
 
@@ -31,9 +31,8 @@ export interface WorkspaceState {
   readonly approvals: readonly ApprovalRequest[];
   readonly approvalHistory: readonly ResolvedApproval[];
   readonly permissionMode: PermissionMode;
-  readonly creditLimit: CreditLimit;
+  readonly usage: UsageOverview;
   readonly models: readonly ModelOption[];
-  readonly creditPresets: readonly CreditPreset[];
 }
 
 interface ItemDraft {
@@ -57,9 +56,8 @@ const EMPTY_STATE: WorkspaceState = {
   approvals: [],
   approvalHistory: [],
   permissionMode: "readFreely",
-  creditLimit: { used: 0, limit: null, window: "day" },
+  usage: EMPTY_USAGE,
   models: [],
-  creditPresets: [],
 };
 
 export class WorkspaceStore {
@@ -103,9 +101,8 @@ export class WorkspaceStore {
       approvals: [...snapshot.approvals],
       approvalHistory: snapshot.approvalHistory ? WorkspaceStore.mergeHistory([], snapshot.approvalHistory) : WorkspaceStore.historyFrom(conversation),
       permissionMode: snapshot.permissionMode,
-      creditLimit: snapshot.creditLimit,
+      usage: snapshot.usage,
       models: snapshot.models,
-      creditPresets: snapshot.creditPresets,
     });
   }
 
@@ -119,9 +116,8 @@ export class WorkspaceStore {
       conversation: Object.values(state.conversation).flat(),
       approvals: state.approvals,
       permissionMode: state.permissionMode,
-      creditLimit: state.creditLimit,
+      usage: state.usage,
       models: state.models,
-      creditPresets: state.creditPresets,
     };
   }
 
@@ -229,14 +225,14 @@ export class WorkspaceStore {
           { agentId: agent.id, direction: "received", kind: "stopped", counterpart: { kind: "user" }, text: event.cause },
         ]);
       }
-      case "creditChanged": {
+      case "spendChanged": {
         const agent = state.agents[event.agentId];
         if (!agent) return state;
         return {
           ...state,
           agents: {
             ...state.agents,
-            [agent.id]: { ...agent, credit: event.credit, contextUsage: event.contextUsage },
+            [agent.id]: { ...agent, spend: event.spend, contextUsage: event.contextUsage },
           },
         };
       }
@@ -250,10 +246,8 @@ export class WorkspaceStore {
       }
       case "approvalHistoryLoaded":
         return { ...state, approvalHistory: WorkspaceStore.mergeHistory(state.approvalHistory, event.entries) };
-      case "creditPresetsChanged":
-        return { ...state, creditPresets: event.presets };
-      case "creditLimitChanged":
-        return { ...state, creditLimit: event.creditLimit };
+      case "usageChanged":
+        return { ...state, usage: event.usage };
       case "approvalRequested":
         if (state.approvals.some((approval) => approval.id === event.approval.id)) return state;
         return { ...state, approvals: [...state.approvals, event.approval] };

@@ -3,9 +3,13 @@ import type {
   Approval as BackendApproval,
   Attachment as BackendAttachment,
   BackendEvent,
-  CreditSettings,
   ResolvedApproval as BackendResolvedApproval,
   Result,
+  TaskUsage,
+  UsageLimits,
+  UsageMeter,
+  UsageStatus,
+  Spending,
 } from "@endash/protocol";
 import { AgentGraph } from "../../state/AgentGraph";
 import { WorkspaceStore } from "../../state/WorkspaceStore";
@@ -31,17 +35,20 @@ import type {
   ApprovalKind,
   ApprovalRequest,
   ConversationItem,
-  CreditLimit,
-  CreditPreset,
-  CreditWindow,
+  LocalizedText,
+  AgentSpend,
   PermissionMode,
   ResolvedApproval,
+  UsageOverview,
   WorkspaceSnapshot,
+  BudgetUnit,
 } from "../types";
+import { EMPTY_USAGE, NO_SPEND } from "../types";
 import type { BackendConnection, BackendEventEnvelope } from "./BackendConnection";
 import { noteNewer } from "./revisions";
 import { ModelDirectory } from "./ModelDirectory";
 import { NameBook } from "./NameBook";
+import { UsageMapper } from "./UsageMapper";
 
 type Draft = WorkspaceEventDraft;
 type SnapshotResult = Result<"workspace.snapshot">;
@@ -59,14 +66,7 @@ interface TaskInfo {
   replied: boolean;
 }
 
-interface Balance {
-  readonly agentId: AgentId;
-  readonly parentTask: string | null;
-  granted: number;
-  spent: number;
-  remaining: number;
-  closed: boolean;
-}
+type ProviderStatus = UsageStatus["providers"][number];
 
 export type AgentLabeler = (origin: AgentOrigin, index: number) => string;
 
@@ -87,12 +87,6 @@ export const BACKEND_MODES: Readonly<Record<PermissionMode, BackendAgent["mode"]
   readFreely: "read",
   freeInFolder: "folder",
   fullAccess: "full",
-};
-
-const WINDOWS: Readonly<Record<"day" | "month" | "session", CreditWindow>> = {
-  day: "day",
-  month: "month",
-  session: "sinceStart",
 };
 
 const ACTIONS: Readonly<Record<BackendApproval["action"], ApprovalKind>> = {
@@ -116,7 +110,8 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
   private readonly tasks = new Map<string, TaskInfo>();
   private readonly current = new Map<AgentId, string>();
   private readonly expected = new Map<AgentId, number>();
-  private readonly balances = new Map<string, Balance>();
+  private readonly accounts = new Map<string, TaskUsage>();
+  private readonly spending = new Map<AgentId, readonly Spending[]>();
   private readonly open = new Map<AgentId, Set<string>>();
   private readonly answered = new Set<string>();
   private readonly stopping = new Set<AgentId>();
@@ -124,6 +119,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
   private readonly autoNamed = new Map<AgentId, { readonly origin: AgentOrigin; readonly index: number }>();
   private held: Draft[] | null = null;
   private boundary: ReturnType<typeof setTimeout> | null = null;
+  private refreshing: ReturnType<typeof setTimeout> | null = null;
   private stoppingAll = 0;
   private readonly exchanges = new Map<string, string>();
   private readonly draftRevisions = new Map<AgentId, number>();
@@ -141,12 +137,10 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
   private pending: BackendEventEnvelope[] | null = [];
   private sequence = 0;
   private created = 0;
-  private presets: readonly CreditPreset[] = [
-    { id: "small", credits: 50 },
-    { id: "medium", credits: 200 },
-    { id: "large", credits: 1000 },
-  ];
-  private limit: CreditLimit = { used: 0, limit: null, window: "day" };
+  private usage: UsageOverview = EMPTY_USAGE;
+  private limits: UsageLimits | null = null;
+  private providerUsage: readonly ProviderStatus[] = [];
+  private paused = false;
 
   constructor(
     private readonly connection: BackendConnection,
@@ -231,9 +225,8 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       ...snapshot,
       mainAgentId: main?.id ?? "main",
       permissionMode: main?.permissionMode ?? "readFreely",
-      creditLimit: this.limit,
+      usage: this.usage,
       models: this.directory.options(),
-      creditPresets: this.presets,
     };
   }
 
@@ -249,6 +242,8 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     this.listeners.clear();
     if (this.boundary) clearTimeout(this.boundary);
     this.boundary = null;
+    if (this.refreshing) clearTimeout(this.refreshing);
+    this.refreshing = null;
   }
 
   relabel(): void {
@@ -285,7 +280,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     const selection = ModelDirectory.split(input.modelId);
     if (!selection) throw new WorkspaceCommandError({ key: "core.commandError.providerMissing" });
     const name = input.name.trim();
-    const profile = { name: name || this.label("canvas", this.created + 1), preset: input.creditPresetId };
+    const profile = { name: name || this.label("canvas", this.created + 1), preset: input.budgetPresetId };
     const agent = await this.connection.call("agents.create", {
       parent: input.parentId,
       provider: selection.provider,
@@ -305,15 +300,13 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     await this.connection.call("agents.connect", { from: input.from, to: input.to });
   }
 
-  async grantCredits(agentId: AgentId, credits: number): Promise<void> {
+  async grantBudget(agentId: AgentId, amount: number, unit: BudgetUnit): Promise<void> {
     const taskId = this.current.get(agentId);
-    const balance = taskId ? this.balances.get(taskId) : undefined;
-    if (!taskId || !balance || balance.closed) throw new WorkspaceCommandError({ key: "core.commandError.noOpenTask" });
-    const updated = await this.connection.call("credits.grant", { taskId, credits });
-    balance.granted = updated.granted;
-    balance.remaining = updated.remaining;
-    balance.spent = updated.spent;
-    this.pushCredit(agentId);
+    const account = taskId ? this.accounts.get(taskId) : undefined;
+    if (!taskId || !account || account.closed) throw new WorkspaceCommandError({ key: "core.commandError.noOpenTask" });
+    const updated = await this.connection.call("usage.grant", { taskId, amount, unit });
+    this.accounts.set(taskId, updated);
+    this.pushSpend(agentId);
   }
 
   async disconnect(input: ConnectInput): Promise<void> {
@@ -449,7 +442,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     const snapshot = seeded ?? (await this.connection.call("workspace.snapshot", { limit: 1 }));
     const graph = snapshot;
     const approvals = snapshot.approvals;
-    const credits = snapshot.credits;
+    const usage = snapshot.usage;
     const fresh = (key: string) => !this.touched.has(key);
     const listed = new Set(graph.agents.map((agent) => agent.id));
     const gone = Object.keys(this.mirror.state.agents).filter((id) => knownAgents.has(id) && !listed.has(id) && fresh(id));
@@ -500,28 +493,8 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     if (snapshot.approvalHistory.length > 0) {
       this.emit({ type: "approvalHistoryLoaded", entries: snapshot.approvalHistory.map((entry) => this.toResolved(entry)) });
     }
-    this.applySettings(credits.settings);
-    this.emit({ type: "creditPresetsChanged", presets: this.presets });
-    this.limit = this.windowLimit(credits.window);
-    this.emit({ type: "creditLimitChanged", creditLimit: this.limit });
-    this.balances.clear();
     this.open.clear();
-    for (const balance of credits.balances) {
-      this.balances.set(balance.taskId, {
-        agentId: balance.agentId,
-        parentTask: balance.parentTask,
-        granted: balance.granted,
-        spent: balance.spent,
-        remaining: balance.remaining,
-        closed: balance.closed,
-      });
-      this.current.set(balance.agentId, balance.taskId);
-      if (!balance.closed) this.turns(balance.agentId).add(balance.taskId);
-    }
-    for (const agent of Object.values(this.mirror.state.agents)) {
-      this.pushTurn(agent.id);
-      this.pushCredit(agent.id);
-    }
+    this.applyStatus(usage, true);
     this.scheduleBoundary();
     await Promise.all(graph.agents.map((agent) => this.refreshContext(agent.id)));
   }
@@ -554,29 +527,66 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
 
   private scheduleBoundary(): void {
     if (this.boundary) clearTimeout(this.boundary);
-    this.boundary = null;
-    if (this.limit.window === "sinceStart") return;
     const now = new Date();
-    const next =
-      this.limit.window === "day"
-        ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
-        : new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const delay = Math.min(next.getTime() - now.getTime() + 1000, 2_147_000_000);
-    this.boundary = setTimeout(() => void this.refreshCredits(), delay);
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime();
+    const resets = this.usage.providers.flatMap((entry) => entry.windows.map((window) => window.resetAt ?? Infinity)).filter((at) => at > now.getTime());
+    const next = Math.min(midnight, ...resets);
+    const delay = Math.min(next - now.getTime() + 1000, 2_147_000_000);
+    this.boundary = setTimeout(() => void this.refreshUsage(), delay);
   }
 
-  private async refreshCredits(): Promise<void> {
+  private queueRefresh(): void {
+    if (this.refreshing) return;
+    this.refreshing = setTimeout(() => {
+      this.refreshing = null;
+      void this.refreshUsage();
+    }, 300);
+  }
+
+  private async refreshUsage(): Promise<void> {
     try {
-      const credits = await this.connection.call("credits.status", {});
-      this.applySettings(credits.settings);
-      this.limit = this.windowLimit(credits.window);
-      this.emit({ type: "creditLimitChanged", creditLimit: this.limit });
+      this.applyStatus(await this.connection.call("usage.status", {}), false);
     } catch {
       return;
     } finally {
       this.scheduleBoundary();
     }
   }
+
+  private applyStatus(status: UsageStatus, reset: boolean): void {
+    this.limits = status.limits;
+    noteNewer(this.connection.revisions, "limits", status.limits.revision);
+    this.providerUsage = status.providers;
+    this.paused = status.paused;
+    this.accounts.clear();
+    for (const account of status.tasks) {
+      this.accounts.set(account.taskId, account);
+      if (reset && !account.closed) this.turns(account.agentId).add(account.taskId);
+    }
+    this.spending.clear();
+    for (const entry of status.agents) {
+      this.spending.set(entry.agentId, entry.spending);
+      this.current.set(entry.agentId, entry.lastTaskId);
+    }
+    this.publishUsage();
+    for (const agent of Object.values(this.mirror.state.agents)) {
+      if (reset) this.pushTurn(agent.id);
+      this.pushSpend(agent.id);
+    }
+  }
+
+  private publishUsage(at = Date.now()): void {
+    const limits = this.limits;
+    this.usage = {
+      providers: UsageMapper.providers(this.providerUsage, limits),
+      presets: limits ? limits.presets : this.usage.presets,
+      usdDay: limits?.usd.day ?? null,
+      usdMonth: limits?.usd.month ?? null,
+      paused: this.paused,
+    };
+    this.emit({ type: "usageChanged", usage: this.usage }, at);
+  }
+
 
   private receive(envelope: BackendEventEnvelope): void {
     if (this.pending) {
@@ -630,10 +640,6 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
         for (const listener of this.draftListeners) listener(event.payload.agentId, event.payload.revision);
         return;
       }
-      case "credits.window":
-        this.limit = this.windowLimit(event.payload);
-        emit({ type: "creditLimitChanged", creditLimit: this.limit });
-        return;
       case "agent.connected": {
         const { from, to } = event.payload;
         const key = ProtocolWorkspaceSource.pair(from, to);
@@ -697,28 +703,37 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
         return;
       }
       case "task.started": {
-        const { agentId, taskId, parentTask, granted } = event.payload;
+        const { agentId, taskId, parentTask, provider, unit, budget } = event.payload;
         const waiting = this.expected.get(agentId) ?? 0;
         if (waiting > 0) this.expected.set(agentId, waiting - 1);
         this.tasks.set(taskId, {
           agentId,
           parentTask,
-          parentAgent: parentTask ? (this.tasks.get(parentTask)?.agentId ?? this.balances.get(parentTask)?.agentId ?? null) : null,
+          parentAgent: parentTask ? (this.tasks.get(parentTask)?.agentId ?? this.accounts.get(parentTask)?.agentId ?? null) : null,
           query: null,
           pendingUser: null,
           userSend: live && waiting > 0,
           replied: false,
         });
         this.current.set(agentId, taskId);
-        this.balances.set(taskId, { agentId, parentTask, granted, spent: 0, remaining: granted, closed: false });
-        const parent = parentTask ? this.balances.get(parentTask) : undefined;
-        if (parent) {
-          parent.remaining -= granted;
-          this.pushCredit(parent.agentId, at);
-        }
+        this.accounts.set(taskId, {
+          agentId,
+          taskId,
+          parentTask,
+          provider,
+          unit,
+          budget,
+          spent: unit ? 0 : null,
+          reserved: 0,
+          remaining: budget,
+          closed: false,
+          level: "normal",
+          spending: [],
+        });
         this.turns(agentId).add(taskId);
         this.pushTurn(agentId, at);
-        this.pushCredit(agentId, at);
+        this.pushSpend(agentId, at);
+        if (live && parentTask) this.queueRefresh();
         return;
       }
       case "task.completed": {
@@ -786,55 +801,42 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
         emit({ type: "approvalResolved", approvalId: event.payload.id, decision, ...(actor ? { actor } : {}) });
         return;
       }
-      case "credits.settings":
-        this.applySettings(event.payload);
-        emit({ type: "creditPresetsChanged", presets: this.presets });
-        emit({ type: "creditLimitChanged", creditLimit: this.limit });
-        if (live) void this.refreshCredits();
+      case "usage.recorded":
+      case "usage.window":
+      case "usage.granted":
+        if (live) this.queueRefresh();
         return;
-      case "credits.charged": {
-        const balance = this.balances.get(event.payload.taskId);
-        if (balance) {
-          balance.spent += event.payload.credits;
-          balance.remaining -= event.payload.credits;
-          this.pushCredit(balance.agentId, at);
-        }
+      case "usage.closed": {
+        const account = this.accounts.get(event.payload.taskId);
+        if (account) this.accounts.set(event.payload.taskId, { ...account, closed: true });
+        this.closeTurn(event.payload.agentId, event.payload.taskId, at);
+        this.pushSpend(event.payload.agentId, at);
+        if (live) this.queueRefresh();
         return;
       }
-      case "credits.granted": {
-        const balance = this.balances.get(event.payload.taskId);
-        if (balance) {
-          balance.granted += event.payload.credits;
-          balance.remaining += event.payload.credits;
-          this.pushCredit(balance.agentId, at);
-        }
-        const parent = event.payload.parentTask ? this.balances.get(event.payload.parentTask) : undefined;
-        if (parent) {
-          parent.remaining -= event.payload.credits;
-          this.pushCredit(parent.agentId, at);
-        }
+      case "usage.limits":
+        this.limits = event.payload;
+        noteNewer(this.connection.revisions, "limits", event.payload.revision);
+        this.publishUsage(at);
         return;
-      }
-      case "credits.embedding":
+      case "usage.confirmed":
+        this.paused = false;
+        this.publishUsage(at);
         return;
-      case "credits.returned": {
-        const balance = this.balances.get(event.payload.taskId);
-        if (!balance) return;
-        const parent = balance.parentTask ? this.balances.get(balance.parentTask) : undefined;
-        if (parent) {
-          parent.remaining += balance.remaining;
-          parent.spent += balance.spent;
-          this.pushCredit(parent.agentId, at);
+      case "usage.state":
+        this.paused = event.payload.paused;
+        this.publishUsage(at);
+        return;
+      case "usage.warning":
+      case "usage.paused":
+        if (event.type === "usage.paused") {
+          this.paused = true;
+          this.publishUsage(at);
         }
-        balance.remaining = 0;
-        balance.closed = true;
-        this.closeTurn(balance.agentId, event.payload.taskId, at);
-        this.pushCredit(balance.agentId, at);
-        return;
-      }
-      case "credits.warning":
-      case "credits.paused":
-        if (live) emit({ type: "noticeRaised", agentId: null, tone: "warning", message: ModelDirectory.notice(event.payload.notice) });
+        if (live) {
+          emit({ type: "noticeRaised", agentId: null, tone: "warning", message: this.usageNotice(event.type === "usage.paused" ? "limit" : "warning", event.payload.meter) });
+          this.queueRefresh();
+        }
         return;
       case "context.compacted":
         if (live) {
@@ -922,20 +924,47 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     return id ? this.tasks.get(id) : undefined;
   }
 
-  private pushCredit(agentId: AgentId, at = Date.now()): void {
+  private usageNotice(kind: "warning" | "limit", meter: UsageMeter): LocalizedText {
+    const digits = meter.unit === "usd" ? 100 : 10;
+    const used = Math.round(meter.used * digits) / digits;
+    const limit = Math.round(meter.limit * digits) / digits;
+    if (meter.unit === "usd") return { key: `notice.usage.${kind}Money`, params: { used, limit } };
+    const name = meter.provider ? ModelDirectory.displayName(meter.provider) : "";
+    return { key: `notice.usage.${kind}Plan`, params: { name, used, limit } };
+  }
+
+  private pushSpend(agentId: AgentId, at = Date.now()): void {
     const agent = this.mirror.state.agents[agentId];
+    if (!agent) return;
+    const spend = this.spendOf(agentId);
+    if (ProtocolWorkspaceSource.sameSpend(agent.spend, spend)) return;
+    this.emit({ type: "spendChanged", agentId, spend, contextUsage: agent.contextUsage }, at);
+  }
+
+  private spendOf(agentId: AgentId): AgentSpend {
     const taskId = this.current.get(agentId);
-    const balance = taskId ? this.balances.get(taskId) : undefined;
-    if (!agent || !balance) return;
-    this.emit(
-      {
-        type: "creditChanged",
-        agentId,
-        credit: { granted: balance.granted, remaining: balance.remaining, spent: balance.spent, closed: balance.closed },
-        contextUsage: agent.contextUsage,
-      },
-      at,
-    );
+    const account = taskId ? this.accounts.get(taskId) : undefined;
+    const rows = this.spending.get(agentId) ?? account?.spending ?? [];
+    const money = rows.filter((row) => row.usd !== null);
+    const points = rows.map((row) => Object.values(row.percent)[0]).filter((value): value is number => value !== undefined);
+    return {
+      ...NO_SPEND,
+      unit: account?.unit ?? null,
+      budget: account?.budget ?? null,
+      spent: account?.spent ?? null,
+      remaining: account?.remaining ?? null,
+      closed: account?.closed ?? false,
+      level: account?.level ?? "normal",
+      usd: money.length > 0 ? money.reduce((sum, row) => sum + (row.usd ?? 0), 0) : null,
+      percent: points.length > 0 ? points.reduce((sum, value) => sum + value, 0) : null,
+      estimated: rows.some((row) => row.estimated),
+      turns: rows.reduce((sum, row) => sum + row.turns, 0),
+      milliseconds: rows.reduce((sum, row) => sum + row.milliseconds, 0),
+    };
+  }
+
+  private static sameSpend(a: AgentSpend, b: AgentSpend): boolean {
+    return (Object.keys(b) as (keyof AgentSpend)[]).every((key) => a[key] === b[key]);
   }
 
   private async refreshContext(agentId: AgentId): Promise<void> {
@@ -946,28 +975,10 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       if (!agent) return;
       const usage = status.window > 0 ? Math.min(1, status.tokens / status.window) : 0;
       if (Math.abs(usage - agent.contextUsage) < 0.001) return;
-      this.emit({ type: "creditChanged", agentId, credit: agent.credit, contextUsage: usage });
+      this.emit({ type: "spendChanged", agentId, spend: agent.spend, contextUsage: usage });
     } catch {
       return;
     }
-  }
-
-  private windowLimit(window: { readonly limit: { readonly credits: number; readonly window: "day" | "month" | "session" } | null; readonly used: number }): CreditLimit {
-    return window.limit
-      ? { used: window.used, limit: window.limit.credits, window: WINDOWS[window.limit.window] }
-      : { used: window.used, limit: null, window: this.limit.window };
-  }
-
-  private applySettings(settings: CreditSettings): void {
-    noteNewer(this.connection.revisions, "credits", settings.revision);
-    this.presets = [
-      { id: "small", credits: settings.presets.small },
-      { id: "medium", credits: settings.presets.medium },
-      { id: "large", credits: settings.presets.large },
-    ];
-    this.limit = settings.limit
-      ? { used: this.limit.used, limit: settings.limit.credits, window: WINDOWS[settings.limit.window] }
-      : { used: this.limit.used, limit: null, window: this.limit.window };
   }
 
   private toAgent(agent: BackendAgent, previous: Agent | undefined, at: number): Agent {
@@ -988,7 +999,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       folder: agent.folder,
       state: backendState(agent.status),
       activity: previous?.activity ?? null,
-      credit: previous?.credit ?? { granted: 0, remaining: 0 },
+      spend: previous?.spend ?? NO_SPEND,
       permissionMode: FROM_BACKEND_MODE[agent.mode],
       delegationDepth: agent.depth,
       contextUsage: previous?.contextUsage ?? 0,

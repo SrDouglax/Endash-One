@@ -13,7 +13,9 @@ import type {
   AgentId,
   AgentState,
   ApprovalKind,
-  CreditBalance,
+  AgentSpend,
+  BudgetUnit,
+  UsageOverview,
   LocalizedText,
   ModelOption,
   PermissionMode,
@@ -25,7 +27,8 @@ import { MockClock } from "./MockClock";
 import {
   MOCK_CONSULT_ANSWERS,
   MOCK_CONSULTS,
-  MOCK_CREDIT_PRESETS,
+  MOCK_PRESETS,
+  MOCK_USAGE,
   MOCK_MODELS,
   MOCK_QUESTIONS,
   MOCK_RESULTS,
@@ -48,7 +51,8 @@ interface AgentSpec {
   readonly parentId: AgentId | null;
   readonly modelId: string;
   readonly folder: string | null;
-  readonly credit: CreditBalance;
+  readonly budget: number | null;
+  readonly spent: number;
   readonly state?: AgentState;
   readonly activity?: LocalizedText | null;
   readonly origin?: Agent["origin"];
@@ -128,8 +132,9 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
     const parent = this.agent(input.parentId);
     if (!parent) throw new WorkspaceCommandError(say("commandError.parentMissing"));
     const option = this.model(input.modelId);
-    const preset = MOCK_CREDIT_PRESETS.find((candidate) => candidate.id === input.creditPresetId);
-    const credits = Math.min(preset?.credits ?? 200, Math.max(parent.credit.remaining, 0));
+    const unit = MockWorkspaceSource.unitOf(option);
+    const wanted = MOCK_PRESETS[unit][input.budgetPresetId];
+    const room = parent.spend.unit === unit && parent.spend.remaining !== null ? Math.max(parent.spend.remaining, 0) : wanted;
     const id = this.nextId("agent");
     this.emit({
       type: "agentCreated",
@@ -140,7 +145,8 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
         parentId: parent.id,
         modelId: option.model.id,
         folder: input.folder ?? parent.folder,
-        credit: { granted: credits, remaining: credits },
+        budget: Math.min(wanted, room),
+        spent: 0,
         origin: "canvas",
       }),
     });
@@ -173,14 +179,15 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
     this.emit({ type: "linkCreated", link: { id: this.nextId("link"), from: input.from, to: input.to } });
   }
 
-  async grantCredits(agentId: AgentId, credits: number): Promise<void> {
+  async grantBudget(agentId: AgentId, amount: number, unit: BudgetUnit): Promise<void> {
     await this.delay(this.latencyMs);
     const agent = this.agent(agentId);
     if (!agent) throw new WorkspaceCommandError(say("commandError.agentMissing"));
+    if (agent.spend.unit !== unit) throw new WorkspaceCommandError(say("commandError.noOpenTask"));
     this.emit({
-      type: "creditChanged",
+      type: "spendChanged",
       agentId,
-      credit: { ...agent.credit, granted: agent.credit.granted + credits, remaining: agent.credit.remaining + credits },
+      spend: MockWorkspaceSource.spend(unit, (agent.spend.budget ?? 0) + amount, agent.spend.spent ?? 0, agent.spend),
       contextUsage: agent.contextUsage,
     });
   }
@@ -240,9 +247,8 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
       conversation: [],
       approvals: [],
       permissionMode: "readFreely",
-      creditLimit: { used: 3180, limit: null, window: "day" },
+      usage: MOCK_USAGE,
       models: MOCK_MODELS,
-      creditPresets: MOCK_CREDIT_PRESETS,
     });
     const seedEvent = (draft: WorkspaceEventDraft, at: number) => {
       this.world.apply({ ...draft, sequence: this.world.state.sequence + 1, at } as WorkspaceEvent);
@@ -257,7 +263,8 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
           parentId: null,
           modelId: "claude-opus-4-5",
           folder: "~",
-          credit: { granted: 5000, remaining: 4210 },
+          budget: null,
+          spent: 1.84,
           origin: "main",
           contextUsage: 0.38,
         }),
@@ -284,7 +291,8 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
           parentId: MAIN_ID,
           modelId: "claude-sonnet-4-5-cc",
           folder: "~/projects/shop/web",
-          credit: { granted: 1200, remaining: 860 },
+          budget: 10,
+          spent: 2.6,
           state: "usingTool",
           activity: say("activity.editingFile", { file: "summary.tsx" }),
           contextUsage: 0.52,
@@ -311,7 +319,8 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
           parentId: MAIN_ID,
           modelId: "gpt-5-codex",
           folder: "~/projects/shop/api",
-          credit: { granted: 1000, remaining: 640 },
+          budget: 5,
+          spent: 1.8,
           state: "thinking",
           activity: say("activity.planningEndpoint"),
           contextUsage: 0.44,
@@ -338,7 +347,8 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
           parentId: "storefront",
           modelId: "claude-haiku-4-5",
           folder: "~/projects/shop/web/e2e",
-          credit: { granted: 200, remaining: 46 },
+          budget: 0.5,
+          spent: 0.42,
           state: "usingTool",
           activity: say("activity.runningTests"),
           contextUsage: 0.71,
@@ -400,7 +410,8 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
           parentId: MAIN_ID,
           modelId: "gemini-2-5-pro",
           folder: "~/projects/shop/docs",
-          credit: { granted: 800, remaining: 800 },
+          budget: 0.5,
+          spent: 0,
         }),
       });
     });
@@ -453,7 +464,8 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
           parentId: "api",
           modelId: "deepseek-v3",
           folder: "~/projects/shop/api/prisma",
-          credit: { granted: 200, remaining: 200 },
+          budget: 0.1,
+          spent: 0,
         }),
       });
     });
@@ -558,34 +570,69 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
 
   private spendTick(): void {
     const state = this.world.state;
-    let spentTotal = 0;
+    const spent = new Map<string, { usd: number; points: number }>();
     for (const id of state.agentOrder) {
       const agent = state.agents[id];
       if (!agent || !SPENDING_STATES.has(agent.state)) continue;
+      const unit = agent.spend.unit ?? MockWorkspaceSource.unitOf(agent);
       const weight = agent.model.id.includes("opus") ? 1.6 : agent.model.id.includes("haiku") ? 0.6 : 1;
-      const spent = Math.max(1, Math.round((3 + this.random() * 9) * weight));
-      spentTotal += spent;
-      const remaining = agent.credit.remaining - spent;
-      this.emit({
-        type: "creditChanged",
-        agentId: id,
-        credit: { granted: agent.credit.granted, remaining },
-        contextUsage: Math.min(0.96, agent.contextUsage + spent / 5000),
-      });
-      const tolerance = -Math.max(8, agent.credit.granted * 0.1);
-      if (remaining <= tolerance) {
+      const step = (unit === "usd" ? 0.002 + this.random() * 0.01 : 0.05 + this.random() * 0.2) * weight;
+      const budget = agent.spend.budget;
+      const next = MockWorkspaceSource.spend(unit, budget, (agent.spend.spent ?? 0) + step, agent.spend);
+      this.emit({ type: "spendChanged", agentId: id, spend: next, contextUsage: Math.min(0.96, agent.contextUsage + step / 50) });
+      const key = MockWorkspaceSource.providerOf(agent);
+      const total = spent.get(key) ?? { usd: 0, points: 0 };
+      spent.set(key, unit === "usd" ? { ...total, usd: total.usd + step } : { ...total, points: total.points + step });
+      if (next.level === "overBudget") {
         this.setState(id, "overBudget", null);
-      } else if (remaining <= 0 && agent.state !== "finishing") {
+      } else if (next.level === "finishNow" && agent.state !== "finishing") {
         this.setState(id, "finishing", say("activity.wrappingUp"));
         this.emit({ type: "noticeRaised", agentId: id, tone: "warning", message: say("notice.finishNow", { agent: agent.name }) });
       }
     }
-    if (spentTotal > 0) {
-      this.emit({
-        type: "creditLimitChanged",
-        creditLimit: { ...state.creditLimit, used: this.world.state.creditLimit.used + spentTotal },
-      });
-    }
+    if (spent.size === 0) return;
+    const usage: UsageOverview = {
+      ...state.usage,
+      providers: state.usage.providers.map((entry) => {
+        const delta = spent.get(entry.provider);
+        if (!delta) return entry;
+        return {
+          ...entry,
+          windows: entry.windows.map((window) => ({ ...window, percent: Math.min(100, window.percent + delta.points / (window.minutes && window.minutes > 600 ? 6 : 1)) })),
+          day: entry.day === null ? null : entry.day + delta.usd,
+          month: entry.month === null ? null : entry.month + delta.usd,
+        };
+      }),
+    };
+    this.emit({ type: "usageChanged", usage });
+  }
+
+  private static unitOf(option: { readonly harness: unknown }): BudgetUnit {
+    return option.harness ? "percent" : "usd";
+  }
+
+  private static providerOf(agent: Agent): string {
+    if (agent.harness) return agent.harness.id === "claudeCode" ? "claude-code" : agent.harness.id === "codex" ? "codex" : agent.harness.id;
+    return agent.model.provider;
+  }
+
+  private static spend(unit: BudgetUnit, budget: number | null, spent: number, previous?: AgentSpend): AgentSpend {
+    const remaining = budget === null ? null : budget - spent;
+    const ratio = budget ? spent / budget : 0;
+    const level = budget === null ? "normal" : ratio >= 1.05 ? "overBudget" : ratio >= 1 ? "finishNow" : ratio >= 0.8 ? "warning" : "normal";
+    return {
+      unit,
+      budget,
+      spent,
+      remaining,
+      closed: false,
+      level,
+      usd: unit === "usd" ? spent : null,
+      percent: unit === "percent" ? spent : null,
+      estimated: unit === "usd" && spent > 0,
+      turns: (previous?.turns ?? 0) + (previous ? 0 : Math.round(spent * 4)),
+      milliseconds: previous?.milliseconds ?? 0,
+    };
   }
 
   private respondToMessage(agentId: AgentId, text: string): void {
@@ -631,11 +678,13 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
       to: childId,
       text: text ?? "Pick up the next item on the checkout list.",
     });
-    const grant = Math.min(child.credit.granted, Math.max(parent.credit.remaining, 0));
+    const unit = child.spend.unit ?? MockWorkspaceSource.unitOf(child);
+    const wanted = child.spend.budget ?? MOCK_PRESETS[unit].medium;
+    const grant = parent.spend.unit === unit && parent.spend.remaining !== null ? Math.min(wanted, Math.max(parent.spend.remaining, 0)) : wanted;
     this.emit({
-      type: "creditChanged",
+      type: "spendChanged",
       agentId: childId,
-      credit: { granted: grant, remaining: grant },
+      spend: MockWorkspaceSource.spend(unit, grant, 0, child.spend),
       contextUsage: child.contextUsage,
     });
     this.setState(childId, "thinking", this.pick(MOCK_THINKING_ACTIVITIES) ?? say("activity.readingTask"));
@@ -739,7 +788,7 @@ export class MockWorkspaceSource implements AgentWorkspaceSource {
       folder: spec.folder,
       state: spec.state ?? "idle",
       activity: spec.activity ?? null,
-      credit: spec.credit,
+      spend: MockWorkspaceSource.spend(MockWorkspaceSource.unitOf(option), spec.budget, spec.spent),
       permissionMode: parent?.permissionMode ?? "readFreely",
       delegationDepth: parent ? Math.max(0, parent.delegationDepth - 1) : 3,
       contextUsage: spec.contextUsage ?? 0.06,

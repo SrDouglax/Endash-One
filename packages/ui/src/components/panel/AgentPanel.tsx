@@ -7,7 +7,8 @@ import { BrandIcon } from "../../icons/BrandIcon";
 import { HARNESS_MARKS, PROVIDER_MARKS } from "../../icons/brandMarks";
 import { useI18n, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
-import { CreditView } from "../../support/CreditView";
+import { SpendView } from "../../support/SpendView";
+import { describeSpend } from "../common/SpendFigure";
 import type { PanelFilter } from "../../state/ViewStore";
 import { APPROVAL_KIND_ICONS } from "../approvals/ApprovalStack";
 import { Button, IconButton } from "../common/Button";
@@ -360,10 +361,12 @@ function ConversationView({ agent }: { readonly agent: Agent }) {
 function DetailsView({ agent }: { readonly agent: Agent }) {
   const { t, text, format } = useI18n();
   const runtime = useRuntime();
-  const topUp = useWorkspace((state) => state.creditPresets[0]?.credits ?? 0);
-  const credit = CreditView.of(agent);
+  const presets = useWorkspace((state) => state.usage.presets);
+  const credit = SpendView.of(agent);
   const ratio = credit.ratio;
   const overBudget = credit.overBudget;
+  const spend = describeSpend(agent, t, format);
+  const topUp = credit.unit ? presets[credit.unit].small : 0;
   return (
     <div className="ed-details">
       <dl className="ed-details__list">
@@ -383,23 +386,24 @@ function DetailsView({ agent }: { readonly agent: Agent }) {
           <dd className="ed-mono">{agent.folder ?? t("node.noFolder")}</dd>
         </div>
         <div className="ed-details__row">
-          <dt>{t("panel.credit")}</dt>
+          <dt>{t("panel.spend")}</dt>
           <dd className="ed-details__meter-cell">
             <span className={overBudget ? "ed-chip ed-chip--danger" : "ed-tabular"}>
-              {overBudget
-                ? t("state.overBudget")
-                : !credit.assigned
-                  ? t("credit.unassigned")
-                  : credit.closed
-                    ? t("node.creditsSpent", { count: credit.spent, credits: format.credits(credit.spent) })
-                    : t("credit.of", { remaining: format.credits(credit.remaining), granted: format.credits(credit.granted) })}
+              {overBudget ? t("state.overBudget") : (spend.label ?? t("spend.none"))}
             </span>
-            <span className="ed-meter" aria-hidden="true">
-              <span className="ed-meter__fill" style={{ transform: `scaleX(${ratio})` }} data-low={ratio < 0.2 || undefined} />
-            </span>
-            {credit.assigned && !credit.closed && AgentGraph.isBusy(agent) && topUp ? (
-              <Button size="sm" tone="ghost" className="ed-details__topup" onClick={() => void runtime.controller.grantCredits(agent.id, topUp)}>
-                {t("panel.addCredit", { credits: format.credits(topUp) })}
+            {credit.budgeted ? (
+              <span className="ed-meter" aria-hidden="true">
+                <span className="ed-meter__fill" style={{ transform: `scaleX(${ratio})` }} data-low={ratio < 0.2 || undefined} />
+              </span>
+            ) : null}
+            {credit.budgeted && credit.unit && !credit.closed && AgentGraph.isBusy(agent) && topUp ? (
+              <Button
+                size="sm"
+                tone="ghost"
+                className="ed-details__topup"
+                onClick={() => credit.unit && void runtime.controller.grantBudget(agent.id, topUp, credit.unit)}
+              >
+                {t("panel.addBudget", { amount: format.budget(topUp, credit.unit) })}
               </Button>
             ) : null}
           </dd>

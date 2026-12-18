@@ -1,5 +1,5 @@
 import type { WorkspaceEvent } from "./events";
-import type { AgentId, CreditPresetId, LocalizedText, MessageParam, ResolvedApproval, WorkspaceSnapshot } from "./types";
+import type { AgentId, BudgetPresetId, BudgetUnit, LocalizedText, MessageParam, ResolvedApproval, WorkspaceSnapshot } from "./types";
 
 export interface AttachmentDraft {
   readonly id?: string;
@@ -20,7 +20,7 @@ export interface CreateAgentInput {
   readonly name: string;
   readonly modelId: string;
   readonly folder: string | null;
-  readonly creditPresetId: CreditPresetId;
+  readonly budgetPresetId: BudgetPresetId;
 }
 
 export interface ConnectInput {
@@ -66,7 +66,7 @@ export interface WorkspaceCommands {
   createAgent(input: CreateAgentInput): Promise<AgentId>;
   connect(input: ConnectInput): Promise<void>;
   disconnect(input: ConnectInput): Promise<void>;
-  grantCredits(agentId: AgentId, credits: number): Promise<void>;
+  grantBudget(agentId: AgentId, amount: number, unit: BudgetUnit): Promise<void>;
   loadConversationHistory?(agentId: AgentId): Promise<boolean>;
   loadApprovalHistory?(agentId: AgentId, before: number | null, limit: number): Promise<readonly ResolvedApproval[]>;
   approve(approvalId: string): Promise<void>;

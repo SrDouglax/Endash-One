@@ -10,6 +10,7 @@ import { LanguagePicker } from "../common/LanguagePicker";
 import { Segmented } from "../common/Segmented";
 import { useDismiss } from "../common/useDismiss";
 import { BrandLogo } from "../brand/BrandLogo";
+import { UsageFigures } from "./UsageFigures";
 import { WindowControls } from "./WindowControls";
 
 const INTERACTIVE = "button, a, input, select, textarea, label, [role='dialog'], [role='region'], .ed-popover";
@@ -44,22 +45,13 @@ export function TopBar() {
 
 function TopBarTools() {
   const runtime = useRuntime();
-  const { t, format } = useI18n();
+  const { t } = useI18n();
   const running = useWorkspace((state) => AgentGraph.of(state).activeAgents().length);
-  const limit = useWorkspace((state) => state.creditLimit);
-  const ratio = limit.limit !== null && limit.limit > 0 ? Math.min(1, limit.used / limit.limit) : 0;
-  const usage =
-    limit.limit === null
-      ? t("credit.unlimited", { used: format.credits(limit.used) })
-      : t(`credit.usage.${limit.window}`, { used: format.credits(limit.used), limit: format.credits(limit.limit) });
 
   return (
     <div className="ed-topbar__side">
       <ConnectionChip />
-      <p className="ed-topbar__credit" data-high={ratio >= 0.8 || undefined} title={ratio >= 0.8 ? t("credit.nearLimit") : undefined}>
-        <span className="ed-visually-hidden">{t("credit.label")}</span>
-        {usage}
-      </p>
+      <UsageFigures />
       <PermissionChip />
       <button
         type="button"

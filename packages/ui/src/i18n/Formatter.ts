@@ -7,6 +7,9 @@ export class Formatter {
   private readonly units = new Map<string, Intl.NumberFormat>();
   private readonly compactFormat: Intl.NumberFormat;
   private readonly usdFormat: Intl.NumberFormat;
+  private readonly centsFormat: Intl.NumberFormat;
+  private readonly pointsFormat: Intl.NumberFormat;
+  private readonly fineFormat: Intl.NumberFormat;
 
   constructor(readonly locale: string) {
     this.integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
@@ -16,6 +19,9 @@ export class Formatter {
     this.time = new Intl.DateTimeFormat(locale, { timeStyle: "short" });
     this.compactFormat = new Intl.NumberFormat(locale, { notation: "compact", maximumFractionDigits: 1 });
     this.usdFormat = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    this.centsFormat = new Intl.NumberFormat(locale, { style: "currency", currency: "USD", minimumFractionDigits: 3, maximumFractionDigits: 3 });
+    this.pointsFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
+    this.fineFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
   }
 
   compact(value: number): string {
@@ -30,8 +36,19 @@ export class Formatter {
     return this.integer.format(value);
   }
 
-  credits(value: number): string {
-    return `~${this.integer.format(Math.max(0, Math.round(value)))}`;
+  money(value: number): string {
+    const amount = Math.max(0, value);
+    return amount > 0 && amount < 0.1 ? this.centsFormat.format(amount) : this.usdFormat.format(amount);
+  }
+
+  points(value: number): string {
+    const amount = Math.max(0, value);
+    const digits = amount > 0 && amount < 10 ? this.fineFormat : this.pointsFormat;
+    return `${digits.format(amount)}%`;
+  }
+
+  budget(value: number, unit: "usd" | "percent"): string {
+    return unit === "usd" ? this.money(value) : this.points(value);
   }
 
   fraction(value: number): string {
@@ -61,6 +78,12 @@ export class Formatter {
     const minutes = Math.round(seconds / 60);
     if (minutes < 60) return this.unit("minute", minutes);
     return this.unit("hour", Math.round(minutes / 60));
+  }
+
+  span(minutes: number): string {
+    if (minutes < 60) return this.unit("minute", minutes);
+    if (minutes < 1440) return this.unit("hour", Math.round((minutes / 60) * 10) / 10);
+    return this.unit("day", Math.round((minutes / 1440) * 10) / 10);
   }
 
   bytes(size: number): string {
