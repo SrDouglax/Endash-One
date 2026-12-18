@@ -1,3 +1,5 @@
+import { Workspaces } from '../workspace/index.js'
+import { Services } from '../services.js'
 import { ProviderSetup } from '../providers/setup/service.js'
 import { BaseCore } from '../core/index.js'
 import { EncryptedVault, type Encryption } from '../core/vault.js'
@@ -18,6 +20,7 @@ export class AIService {
   readonly core: BaseCore
   readonly runtime: Runtime
   readonly setup: ProviderSetup
+  readonly services: Services
 
   constructor(home: Home, store: Store, events: EventBus, extensions: ExtensionService, encryption?: Encryption) {
     const { methods, registry, plugins, history } = extensions
@@ -27,13 +30,15 @@ export class AIService {
     const inbox = new Inbox(events)
     const vault = new EncryptedVault(store.credentials, encryption)
     this.core = new BaseCore(vault, history, permissions, inbox, limit)
-    const providers = new Providers(events, vault)
+    const workspaces = new Workspaces(home,this.core,events)
+    const providers = new Providers(events, vault, workspaces)
     this.setup = new ProviderSetup(home, providers, vault, events, methods, inbox)
     const ledger = new Ledger(events, limit, this.setup.catalog)
-    const runtime = new Runtime(graph, ledger, this.core, events, new ModelLoop(registry, ledger))
+    this.services = new Services(home,events,graph,this.core,this.setup.catalog,extensions,workspaces)
+    const runtime = new Runtime(graph, ledger, this.core, events, new ModelLoop(registry, ledger), this.services)
     this.runtime = runtime
     plugins.registerBuiltin(providers)
-    plugins.registerBuiltin(new BuiltinTools(home, this.core, (agentId, content) => {
+    plugins.registerBuiltin(new BuiltinTools(home, this.core, this.services, (agentId, content) => {
       events.publish({ type: 'agent.suggestion', agentId, payload: { agentId, content } })
     }))
 
@@ -90,7 +95,7 @@ export class AIService {
       await runtime.stopAll()
       return true as const
     })
-    methods.register('agents.context', ({ agentId }) => graph.context(agentId))
+    methods.register('agents.context', ({ agentId }) => this.services.context.messages(agentId))
     methods.register('agents.history', ({ agentId, after }) =>
       Array.from(store.readAfter(after ?? 0)).filter(event => event.agentId === agentId))
     methods.register('permissions.get', () => permissions.policy)

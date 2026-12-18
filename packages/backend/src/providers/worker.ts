@@ -15,9 +15,9 @@ export function executable(name: string) {
   }
 }
 
-export function worker(path: string, args: string[], cwd: string) {
+export function worker(path: string, args: string[], cwd: string, extra: Record<string,string> = {}) {
   const child = spawn(path, args, {
-    cwd, stdio: 'pipe', env: { HOME: process.env.HOME, PATH: process.env.PATH, LANG: process.env.LANG },
+    cwd, stdio: 'pipe', env: { ...extra, HOME: process.env.HOME, PATH: process.env.PATH, LANG: process.env.LANG },
   })
   child.stderr.resume()
   child.stdin.on('error', () => {})

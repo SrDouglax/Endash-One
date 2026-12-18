@@ -2,7 +2,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk'
 import type { Answer, Invocation } from '../ai/contracts.js'
 import { Rejected } from '../ai/errors.js'
 
-export async function claude(ctx: Invocation, prompt: string, path: string): Promise<Answer> {
+export async function claude(ctx: Invocation, prompt: string, path: string, mcp: { url:string; token:string }): Promise<Answer> {
   const controller = new AbortController()
   const abort = () => controller.abort()
   ctx.signal.addEventListener('abort', abort, { once: true })
@@ -12,10 +12,13 @@ export async function claude(ctx: Invocation, prompt: string, path: string): Pro
       pathToClaudeCodeExecutable: path, cwd: ctx.agent.folder, model: ctx.agent.model,
       abortController: controller, permissionMode: 'default', includePartialMessages: true,
       tools: ctx.readOnly ? [] : ['Read','Edit','Write','WebFetch'], settingSources: [],
+      mcpServers:{ endash:{ type:'http',url:mcp.url,headers:{ Authorization:'Bearer ' + mcp.token } } },
+      allowedTools:['mcp__endash__*'],
       strictMcpConfig: true, persistSession: false,
       env: { PATH: process.env.PATH, HOME: process.env.HOME, LANG: process.env.LANG },
       hooks: { PreToolUse: [{ hooks: [async input => {
         if (input.hook_event_name !== 'PreToolUse') return {}
+        if (input.tool_name.startsWith('mcp__endash__')) return {}
         const data = input.tool_input as Record<string,unknown>
         const target = data.file_path ?? data.url
         const action = input.tool_name === 'Read' ? 'read' : input.tool_name === 'WebFetch' ? 'network' : 'write'

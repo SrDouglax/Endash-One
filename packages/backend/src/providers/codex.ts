@@ -12,8 +12,8 @@ const threadResult = z.object({ thread: z.object({ id: z.string() }) })
 const itemSchema = z.object({ type: z.string(), id: z.string(), text: z.string().optional(), status: z.string().optional() })
 const tokens = z.object({ total: z.object({ inputTokens: z.number(), outputTokens: z.number(), cachedInputTokens: z.number() }) })
 
-export async function codex(ctx: Invocation, prompt: string, path: string): Promise<Answer> {
-  const child = worker(path, ['app-server','--stdio'], ctx.agent.folder)
+export async function codex(ctx: Invocation, prompt: string, path: string, mcp: { url:string; token:string }): Promise<Answer> {
+  const child = worker(path, ['app-server','--stdio'], ctx.agent.folder, { ENDASH_MCP_TOKEN:mcp.token })
   const send = (message: object) => child.stdin.write(JSON.stringify(message) + '\n')
   const lines = createInterface({ input: child.stdout })
   const answer: Answer = { content: '' }
@@ -43,7 +43,9 @@ export async function codex(ctx: Invocation, prompt: string, path: string): Prom
         send({ method: 'initialized' })
         send({ id: 2, method: 'thread/start', params: {
           model: ctx.agent.model, cwd: ctx.agent.folder, ephemeral: true, sandbox: 'read-only',
-          approvalPolicy: 'untrusted', config: { web_search: 'disabled' },
+          approvalPolicy: 'untrusted', config: { web_search:'disabled',mcp_servers:{ endash:{
+            url:mcp.url,bearer_token_env_var:'ENDASH_MCP_TOKEN',enabled:true,
+          } } },
         } })
       } else if (id === 2) {
         threadId = threadResult.parse(result).thread.id

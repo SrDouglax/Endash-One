@@ -104,7 +104,7 @@ export const aiMethods = {
   'agents.connect': { params: link, result: ok },
   'agents.disconnect': { params: link, result: ok },
   'agents.delete': { params: target, result: ok },
-  'agents.send': { params: target.extend({ message: text, preset: preset.optional() }), result: local },
+  'agents.send': { params: target.extend({ message: text, preset: preset.optional(), switched: z.boolean().optional() }), result: local },
   'agents.delegate': { params: options.partial().extend({ agentId: id, childId: id.optional(), message: text, preset }), result: local },
   'agents.askParent': { params: target.extend({ question: text }), result: local },
   'agents.consult': { params: link.extend({ question: text }), result: local },

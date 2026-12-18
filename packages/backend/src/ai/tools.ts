@@ -1,4 +1,6 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import type { Services } from '../services.js'
+import { memoryInput, serviceMethods } from '@endash/protocol'
+import { readFileSync, statSync } from 'node:fs'
 import { dirname, relative, resolve } from 'node:path'
 import { z } from 'zod'
 import { defineManifest, type Json } from '@endash/plugin-sdk'
@@ -14,6 +16,11 @@ import { Shell } from './shell.js'
 
 const text = z.string().min(1)
 const schemas = {
+  remember: memoryInput.omit({ id:true }),
+  search: serviceMethods['memory.search'].params,
+  recall: serviceMethods['memory.recall'].params,
+  forget: serviceMethods['memory.forget'].params,
+  compact: z.strictObject({ summary:text,switched:z.boolean().optional() }),
   read: z.strictObject({ path: text }),
   write: z.strictObject({ path: text, content: z.string() }),
   edit: z.strictObject({ path: text, before: text, after: z.string() }),
@@ -31,6 +38,11 @@ const schemas = {
 }
 type Tool = keyof typeof schemas
 const descriptions: Record<Tool, string> = {
+  remember: 'Save a durable fact. Exclude credentials. Link entities and mark outdated facts as superseded.',
+  search: 'Find related memories. Use a specific query and recall a result by id for its complete record.',
+  recall: 'Retrieve one memory by id. Follow archive links to recover compacted history.',
+  forget: 'Retire an obsolete memory by id. Prior versions remain recoverable.',
+  compact: 'Summarize older turns. Preserve pending tasks and decisions. Only signal switched after a real subject change.',
   read: 'Read a UTF-8 file. Relative paths use your folder. Sensitive locations require authorization.',
   write: 'Create or replace a UTF-8 file. Prefer edit for a targeted change. User layer changes are committed.',
   edit: 'Replace one exact, unique occurrence of before with after. Read first to check the original text.',
@@ -55,8 +67,8 @@ export class BuiltinTools implements TrustedPlugin {
   private readonly shell: Shell
 
   constructor(private readonly home: Home, private readonly core: ProtectedCore,
-    private readonly suggest: (agentId: string, content: string) => void) {
-    this.shell = new Shell(home, core.permissions)
+    private readonly services: Services, private readonly suggest: (agentId: string, content: string) => void) {
+    this.shell = new Shell(home, core.permissions, services.workspaces)
   }
 
   activate(registry: Extensions) {
@@ -68,7 +80,21 @@ export class BuiltinTools implements TrustedPlugin {
         invoke: async (input, _, ctx) => {
           if (!ctx || ctx.readOnly) throw new Rejected('permissions.denied')
           const data = schemas[name].parse(input)
+          const { memory,context } = this.services
           switch (name) {
+            case 'remember': return memory.write(schemas.remember.parse(input))
+            case 'search': return memory.search(String(input.query),schemas.search.parse(input).limit)
+            case 'recall': return memory.recall(String(input.id))
+            case 'forget': memory.forget(String(input.id)); return true
+            case 'compact': {
+              const cut = context.compact({ agentId:ctx.agent.id,...schemas.compact.parse(input) })
+              const current = ctx.messages.findIndex(m => m.role === 'assistant' && Array.isArray(m.content))
+              const tail = current < 0 ? [] : ctx.messages.slice(current)
+              ctx.messages.splice(0,ctx.messages.length,...context.messages(ctx.agent.id).map(m => ({
+                role:m.role === 'user' ? 'user' as const : 'assistant' as const, content:m.content,
+              })),...tail)
+              return cut
+            }
             case 'shell': return this.shell.run(String(input.command), ctx, typeof input.cwd === 'string' ? input.cwd : undefined, input.network === true)
             case 'delegate': return ctx.delegate(data)
             case 'askParent': return ctx.question(String(input.question))
@@ -92,22 +118,25 @@ export class BuiltinTools implements TrustedPlugin {
     if (canonical(path) !== path || this.core.permissions.check({ agentId: ctx.agent.id, action, target: path }) === 'deny') {
       throw new Rejected('permissions.pathChanged')
     }
-    let content = String(data.content)
-    if (name !== 'write') {
-      const stat = statSync(path)
-      if (!stat.isFile() || stat.size > 1048576) throw new Rejected('tools.invalidFile')
-      const original = readFileSync(path, 'utf8')
-      if (name === 'read') return original
-      const parts = original.split(String(data.before))
-      if (parts.length !== 2) throw new Rejected('tools.editNotUnique')
-      content = parts.join(String(data.after))
-    }
-    mkdirSync(dirname(path), { recursive: true })
-    writeFileSync(path, content, { mode: 0o600 })
-    if (within(this.home.app, path)) {
-      const file = relative(this.home.app, path)
-      this.core.history.snapshot(file)
-    }
-    return true
+    const target = this.services.workspaces.map(ctx.agent,ctx.taskId,path,name !== 'read')
+    return this.services.workspaces.checkpoints.exclusive(dirname(path),async () => {
+      ctx.signal.throwIfAborted()
+      let content = String(data.content)
+      if (name !== 'write') {
+        const stat = statSync(target)
+        if (!stat.isFile() || stat.size > 1048576) throw new Rejected('tools.invalidFile')
+        const original = readFileSync(target, 'utf8')
+        if (name === 'read') return original
+        const parts = original.split(String(data.before))
+        if (parts.length !== 2) throw new Rejected('tools.editNotUnique')
+        content = parts.join(String(data.after))
+      }
+      this.services.workspaces.checkpoints.write(ctx.agent.id,ctx.taskId,target,content)
+      if (within(this.home.app, path)) {
+        const file = relative(this.home.app, path)
+        this.core.history.snapshot(file)
+      }
+      return true
+    })
   }
 }

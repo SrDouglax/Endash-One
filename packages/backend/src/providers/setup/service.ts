@@ -56,7 +56,7 @@ export class ProviderSetup {
       this.actions.cancel(operation)
       return true
     })
-    const scheduled = () => void this.refreshAll().catch(() => {})
+    const scheduled = () => { if (!process.env.ENDASH_OFFLINE) void this.refreshAll().catch(() => {}) }
     this.initial = setTimeout(scheduled,1500).unref()
     this.timer = setInterval(scheduled,6 * 3600 * 1000).unref()
   }

@@ -52,6 +52,11 @@ export class Catalog {
     return this.db.prepare('SELECT id FROM models WHERE provider = ? ORDER BY id').pluck().all(provider) as string[]
   }
 
+  window(provider: string, id: string) {
+    const entry = this.get(provider,id)
+    return entry ? this.enrich(entry).contextSize : null
+  }
+
   price(provider: string, id: string) {
     const stored = this.get(provider, id)
     if (!stored) return

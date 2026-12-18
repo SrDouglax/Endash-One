@@ -26,7 +26,7 @@ export class PermissionEngine {
   readonly protectedPaths: string[]
 
   constructor(private readonly graph: Graph, private readonly home: Home, private readonly events: EventBus) {
-    this.protectedPaths = [home.state,home.logs,join(home.app,'.git'),join(user,'.codex','auth.json'),
+    this.protectedPaths = [home.state,home.logs,home.checkpoints,home.memory,join(home.app,'.git'),join(user,'.codex','auth.json'),
       join(user,'.claude','.credentials.json'),'/proc','/sys','/dev']
     events.subscribe(0, event => {
       if (event.type === 'permissions.changed') this.policy = event.payload

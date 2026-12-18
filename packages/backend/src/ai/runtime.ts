@@ -1,3 +1,4 @@
+import type { Services } from '../services.js'
 import type { ModelMessage } from 'ai'
 import { aiMethods, type Agent, type AgentMessage, type Params, type Preset } from '@endash/protocol'
 import type { ProtectedCore } from '../core/index.js'
@@ -23,6 +24,7 @@ interface Start {
   question?: Agent
   consult?: boolean
   delegated?: boolean
+  switched?: boolean
 }
 
 export class Runtime {
@@ -34,6 +36,7 @@ export class Runtime {
     private readonly core: ProtectedCore,
     private readonly events: EventBus,
     private readonly loop: ModelLoop,
+    private readonly services: Services,
   ) {}
 
   idle(id: string) {
@@ -69,7 +72,7 @@ export class Runtime {
 
   send(input: Params<'agents.send'>) {
     const actor = this.graph.get(input.agentId)
-    const { taskId, agentId } = this.start({ actor, delegated: actor.kind === 'delegated', message: input.message, preset: input.preset ?? 'medium' })
+    const { taskId, agentId } = this.start({ actor, switched: input.switched, delegated: actor.kind === 'delegated', message: input.message, preset: input.preset ?? 'medium' })
     return { taskId, agentId }
   }
 
@@ -128,6 +131,9 @@ export class Runtime {
     try {
       this.record({ ...local, role: 'user', content: message })
       this.graph.status(agentId, 'thinking')
+      if (!question && !['endash.providers.claude','endash.providers.codex','endash.providers.gemini','endash.providers.opencode','endash.providers.acp'].includes(actor.provider)) {
+        this.services.context.prepare(agentId,!!options.switched || !!delegated)
+      }
       const record = (role: 'assistant' | 'tool', content: string) => this.record({ ...local, role, content })
       const answer = question ? await this.query(turn, question, message, options.consult)
         : await this.loop.run(this.context(turn, actor, false), record)
@@ -151,6 +157,8 @@ export class Runtime {
       }
       throw error
     } finally {
+      try { this.services.workspaces.finish(taskId) }
+      catch { this.events.publish({ type:'agent.notice',agentId,payload:{ agentId,notice:notice('workspace.releaseFailed') } }) }
       this.ledger.close(taskId)
       parent?.controller.signal.removeEventListener('abort', interrupt)
       this.turns.delete(agentId)
@@ -159,10 +167,14 @@ export class Runtime {
 
   private context(turn: Turn, agent: Agent, readOnly: boolean): Invocation {
     const { agentId, taskId, controller: { signal } } = turn
-    const messages: ModelMessage[] = this.graph.context(agent.id).map(m => ({
+    const messages: ModelMessage[] = this.services.context.messages(agent.id).map(m => ({
       role: m.role === 'tool' ? 'assistant' : m.role,
       content: m.notice ? JSON.stringify({ content: m.content, notice: m.notice }) : m.content,
     }))
+    const budget = this.services.context.status(agent.id)
+    if (budget.tokens >= budget.window * 0.6) {
+      messages.splice(Math.max(0,messages.length-1),0,{ role:'user',content:'Context near its limit. Use compact when eligible.' })
+    }
     const wait = async () => {
       const paused = this.core.limit.paused
       if (paused) this.graph.status(agentId, 'waiting')

@@ -19,7 +19,7 @@ export type Entry<K extends Kind> = {
   owner: string
   id: string
   declaration: Declaration<K>
-} & Contracts[K] & (K extends 'tool' ? { parameters?: z.ZodObject } : {})
+} & Contracts[K] & (K extends 'tool' ? { parameters?: z.ZodObject; agentId?: string; rawSchema?: import("ai").JSONSchema7 } : {})
 
 export interface Extensions {
   add<K extends Kind>(kind: K, entry: Entry<K>): void

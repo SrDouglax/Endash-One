@@ -1,3 +1,4 @@
+import { serviceMethods, serviceEvents } from './services.js'
 import { setupMethods, setupEvents } from './setup.js'
 import { aiEvents, aiMethods } from './ai.js'
 import { extensionEvents, extensionMethods } from './extensions.js'
@@ -24,6 +25,7 @@ export const eventTypes = {
   ...extensionEvents,
   ...aiEvents,
   ...setupEvents,
+  ...serviceEvents,
 }
 
 function envelope<K extends keyof typeof eventTypes>(type: K) {
@@ -41,6 +43,7 @@ export const methods = {
   ...extensionMethods,
   ...aiMethods,
   ...setupMethods,
+  ...serviceMethods,
   ping: {
     params: z.strictObject({}),
     result: z.literal('pong'),

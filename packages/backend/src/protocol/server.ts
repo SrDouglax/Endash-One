@@ -33,7 +33,7 @@ export class LocalServer implements ProtocolServer {
     const server = new WebSocketServer({
       host: '127.0.0.1',
       port,
-      maxPayload: 64 * 1024,
+      maxPayload: 9 * 1024 * 1024,
       verifyClient({ req }: { req: IncomingMessage }) {
         const protocols = req.headers['sec-websocket-protocol']?.split(',').map(p => p.trim())
         if (req.headers.origin !== origin || !protocols?.includes(subprotocol)) return false

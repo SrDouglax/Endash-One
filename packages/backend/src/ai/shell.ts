@@ -1,3 +1,4 @@
+import type { Workspaces } from '../workspace/index.js'
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync, statSync } from 'node:fs'
 import { setImmediate } from 'node:timers/promises'
@@ -13,15 +14,20 @@ const base = resolve(import.meta.dirname, '../../../..')
 const guard = resolve(import.meta.dirname, '../../native/protect.py')
 
 export class Shell {
-  constructor(private readonly home: Home, private readonly permissions: PermissionEngine) {}
+  constructor(private readonly home: Home, private readonly permissions: PermissionEngine, private readonly workspaces: Workspaces) {}
 
   async run(command: string, ctx: Invocation, cwd = '.', network = false) {
-    const folder = canonical(resolve(ctx.agent.folder, cwd))
-    if (!statSync(folder).isDirectory()) throw new Rejected('agent.invalidFolder')
+    const original = canonical(resolve(ctx.agent.folder, cwd))
+    if (!statSync(original).isDirectory()) throw new Rejected('agent.invalidFolder')
     const full = ctx.agent.mode === 'full'
-    const scope = { cwd: folder, network: network || full }
+    const scope = { cwd: original, network: network || full }
     if (!await ctx.authorize('execute', command, scope)) throw new Rejected('permissions.denied')
     if (network && !await ctx.authorize('network', command, scope)) throw new Rejected('permissions.networkDenied')
+    return this.workspaces.external(ctx.agent,ctx.taskId,original,
+      folder => this.execute(ctx,command,folder,full,network))
+  }
+
+  private async execute(ctx: Invocation,command: string,folder: string,full: boolean,network: boolean) {
     const args = full ? ['/usr/bin/python3','-I','-S',guard,command,base,...this.permissions.protectedPaths]
       : await this.isolate(folder,command,network,ctx)
     await ctx.wait()
@@ -52,7 +58,7 @@ export class Shell {
     const root = dirname(this.home.app)
     const { blocked, names } = this.permissions.shellMask(ctx.agent.id)
     if ([...blocked].some(dir => within(dir,folder))) throw new Rejected('permissions.protectedFolder')
-    const writable = !within(base,folder) && !within(root,folder)
+    const writable = within(this.home.worktrees,folder) || (!within(base,folder) && !within(root,folder))
     blocked.add(root)
     blocked.add(base)
     if (network) {

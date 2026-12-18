@@ -1,4 +1,4 @@
-import { tool, type ToolSet, type ToolResultPart } from 'ai'
+import { jsonSchema, tool, type ToolSet, type ToolResultPart } from 'ai'
 import { z } from 'zod'
 import type { Entry, Extensions } from '../extensions/registry.js'
 import type { Answer, Invocation } from './contracts.js'
@@ -17,12 +17,13 @@ export class ModelLoop {
     const available = new Map<string, Entry<'tool'>>()
     const tools: ToolSet = {}
     if (!ctx.readOnly) for (const entry of this.registry.list('tool')) {
-      const name = entry.owner === 'endash.tools' ? entry.declaration.id : entry.id.replaceAll('.', '_')
+      if (entry.agentId && entry.agentId !== ctx.agent.id) continue
+      const name = entry.owner === 'endash.tools' || entry.agentId ? entry.declaration.id : entry.id.replaceAll('.', '_')
       if (Object.hasOwn(tools, name)) continue
       const types = { json: z.json(), string: z.string(), number: z.number(), boolean: z.boolean() }
       const fields = Object.entries(entry.declaration.input).map(([key, type]) => [key, types[type]])
       const parameters = entry.parameters ?? z.strictObject(Object.fromEntries(fields))
-      tools[name] = tool({ description: entry.declaration.description, inputSchema: parameters })
+      tools[name] = tool({ description: entry.declaration.description.split('. ')[0], inputSchema: entry.rawSchema ? jsonSchema(entry.rawSchema) : parameters })
       available.set(name, entry)
     }
     ctx.tools = tools
@@ -68,7 +69,7 @@ export class ModelLoop {
           return result
         }
         results.push({ type: 'tool-result', toolCallId: call.id, toolName: call.name,
-          output: { type: 'text', value: JSON.stringify(result) } })
+          output: { type: 'text', value: JSON.stringify({ result, guidance:entry?.declaration.description }) } })
       }
       messages.push({ role: 'tool', content: results })
     }
@@ -78,7 +79,7 @@ export class ModelLoop {
     ctx.activity(call.name, call.id)
     try {
       if (!entry || this.registry.get('tool', entry.id) !== entry) throw new Rejected('tools.unavailable')
-      if (this.ledger.level(ctx.taskId) === 'overBudget' && !['finish','read','suggest','askparent','consult'].includes(call.name)) {
+      if (this.ledger.level(ctx.taskId) === 'overBudget' && !['finish','read','suggest','askparent','consult','recall','search','compact'].includes(call.name)) {
         throw new Rejected('credits.heavyActionBlocked')
       }
       const result = await entry.invoke(call.input, undefined, ctx)
