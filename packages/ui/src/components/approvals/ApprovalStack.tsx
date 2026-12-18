@@ -1,6 +1,6 @@
 import { Check, FileText, Globe, GitMerge, Lock, SquareTerminal, X, type LucideIcon } from "lucide-react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { ApprovalKind, ApprovalRequest } from "../../data/types";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { PROVIDER_MARKS } from "../../icons/brandMarks";
@@ -18,6 +18,7 @@ export const APPROVAL_KIND_ICONS: Readonly<Record<ApprovalKind, LucideIcon>> = {
 };
 
 const SHEETS = 2;
+const SHEET_STEP = 6;
 
 export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "canvas" | "modal" }) {
   const runtime = useRuntime();
@@ -138,6 +139,7 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
               <button
                 type="button"
                 className="ed-approvals__toggle"
+                style={{ "--peek": `${open ? 0 : Math.min(SHEETS, hidden) * SHEET_STEP}px` } as CSSProperties}
                 aria-expanded={open}
                 onClick={() => runtime.view.setApprovalsExpanded(!open)}
               >
@@ -159,7 +161,7 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
                       className="ed-approvals__sheet"
                       aria-hidden="true"
                       initial={{ opacity: 0, y: 0 }}
-                      animate={{ opacity: 1, y: -(index + 1) * 6 }}
+                      animate={{ opacity: 1, y: -(index + 1) * SHEET_STEP }}
                       transition={{ duration: reduced ? 0 : tokens.motion.durationMicro / 1000, ease: tokens.motion.easeOut }}
                       style={{ zIndex: -1 - index }}
                     />

@@ -242,6 +242,12 @@
   max-width: 260px;
 }
 
+.ed-provider__actions[data-stack] {
+  display: grid;
+  grid-auto-rows: auto;
+  justify-items: stretch;
+}
+
 .ed-keyform {
   display: grid;
   gap: 6px;

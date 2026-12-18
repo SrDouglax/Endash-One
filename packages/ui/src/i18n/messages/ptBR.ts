@@ -511,7 +511,7 @@ export const ptBR = {
       signedIn: "Login feito",
     },
     providerMessage: {
-      unreachable: "Não foi possível acessar {host}",
+      unreachable: "Não foi possível conectar. Confira sua internet e tente de novo.",
     },
     notice: {
       creditLow: "{agent} está perto do orçamento",

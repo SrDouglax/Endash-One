@@ -558,7 +558,7 @@ export const ru = {
       signedIn: "Вход выполнен",
     },
     providerMessage: {
-      unreachable: "Не удалось связаться с {host}",
+      unreachable: "Не удалось подключиться. Проверьте интернет и попробуйте снова.",
     },
     notice: {
       creditLow: "{agent} почти исчерпал бюджет",

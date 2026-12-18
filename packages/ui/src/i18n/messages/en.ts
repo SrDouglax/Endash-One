@@ -508,7 +508,7 @@ export const en = {
       signedIn: "Signed in",
     },
     providerMessage: {
-      unreachable: "Could not reach {host}",
+      unreachable: "Could not connect. Check your internet and try again.",
     },
     notice: {
       creditLow: "{agent} is close to its budget",

@@ -511,7 +511,7 @@ export const es = {
       signedIn: "Sesión iniciada",
     },
     providerMessage: {
-      unreachable: "No se pudo acceder a {host}",
+      unreachable: "No se pudo conectar. Revisa tu conexión a internet y vuelve a intentarlo.",
     },
     notice: {
       creditLow: "{agent} está cerca de su presupuesto",

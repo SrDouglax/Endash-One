@@ -238,7 +238,7 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
         {editingKey && caps.key ? <KeyForm entry={entry} onDone={() => onEditKey(false)} /> : null}
         {editingKey && caps.executable ? <ProgramForm entry={entry} onDone={() => onEditKey(false)} /> : null}
       </div>
-      <div className="ed-provider__actions">
+      <div className="ed-provider__actions" data-stack={actions.length > 2 || undefined}>
         {actions.map((action) => (
           <Button
             key={action.id}

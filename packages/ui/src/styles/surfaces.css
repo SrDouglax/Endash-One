@@ -206,10 +206,11 @@
 }
 
 .ed-approvals__toggle {
-  margin-bottom: 6px;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  margin-bottom: calc(var(--peek, 0px) - var(--ed-space-3));
+  padding: 3px 10px;
+  border: 1px solid var(--ed-color-border);
+  border-bottom: 0;
+  background: var(--ed-color-surface-raised);
   color: var(--ed-color-text);
   font-size: var(--ed-type-size-small);
   font-weight: var(--ed-type-weight-strong);
