@@ -175,6 +175,7 @@
 
 .ed-approvals[data-open] .ed-approvals__deck {
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   padding: 2px;
   margin: -2px;
@@ -279,6 +280,7 @@ button.ed-approval__name:hover span {
   display: block;
   max-height: 7.5em;
   overflow: auto;
+  scrollbar-gutter: stable;
   overflow-wrap: anywhere;
   padding: 6px 8px;
   background: var(--ed-color-surface-sunken);
@@ -532,6 +534,7 @@ button.ed-approval__name:hover span {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 
@@ -1106,4 +1109,50 @@ button.ed-approval__name:hover span {
 
 .ed-attachment__failed {
   color: var(--ed-color-danger-text);
+}
+
+.ed-import-progress {
+  display: grid;
+  gap: var(--ed-space-2);
+}
+
+.ed-import-progress__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ed-space-3);
+  min-height: 32px;
+}
+
+.ed-import-progress__label {
+  color: var(--ed-color-text-muted);
+  font-size: var(--ed-type-size-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.ed-import-progress__track {
+  position: relative;
+  display: block;
+  height: 2px;
+  overflow: hidden;
+  background: var(--ed-color-border);
+}
+
+.ed-import-progress__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--ed-color-text);
+  transform-origin: 0 50%;
+  transition: transform 320ms var(--ed-ease-out);
+}
+
+[data-motion="reduced"] .ed-import-progress__fill {
+  transition: none;
+}
+
+.ed-import-group__wait {
+  margin: 0 0 var(--ed-space-2) var(--ed-space-6);
+  padding: 4px 0;
+  color: var(--ed-color-text-subtle);
+  font-size: var(--ed-type-size-small);
 }

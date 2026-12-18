@@ -6,7 +6,10 @@ import type {
   FeatureItem,
   FeedbackBundle,
   ImportItem,
+  ImportProgress,
+  ImportProgressListener,
   ImportReport,
+  ImportRequest,
   ImportSource,
   McpCandidate,
   McpImportSource,
@@ -44,8 +47,10 @@ const MOCK_MCP: Readonly<Record<McpImportSource, readonly { readonly name: strin
 const MOCK_IMPORTS: Readonly<Record<ImportSource, Readonly<Record<string, number>>>> = {
   claude: { instructions: 1, memory: 14, skill: 3 },
   codex: { instructions: 1, configuration: 1, memory: 4, session: 22 },
-  t3: {},
+  t3: { session: 40, events: 64 },
 };
+
+const MOCK_PAGE = 24;
 
 export interface MockServicesOptions {
   readonly clock?: MockClock;
@@ -56,6 +61,9 @@ export interface MockServicesOptions {
 export class MockServicesSource implements ServicesSource {
   private readonly clock: MockClock;
   private readonly listeners = new Set<ServicesListener>();
+  private readonly importListeners = new Set<ImportProgressListener>();
+  private readonly cancelled = new Set<string>();
+  private operations = 0;
   private readonly start = Date.now();
   private memories: MemoryEntry[];
   private readonly forgotten = new Map<string, MemoryEntry>();
@@ -229,17 +237,64 @@ export class MockServicesSource implements ServicesSource {
     return this.later(() => MOCK_MCP[source].map((entry) => ({ agentId, ...entry })), 500);
   }
 
-  previewImport(source: ImportSource): Promise<ImportReport> {
-    return this.later(() => ({ source, counts: MOCK_IMPORTS[source], imported: 0, skipped: 0, items: MockServicesSource.items(source) }), 500);
+  previewImport(source: ImportSource, _agentId: AgentId | null, offset = 0): Promise<ImportReport> {
+    return this.later(() => {
+      const all = MockServicesSource.items(source);
+      const end = offset + MOCK_PAGE;
+      return {
+        source,
+        counts: MOCK_IMPORTS[source],
+        imported: 0,
+        skipped: 0,
+        items: all.slice(offset, end),
+        totalItems: all.length,
+        nextOffset: end < all.length ? end : null,
+      };
+    }, offset ? 400 : 500);
   }
 
-  runImport(source: ImportSource, _agentId: AgentId | null, itemIds?: readonly string[]): Promise<ImportReport> {
+  runImport(source: ImportSource, _agentId: AgentId | null, request: ImportRequest = {}): Promise<ImportReport> {
+    const operation = `import-${++this.operations}`;
+    const picked = MockServicesSource.items(source).filter(
+      (item) => (!request.itemIds && !request.kinds) || request.itemIds?.includes(item.id) || request.kinds?.includes(item.kind),
+    );
+    const steps = 8;
+    const emit = (phase: ImportProgress["phase"], step: number) => {
+      const processed = Math.round((picked.length * step) / steps);
+      for (const listener of this.importListeners) listener({ operation, source, action: "run", phase, processed, imported: processed, skipped: 0 });
+    };
+    return new Promise((resolve) => {
+      emit("started", 0);
+      const tick = (step: number) => {
+        if (this.cancelled.has(operation)) {
+          emit("cancelled", step);
+          const imported = Math.round((picked.length * step) / steps);
+          resolve({ source, counts: {}, imported, skipped: 0, items: [], totalItems: 0, nextOffset: null });
+          return;
+        }
+        if (step >= steps) {
+          emit("completed", steps);
+          const counts: Record<string, number> = {};
+          for (const item of picked) counts[item.kind] = (counts[item.kind] ?? 0) + 1;
+          resolve({ source, counts, imported: picked.length, skipped: 0, items: [], totalItems: 0, nextOffset: null });
+          return;
+        }
+        emit("running", step);
+        this.clock.after(350, () => tick(step + 1));
+      };
+      this.clock.after(200, () => tick(1));
+    });
+  }
+
+  cancelImport(operation: string): Promise<void> {
     return this.later(() => {
-      const items = MockServicesSource.items(source).filter((item) => !itemIds || itemIds.includes(item.id));
-      const counts: Record<string, number> = {};
-      for (const item of items) counts[item.kind] = (counts[item.kind] ?? 0) + 1;
-      return { source, counts, imported: items.length, skipped: 0, items: [] };
-    }, 900);
+      this.cancelled.add(operation);
+    }, 60);
+  }
+
+  watchImports(listener: ImportProgressListener): Unsubscribe {
+    this.importListeners.add(listener);
+    return () => this.importListeners.delete(listener);
   }
 
   private static items(source: ImportSource): ImportItem[] {

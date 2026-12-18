@@ -735,6 +735,11 @@ export const ru = {
       connected: "{name} подключён",
     },
     imports: {
+      cancelled: "Импорт отменён после {count} элементов",
+      cancel: "Отменить импорт",
+      progress: "Импорт {count} из {total}",
+      loadingMore: "Загрузка",
+      loadMore: "Загрузить ещё, загружено {count} из {total}",
       memoryIndex: "Указатель памяти",
       showLess: "Показать меньше",
       showAll: "Показать все {count}",

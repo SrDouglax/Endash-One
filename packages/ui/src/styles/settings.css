@@ -62,6 +62,7 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
 }
 
@@ -666,9 +667,6 @@
   border: 1.5px solid var(--ed-color-control-stroke);
   border-radius: 0;
   background: var(--ed-color-surface-hover);
-  transition:
-    background-color var(--ed-duration-micro) var(--ed-ease-out),
-    border-color var(--ed-duration-micro) var(--ed-ease-out);
 }
 
 .ed-toggle__thumb {
@@ -679,9 +677,7 @@
   height: 15px;
   border-radius: 0;
   background: var(--ed-color-text-muted);
-  transition:
-    transform 320ms var(--ed-ease-settle),
-    background-color var(--ed-duration-micro) var(--ed-ease-out);
+  transition: transform 320ms var(--ed-ease-settle);
 }
 
 .ed-toggle__input:active:not(:disabled) + .ed-toggle__track .ed-toggle__thumb {

@@ -99,7 +99,8 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
   const activity = agent.activity ? text(agent.activity) : null;
   const active = AgentGraph.isBusy(agent);
   const veiled = useOnboarding((state) => state.open);
-  const delay = useRef(veiled).current ? arrival(data.isMain, data.depth) : 0;
+  const closedAt = useOnboarding((state) => state.closedAt);
+  const delay = useRef(veiled || performance.now() - closedAt < 700 ? arrival(data.isMain, data.depth) : 0).current;
   const componentS = tokens.motion.durationComponent / 1000;
   const label = [
     agent.name,
@@ -385,7 +386,7 @@ function MainNodeView({ data, positionAbsoluteY }: NodeProps<MainFlowNode>) {
 
 export const MainNode = memo(MainNodeView);
 function arrival(main: boolean, depth: number): number {
-  return main ? 0.28 : 0.4 + Math.min(depth, 3) * 0.06;
+  return main ? 0.34 : 0.34 + Math.max(1, Math.min(depth, 3)) * 0.07;
 }
 
 export const AgentNode = memo(AgentNodeView);

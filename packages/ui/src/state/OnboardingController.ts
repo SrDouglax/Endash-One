@@ -7,6 +7,7 @@ export interface OnboardingState {
   readonly step: OnboardingStep;
   readonly direction: 1 | -1;
   readonly completed: boolean;
+  readonly closedAt: number;
 }
 
 export class OnboardingController {
@@ -20,7 +21,7 @@ export class OnboardingController {
     exclude: readonly OnboardingStep[],
   ) {
     this.steps = ONBOARDING_STEPS.filter((step) => !exclude.includes(step));
-    this.api = createStore<OnboardingState>(() => ({ open: false, step: this.first, direction: 1, completed: false }));
+    this.api = createStore<OnboardingState>(() => ({ open: false, step: this.first, direction: 1, completed: false, closedAt: -Infinity }));
   }
 
   get state(): OnboardingState {
@@ -57,12 +58,12 @@ export class OnboardingController {
   }
 
   later(): void {
-    this.api.setState({ open: false });
+    this.api.setState({ open: false, closedAt: performance.now() });
     this.view.focusComposer();
   }
 
   finish(): void {
-    this.api.setState({ open: false, completed: true });
+    this.api.setState({ open: false, completed: true, closedAt: performance.now() });
     this.persist();
     this.view.focusComposer();
   }

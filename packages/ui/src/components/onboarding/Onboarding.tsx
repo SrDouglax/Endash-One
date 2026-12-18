@@ -56,7 +56,7 @@ const LOGO: Variants = {
 };
 
 const FINISH: Variants = {
-  finish: { opacity: 0, transition: { duration: 0.36, ease: EASE_IN_OUT, delay: 0.18 } },
+  finish: { opacity: 0, transition: { duration: 0.32, ease: EASE_IN_OUT, delay: 0.2 } },
 };
 
 const FRAME: Variants = {
@@ -105,6 +105,7 @@ export function Onboarding() {
     body.style.marginTop = "";
     body.style.marginTop = getComputedStyle(body).marginTop;
   }, []);
+  useLayoutEffect(() => anchor(), [anchor]);
   useEffect(() => {
     let frame = 0;
     const settle = () => {

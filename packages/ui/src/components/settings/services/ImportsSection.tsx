@@ -7,6 +7,8 @@ import { useI18n, useRuntime, useWorkspace } from "../../../runtime/context";
 import { Button } from "../../common/Button";
 import { Segmented } from "../../common/Segmented";
 import { ImportItems } from "./ImportItems";
+import { ImportProgressLine } from "./ImportProgressLine";
+import { ImportPick } from "../../../data/ImportPick";
 import { AgentSelect, Group, Section } from "./kit";
 
 const SOURCES: readonly ImportSource[] = ["claude", "codex", "t3"];
@@ -20,7 +22,8 @@ export function ImportsSection() {
   const agentId = project === undefined ? mainAgentId : project;
   const [preview, setPreview] = useState<{ readonly report: ImportReport; readonly source: ImportSource; readonly agentId: AgentId | null } | null>(null);
   const [result, setResult] = useState<ImportReport | null>(null);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const [pick, setPick] = useState<ImportPick | null>(null);
+  const [paging, setPaging] = useState(false);
   const [busy, setBusy] = useState<"preview" | "run" | null>(null);
   const generation = useRef(0);
 
@@ -41,7 +44,19 @@ export function ImportsSection() {
     if (ticket !== generation.current) return;
     setBusy(null);
     setPreview(report ? { report, ...selection } : null);
-    setSelected(new Set(report?.items.map((item) => item.id) ?? []));
+    setPick(report ? ImportPick.everything(report.counts) : null);
+  };
+
+  const loadMore = async () => {
+    if (!preview || preview.report.nextOffset === null || paging) return;
+    const ticket = generation.current;
+    setPaging(true);
+    const page = await runtime.services.quiet((services) => services.previewImport(preview.source, preview.agentId, preview.report.nextOffset ?? 0));
+    setPaging(false);
+    if (!page || ticket !== generation.current) return;
+    setPreview((current) =>
+      current ? { ...current, report: { ...current.report, items: [...current.report.items, ...page.items], nextOffset: page.nextOffset } } : current,
+    );
   };
 
   const matches = preview !== null && preview.source === source && preview.agentId === agentId;
@@ -50,8 +65,8 @@ export function ImportsSection() {
     if (!preview || !matches) return;
     const ticket = generation.current;
     setBusy("run");
-    const itemIds = preview.report.items.length > 0 ? [...selected] : undefined;
-    const report = await runtime.services.run((services) => services.runImport(preview.source, preview.agentId, itemIds));
+    const request = pick ? pick.request(preview.report.counts) : {};
+    const report = await runtime.services.run((services) => services.runImport(preview.source, preview.agentId, request));
     if (ticket !== generation.current) return;
     setBusy(null);
     if (report) {
@@ -89,7 +104,7 @@ export function ImportsSection() {
           <Button size="sm" icon={Eye} busy={busy === "preview"} onClick={() => void look()}>
             {t("services.imports.preview")}
           </Button>
-          <Button size="sm" tone="primary" icon={Download} busy={busy === "run"} disabled={!matches || busy !== null || (preview.report.items.length > 0 && selected.size === 0)} onClick={() => void run()}>
+          <Button size="sm" tone="primary" icon={Download} busy={busy === "run"} disabled={!matches || busy !== null || (pick !== null && pick.isEmpty())} onClick={() => void run()}>
             {t("services.imports.run")}
           </Button>
         </div>
@@ -98,8 +113,14 @@ export function ImportsSection() {
         <Group title={t("services.imports.found")}>
           {counts.length === 0 ? (
             <p className="ed-settings__empty">{t("services.imports.nothing")}</p>
-          ) : preview.report.items.length > 0 ? (
-            <ImportItems items={preview.report.items} selected={selected} onChange={setSelected} />
+          ) : preview.report.totalItems > 0 && pick ? (
+            <ImportItems
+              items={preview.report.items}
+              counts={preview.report.counts}
+              pick={pick}
+              onChange={setPick}
+              more={preview.report.nextOffset === null ? null : { loading: paging, load: () => void loadMore() }}
+            />
           ) : (
             <ul className="ed-facts">
               {counts.map(([kind, count]) => (
@@ -111,6 +132,7 @@ export function ImportsSection() {
           )}
         </Group>
       ) : null}
+      {matches && pick ? <ImportProgressLine running={busy === "run"} total={[...pick.kinds].reduce((sum, kind) => sum + (preview.report.counts[kind] ?? 0), 0) + pick.ids.size} /> : null}
       {result ? (
         <p className="ed-callout" role="status">
           {t("services.imports.summary", { imported: result.imported, skipped: result.skipped })} {t("services.imports.destination")}

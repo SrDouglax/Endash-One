@@ -1,16 +1,24 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown } from "lucide-react";
 import { Checkbox } from "../../common/Checkbox";
 import { importKind } from "../../../data/importKinds";
 import type { ImportItem } from "../../../data/ServicesSource";
+import type { ImportPick } from "../../../data/ImportPick";
 import { useI18n } from "../../../runtime/context";
 import { useCollapse } from "../../../motion/Collapse";
 
+export interface ImportMore {
+  readonly loading: boolean;
+  readonly load: () => void;
+}
+
 export interface ImportItemsProps {
   readonly items: readonly ImportItem[];
-  readonly selected: ReadonlySet<string>;
-  readonly onChange: (selected: ReadonlySet<string>) => void;
+  readonly counts: Readonly<Record<string, number>>;
+  readonly pick: ImportPick;
+  readonly onChange: (pick: ImportPick) => void;
+  readonly more: ImportMore | null;
 }
 
 const PREVIEW = 6;
@@ -42,23 +50,20 @@ export function friendlyName(name: string, kind: string, when: (at: number) => s
   return title.charAt(0).toLocaleUpperCase() + title.slice(1);
 }
 
-export function ImportItems({ items, selected, onChange }: ImportItemsProps) {
-  const groups = new Map<string, ImportItem[]>();
-  for (const item of items) groups.set(item.kind, [...(groups.get(item.kind) ?? []), item]);
-
-  const set = (ids: readonly string[], on: boolean) => {
-    const next = new Set(selected);
-    for (const id of ids) {
-      if (on) next.add(id);
-      else next.delete(id);
-    }
-    onChange(next);
-  };
-
+export function ImportItems({ items, counts, pick, onChange, more }: ImportItemsProps) {
+  const kinds = Object.keys(counts).filter((kind) => (counts[kind] ?? 0) > 0);
   return (
     <ul className="ed-import-items">
-      {[...groups.entries()].map(([kind, entries]) => (
-        <ImportGroup key={kind} kind={kind} entries={entries} selected={selected} onSet={set} />
+      {kinds.map((kind) => (
+        <ImportGroup
+          key={kind}
+          kind={kind}
+          total={counts[kind] ?? 0}
+          entries={items.filter((item) => item.kind === kind)}
+          pick={pick}
+          onChange={onChange}
+          more={more}
+        />
       ))}
     </ul>
   );
@@ -66,51 +71,64 @@ export function ImportItems({ items, selected, onChange }: ImportItemsProps) {
 
 function ImportGroup({
   kind,
+  total,
   entries,
-  selected,
-  onSet,
+  pick,
+  onChange,
+  more,
 }: {
   readonly kind: string;
+  readonly total: number;
   readonly entries: readonly ImportItem[];
-  readonly selected: ReadonlySet<string>;
-  readonly onSet: (ids: readonly string[], on: boolean) => void;
+  readonly pick: ImportPick;
+  readonly onChange: (pick: ImportPick) => void;
+  readonly more: ImportMore | null;
 }) {
   const { t, format } = useI18n();
   const panel = useId();
   const [open, setOpen] = useState(false);
   const [all, setAll] = useState(false);
   const collapse = useCollapse();
-  const ids = entries.map((entry) => entry.id);
-  const chosen = ids.filter((value) => selected.has(value)).length;
+  const chosen = pick.chosen(kind, entries, total);
   const group = importKind(kind);
   const label = t(`services.imports.group.${group === "other" ? "misc" : group}`);
-  const long = entries.length > PREVIEW + 2;
+  const long = total > PREVIEW + 2;
   const ordered = kind === "session" ? [...entries].sort((a, b) => stampOf(b.name) - stampOf(a.name)) : entries;
   const shown = all || !long ? ordered : ordered.slice(0, PREVIEW);
+  const partial = entries.length < total && more !== null;
+  const starving = open && partial && entries.length < Math.min(PREVIEW, total);
+  useEffect(() => {
+    if (starving && !more?.loading) more?.load();
+  }, [starving, more]);
+  const showMore = () => {
+    if (!all) setAll(true);
+    if (partial && !more.loading) more.load();
+  };
 
   return (
     <li className="ed-import-group" data-open={open || undefined}>
       <div className="ed-import-group__head">
         <Checkbox
-          checked={chosen === ids.length}
-          indeterminate={chosen > 0 && chosen < ids.length}
-          aria-label={`${label}, ${t("services.imports.selectedOf", { count: chosen, total: ids.length })}`}
-          onChange={(event) => onSet(ids, event.target.checked)}
+          checked={chosen === total}
+          indeterminate={chosen > 0 && chosen < total}
+          aria-label={`${label}, ${t("services.imports.selectedOf", { count: chosen, total })}`}
+          onChange={(event) => onChange(pick.withKind(kind, entries, event.target.checked))}
         />
         <button type="button" className="ed-import-group__toggle" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((value) => !value)}>
           <span className="ed-import-group__name">{label}</span>
-          <span className="ed-import-group__count">{chosen === ids.length ? ids.length : t("services.imports.selectedOf", { count: chosen, total: ids.length })}</span>
+          <span className="ed-import-group__count">{chosen === total ? total : t("services.imports.selectedOf", { count: chosen, total })}</span>
           <ChevronDown className="ed-import-group__chevron" aria-hidden="true" />
         </button>
       </div>
       <AnimatePresence initial={false}>
         {open ? (
           <motion.div key="items" id={panel} className="ed-import-group__panel" {...collapse}>
+            {entries.length === 0 && more?.loading ? <p className="ed-import-group__wait">{t("services.imports.loadingMore")}</p> : null}
             <ul className="ed-import-group__items">
               {shown.map((entry) => (
                 <li key={entry.id}>
                   <label className="ed-import-item" title={entry.name}>
-                    <Checkbox checked={selected.has(entry.id)} onChange={(event) => onSet([entry.id], event.target.checked)} />
+                    <Checkbox checked={pick.has(entry)} onChange={(event) => onChange(pick.withItem(entry, entries, event.target.checked))} />
                     <span className="ed-import-item__name">{friendlyName(entry.name, entry.kind, (at) => format.absoluteTime(at), t("services.imports.memoryIndex"))}</span>
                     {entry.scope === "project" ? <span className="ed-import-item__where">{t("services.imports.scope.project")}</span> : null}
                   </label>
@@ -118,9 +136,15 @@ function ImportGroup({
               ))}
             </ul>
             {long ? (
-              <button type="button" className="ed-import-group__more" onClick={() => setAll((value) => !value)}>
-                {all ? t("services.imports.showLess") : t("services.imports.showAll", { count: entries.length })}
-              </button>
+              all && partial ? (
+                <button type="button" className="ed-import-group__more" disabled={more.loading} onClick={() => more.load()}>
+                  {more.loading ? t("services.imports.loadingMore") : t("services.imports.loadMore", { count: entries.length, total })}
+                </button>
+              ) : (
+                <button type="button" className="ed-import-group__more" onClick={() => (all ? setAll(false) : showMore())}>
+                  {all ? t("services.imports.showLess") : t("services.imports.showAll", { count: total })}
+                </button>
+              )
             ) : null}
           </motion.div>
         ) : null}

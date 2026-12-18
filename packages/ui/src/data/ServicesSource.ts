@@ -75,7 +75,26 @@ export interface ImportReport {
   readonly imported: number;
   readonly skipped: number;
   readonly items: readonly ImportItem[];
+  readonly totalItems: number;
+  readonly nextOffset: number | null;
 }
+
+export interface ImportRequest {
+  readonly itemIds?: readonly string[];
+  readonly kinds?: readonly string[];
+}
+
+export interface ImportProgress {
+  readonly operation: string;
+  readonly source: ImportSource;
+  readonly action: "preview" | "run" | "mcp";
+  readonly phase: "started" | "running" | "completed" | "cancelled" | "failed" | "timeout";
+  readonly processed: number;
+  readonly imported: number;
+  readonly skipped: number;
+}
+
+export type ImportProgressListener = (progress: ImportProgress) => void;
 
 export type PluginStatus = "disabled" | "blocked" | "starting" | "running" | "failed" | "restarting";
 
@@ -216,8 +235,10 @@ export interface ServicesSource {
   connectMcp(agentId: AgentId, name: string, transport: McpTransport): Promise<McpServer>;
   disconnectMcp(agentId: AgentId, name: string): Promise<void>;
   importMcp(source: McpImportSource, agentId: AgentId): Promise<readonly McpCandidate[]>;
-  previewImport(source: ImportSource, agentId: AgentId | null): Promise<ImportReport>;
-  runImport(source: ImportSource, agentId: AgentId | null, itemIds?: readonly string[]): Promise<ImportReport>;
+  previewImport(source: ImportSource, agentId: AgentId | null, offset?: number): Promise<ImportReport>;
+  runImport(source: ImportSource, agentId: AgentId | null, request?: ImportRequest): Promise<ImportReport>;
+  cancelImport(operation: string): Promise<void>;
+  watchImports(listener: ImportProgressListener): Unsubscribe;
   listPlugins(): Promise<readonly PluginItem[]>;
   setPluginEnabled(id: string, enabled: boolean): Promise<void>;
   reloadPlugin(id: string): Promise<void>;

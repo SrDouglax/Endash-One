@@ -689,6 +689,11 @@ export const ptBR = {
       connected: "{name} conectado",
     },
     imports: {
+      cancelled: "Importação cancelada depois de {count} itens",
+      cancel: "Cancelar importação",
+      progress: "Importando {count} de {total}",
+      loadingMore: "Carregando",
+      loadMore: "Carregar mais, {count} de {total} carregados",
       memoryIndex: "Índice de memórias",
       showLess: "Mostrar menos",
       showAll: "Mostrar todos os {count}",

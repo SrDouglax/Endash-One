@@ -15,13 +15,23 @@ export function Dialog({ open, title, onClose, children, size = "sm", role = "di
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const closeRef = useRef(onClose);
+  const returnRef = useRef<HTMLElement | null>(null);
   closeRef.current = onClose;
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    if (!open && dialog.open) dialog.close();
+    if (open && !dialog.open) {
+      returnRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      dialog.showModal();
+      if (!dialog.contains(document.activeElement)) dialog.focus({ preventScroll: true });
+    }
+    if (!open && dialog.open) {
+      dialog.close();
+      const back = returnRef.current;
+      returnRef.current = null;
+      if (back?.isConnected && !back.closest("[inert]")) back.focus({ preventScroll: true });
+    }
   }, [open]);
 
   useEffect(() => {
@@ -40,6 +50,7 @@ export function Dialog({ open, title, onClose, children, size = "sm", role = "di
       ref={ref}
       className={`ed-dialog ed-dialog--${size}`}
       role={role}
+      tabIndex={-1}
       aria-labelledby={titleId}
       aria-describedby={describedBy}
       onPointerDown={(event) => {

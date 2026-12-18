@@ -689,6 +689,11 @@ export const es = {
       connected: "Se conectó {name}",
     },
     imports: {
+      cancelled: "Importación cancelada después de {count} elementos",
+      cancel: "Cancelar importación",
+      progress: "Importando {count} de {total}",
+      loadingMore: "Cargando",
+      loadMore: "Cargar más, {count} de {total} cargados",
       memoryIndex: "Índice de memorias",
       showLess: "Mostrar menos",
       showAll: "Mostrar los {count}",

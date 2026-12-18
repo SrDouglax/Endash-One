@@ -41,13 +41,15 @@ function WorkspaceShell() {
   const { reduced } = useMotionSnapshot();
   const status = useWorkspace((state) => state.status);
   const onboarding = useOnboarding((state) => state.open);
+  const closedAt = useOnboarding((state) => state.closedAt);
+  const arriving = !onboarding && performance.now() - closedAt < 900;
   const settingsOpen = useView((state) => state.settings !== null);
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "never"}>
       <ReactFlowProvider>
         <div className="ed-shell">
           <TopBar />
-          <main className="ed-stage">
+          <main className="ed-stage" data-arrive={arriving || undefined}>
             {onboarding ? null : (
               <>
                 {status === "ready" ? <AgentCanvas /> : <StageState failed={status === "failed"} />}

@@ -221,7 +221,7 @@ export const lightTheme: ThemeTokens = {
     node: "none",
     nodeHover: "none",
     floating: "0 0 0 1px #d4d4d4",
-    overlay: "0 0 0 1px #0a0a0a",
+    overlay: "0 0 0 1px #d4d4d4",
   },
   motion,
 };
@@ -277,7 +277,7 @@ export const darkTheme: ThemeTokens = {
     node: "none",
     nodeHover: "none",
     floating: "0 0 0 1px #333333",
-    overlay: "0 0 0 1px #f5f5f5",
+    overlay: "0 0 0 1px #333333",
   },
   motion,
 };

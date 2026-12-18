@@ -15,6 +15,8 @@ import { ModelPicker } from "../models/ModelPicker";
 import { catalogToPicker } from "../models/pickerModels";
 import { ProviderGroups, ProvidersCheck } from "../settings/ProvidersSection";
 import { ImportItems } from "../settings/services/ImportItems";
+import { ImportProgressLine } from "../settings/services/ImportProgressLine";
+import { ImportPick } from "../../data/ImportPick";
 import { Collapse, useCollapse } from "../../motion/Collapse";
 import { Toggle } from "../settings/services/kit";
 import { INTRO, useStepCommit, useStepDirection } from "./Onboarding";
@@ -187,14 +189,22 @@ function previewOnce(runtime: ReturnType<typeof useRuntime>, source: ImportSourc
   return pending;
 }
 
+function pickedTotal(report: ImportReport, pick: ImportPick): number {
+  const whole = [...pick.kinds].reduce((sum, kind) => sum + (report.counts[kind] ?? 0), 0);
+  return whole + pick.ids.size;
+}
+
 export function ImportStep() {
   const runtime = useRuntime();
   const { t } = useI18n();
   const collapse = useCollapse();
   const [previews, setPreviews] = useState<Readonly<Partial<Record<ImportSource, Preview>>>>({});
   const [chosen, setChosen] = useState<ReadonlySet<ImportSource> | null>(null);
-  const [picks, setPicks] = useState<Readonly<Partial<Record<ImportSource, ReadonlySet<string>>>>>({});
+  const [picks, setPicks] = useState<Readonly<Partial<Record<ImportSource, ImportPick>>>>({});
+  const [paging, setPaging] = useState<ReadonlySet<ImportSource>>(new Set());
   const [open, setOpen] = useState<ImportSource | null>(null);
+  const cancelled = useRef(false);
+  const [running, setRunning] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -209,27 +219,72 @@ export function ImportStep() {
     };
   }, [runtime]);
 
+  useEffect(() => {
+    const source = runtime.services.source;
+    if (!source) return;
+    return source.watchImports((progress) => {
+      if (progress.action === "run" && progress.phase === "cancelled") {
+        cancelled.current = true;
+        runtime.view.toast(t("services.imports.cancelled", { count: progress.imported }));
+      }
+    });
+  }, [runtime, t]);
+
   const found = (source: ImportSource) => {
     const preview = previews[source];
     return typeof preview === "object" && Object.values(preview.counts).some((count) => count > 0);
   };
   const selected = chosen ?? new Set(SOURCES.filter(found));
+  const pickOf = (report: ImportReport) => picks[report.source] ?? ImportPick.everything(report.counts);
+
+  const loadMore = async (report: ImportReport) => {
+    if (report.nextOffset === null || paging.has(report.source)) return;
+    setPaging((current) => new Set(current).add(report.source));
+    const page = await runtime.services.quiet((services) => services.previewImport(report.source, null, report.nextOffset ?? 0));
+    setPaging((current) => {
+      const next = new Set(current);
+      next.delete(report.source);
+      return next;
+    });
+    if (!page) return;
+    setPreviews((current) => {
+      const known = current[report.source];
+      if (typeof known !== "object") return current;
+      return { ...current, [report.source]: { ...known, items: [...known.items, ...page.items], nextOffset: page.nextOffset } };
+    });
+  };
+
+  const total = SOURCES.reduce((sum, source) => {
+    const preview = previews[source];
+    return typeof preview === "object" && selected.has(source) ? sum + pickedTotal(preview, pickOf(preview)) : sum;
+  }, 0);
 
   useStepCommit(async () => {
+    cancelled.current = false;
+    setRunning(true);
+    try {
+      return await importAll();
+    } finally {
+      setRunning(false);
+    }
+  });
+
+  const importAll = async () => {
     let imported = 0;
     for (const source of SOURCES) {
       if (!selected.has(source) || !found(source)) continue;
       const preview = previews[source];
-      const items = typeof preview === "object" ? preview.items : [];
-      const pick = picks[source];
-      if (pick && pick.size === 0) continue;
-      const report = await runtime.services.run((services) => services.runImport(source, null, items.length > 0 && pick ? [...pick] : undefined));
+      if (typeof preview !== "object") continue;
+      const pick = pickOf(preview);
+      if (pick.isEmpty()) continue;
+      const report = await runtime.services.run((services) => services.runImport(source, null, pick.request(preview.counts)));
+      if (cancelled.current) return false;
       if (!report) return false;
       imported += report.imported;
     }
     if (imported > 0) runtime.view.toast(t("services.imports.done", { count: imported }));
     return true;
-  });
+  };
 
   const toggle = (source: ImportSource, on: boolean) => {
     const next = new Set(selected);
@@ -250,7 +305,7 @@ export function ImportStep() {
               : counts.length === 0
                 ? t("onboarding.import.nothing")
                 : counts.map(([kind, count]) => t(`services.imports.kind.${importKind(kind)}`, { count }));
-          const choosable = typeof preview === "object" && preview.items.length > 0 && selected.has(source);
+          const choosable = typeof preview === "object" && preview.totalItems > 0 && selected.has(source);
           const expanded = choosable && open === source;
           return (
             <motion.li key={source} className="ed-onboarding__source" data-muted={counts.length === 0 || undefined} data-open={expanded || undefined} variants={rise}>
@@ -286,8 +341,10 @@ export function ImportStep() {
                   <motion.div key="items" id={`ed-import-${source}`} className="ed-onboarding__items" {...collapse}>
                     <ImportItems
                       items={preview.items}
-                      selected={picks[source] ?? new Set(preview.items.map((item) => item.id))}
+                      counts={preview.counts}
+                      pick={pickOf(preview)}
                       onChange={(next) => setPicks((current) => ({ ...current, [source]: next }))}
+                      more={preview.nextOffset === null ? null : { loading: paging.has(source), load: () => void loadMore(preview) }}
                     />
                   </motion.div>
                 ) : null}
@@ -296,6 +353,7 @@ export function ImportStep() {
           );
         })}
       </ul>
+      <ImportProgressLine total={total} running={running} />
     </StepContent>
   );
 }

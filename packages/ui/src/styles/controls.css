@@ -288,6 +288,7 @@
   margin: 0;
   padding: 4px 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   border: 1px solid var(--ed-color-border);
   border-radius: 2px;
@@ -545,6 +546,10 @@
   font-family: var(--ed-type-font-sans);
   font-size: var(--ed-type-size-body);
   line-height: var(--ed-type-line-body);
+}
+
+.ed-dialog:focus {
+  outline: none;
 }
 
 .ed-dialog[open] {
@@ -884,6 +889,7 @@
   margin: 0;
   padding: 4px 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   list-style: none;
 }

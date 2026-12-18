@@ -1,4 +1,4 @@
-import type { MemoryRecord, ServerConfig, UsageLimits } from "@endash/protocol";
+import type { ImportItem as ProtocolImportItem, MemoryRecord, ServerConfig, UsageLimits } from "@endash/protocol";
 import type { Unsubscribe } from "../AgentWorkspaceSource";
 import type {
   ChangeItem,
@@ -6,7 +6,9 @@ import type {
   EmbeddingSettings,
   FeatureItem,
   FeedbackBundle,
+  ImportProgressListener,
   ImportReport,
+  ImportRequest,
   ImportSource,
   McpCandidate,
   McpImportSource,
@@ -83,6 +85,7 @@ function memory(record: MemoryRecord & { score?: number }): MemoryEntry {
 
 export class ProtocolServicesSource implements ServicesSource {
   private readonly listeners = new Set<ServicesListener>();
+  private readonly importListeners = new Set<ImportProgressListener>();
   private readonly detach: Unsubscribe;
 
   constructor(private readonly connection: BackendConnection) {
@@ -179,15 +182,29 @@ export class ProtocolServicesSource implements ServicesSource {
     }));
   }
 
-  async previewImport(source: ImportSource, agentId: AgentId | null): Promise<ImportReport> {
-    const report = await this.connection.call("imports.preview", { source, ...(agentId ? { agentId } : {}) });
-    return { ...this.report(report), items: report.items };
+  async previewImport(source: ImportSource, agentId: AgentId | null, offset?: number): Promise<ImportReport> {
+    const report = await this.connection.call("imports.preview", { source, ...(agentId ? { agentId } : {}), ...(offset ? { offset } : {}) });
+    return { ...this.report(report), items: report.items, totalItems: report.totalItems, nextOffset: report.nextOffset };
   }
 
-  async runImport(source: ImportSource, agentId: AgentId | null, itemIds?: readonly string[]): Promise<ImportReport> {
+  async runImport(source: ImportSource, agentId: AgentId | null, request: ImportRequest = {}): Promise<ImportReport> {
     return this.report(
-      await this.connection.call("imports.run", { source, ...(agentId ? { agentId } : {}), ...(itemIds ? { itemIds: [...itemIds] } : {}) }),
+      await this.connection.call("imports.run", {
+        source,
+        ...(agentId ? { agentId } : {}),
+        ...(request.itemIds ? { itemIds: [...request.itemIds] } : {}),
+        ...(request.kinds ? { kinds: [...request.kinds] as ProtocolImportItem["kind"][] } : {}),
+      }),
     );
+  }
+
+  async cancelImport(operation: string): Promise<void> {
+    await this.connection.call("imports.cancel", { operation });
+  }
+
+  watchImports(listener: ImportProgressListener): Unsubscribe {
+    this.importListeners.add(listener);
+    return () => this.importListeners.delete(listener);
   }
 
   async listPlugins(): Promise<readonly PluginItem[]> {
@@ -390,7 +407,7 @@ export class ProtocolServicesSource implements ServicesSource {
   }
 
   private report(report: { source: ImportSource; counts: Record<string, number>; imported: number; skipped: number }): ImportReport {
-    return { source: report.source, counts: report.counts, imported: report.imported, skipped: report.skipped, items: [] };
+    return { source: report.source, counts: report.counts, imported: report.imported, skipped: report.skipped, items: [], totalItems: 0, nextOffset: null };
   }
 
   private async guarded<T>(
@@ -445,6 +462,10 @@ export class ProtocolServicesSource implements ServicesSource {
   private receive({ event, live }: BackendEventEnvelope): void {
     this.remember(event);
     if (!live) return;
+    if (event.type === "import.progress") {
+      const { operation, source, action, phase, processed, imported, skipped } = event.payload;
+      for (const listener of this.importListeners) listener({ operation, source, action, phase, processed, imported, skipped });
+    }
     const topic = TOPICS[event.type];
     if (topic) this.emit(topic);
   }
