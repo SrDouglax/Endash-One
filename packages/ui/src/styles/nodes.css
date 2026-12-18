@@ -207,7 +207,7 @@
   overflow: hidden;
   min-width: 0;
   margin: 0;
-  color: var(--ed-color-text-muted);
+  color: var(--ed-color-text-subtle);
   font-size: var(--ed-type-size-small);
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -216,6 +216,7 @@
 }
 
 .ed-node--main .ed-node__reply {
+  margin-bottom: var(--ed-space-2);
   color: var(--ed-color-text-on-block);
   font-size: var(--ed-type-size-body);
   line-height: 1.5;
