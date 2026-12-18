@@ -1,3 +1,5 @@
+import { AnimatePresence, motion } from "motion/react";
+import { EASE_IN, EASE_OUT } from "../../../motion/presets";
 import { RotateCw } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ServicesSource, ServicesTopic } from "../../../data/ServicesSource";
@@ -183,7 +185,17 @@ export function Toggle({ checked, label, detail, state, disabled, onChange }: To
           {label}
           {state ? (
             <span className="ed-toggle__state" aria-hidden="true">
-              {state}
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.span
+                  key={state}
+                  className="ed-toggle__word"
+                  initial={{ opacity: 0, y: checked ? 6 : -6 }}
+                  animate={{ opacity: 1, y: 0, transition: { duration: 0.18, ease: EASE_OUT } }}
+                  exit={{ opacity: 0, y: checked ? -6 : 6, transition: { duration: 0.1, ease: EASE_IN } }}
+                >
+                  {state}
+                </motion.span>
+              </AnimatePresence>
             </span>
           ) : null}
         </span>

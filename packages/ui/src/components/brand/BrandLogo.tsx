@@ -1,5 +1,6 @@
 import { motion } from "motion/react";
 import { useId } from "react";
+import { EASE_OUT } from "../../motion/presets";
 import { useMotionSnapshot } from "../../runtime/context";
 
 const DASH = "M10 42 L18 30 L62 30 L54 42 Z";
@@ -9,12 +10,15 @@ export interface BrandLogoProps {
   readonly breathe?: boolean;
   readonly label?: string;
   readonly className?: string;
+  readonly intro?: number;
 }
 
-export function BrandLogo({ size = 20, breathe = false, label, className }: BrandLogoProps) {
+export function BrandLogo({ size = 20, breathe = false, label, className, intro }: BrandLogoProps) {
   const maskId = useId();
   const { reduced } = useMotionSnapshot();
   const calm = breathe && !reduced;
+  const entering = intro !== undefined && !reduced;
+  const rest = intro === undefined ? 0 : intro + 1.4;
   return (
     <svg
       className={["ed-logo", className].filter(Boolean).join(" ")}
@@ -33,9 +37,12 @@ export function BrandLogo({ size = 20, breathe = false, label, className }: Bran
             d={DASH}
             fill="black"
             className="ed-logo__dash"
-            initial={false}
-            animate={calm ? { scaleX: [1, 0.9, 1], opacity: [1, 0.82, 1] } : { scaleX: 1, opacity: 1 }}
-            transition={calm ? { duration: 5.6, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.2 } : { duration: 0.24, ease: "easeOut" }}
+            initial={entering ? { x: -64 } : false}
+            animate={calm ? { x: 0, scaleX: [1, 0.9, 1], opacity: [1, 0.82, 1] } : { x: 0, scaleX: 1, opacity: 1 }}
+            transition={{
+              x: { delay: intro ?? 0, duration: 0.7, ease: EASE_OUT },
+              default: calm ? { duration: 5.6, ease: "easeInOut", repeat: Infinity, repeatDelay: 1.2, delay: rest } : { duration: 0.24, ease: "easeOut" },
+            }}
           />
         </mask>
       </defs>

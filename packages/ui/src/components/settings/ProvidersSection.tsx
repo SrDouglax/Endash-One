@@ -1,3 +1,5 @@
+import { AnimatePresence, motion } from "motion/react";
+import { EASE_IN, EASE_OUT } from "../../motion/presets";
 import { Download, KeyRound, LogIn, RefreshCw, RotateCw, Server, SquareTerminal, Trash, type LucideIcon } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { providerName, type ProviderEntry, type ProviderEntryKind, type ProviderHealth } from "../../data/ProviderSource";
@@ -67,11 +69,19 @@ export function ProvidersCheck() {
       <Button size="sm" icon={RefreshCw} busy={checking} onClick={() => void runtime.providers.detect()}>
         {t("providers.action.refreshAll")}
       </Button>
-      {checkedAt && !checking ? (
-        <span className="ed-providers__checked" title={format.absoluteTime(checkedAt)}>
-          {t("providers.checked", { time: format.relativeTime(checkedAt) })}
-        </span>
-      ) : null}
+      <AnimatePresence initial={false}>
+        {checkedAt && !checking ? (
+          <motion.span
+            className="ed-providers__checked"
+            title={format.absoluteTime(checkedAt)}
+            initial={{ opacity: 0, x: -4 }}
+            animate={{ opacity: 1, x: 0, transition: { duration: 0.2, ease: EASE_OUT } }}
+            exit={{ opacity: 0, transition: { duration: 0.1, ease: EASE_IN } }}
+          >
+            {t("providers.checked", { time: format.relativeTime(checkedAt) })}
+          </motion.span>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }
@@ -173,10 +183,19 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
       <div className="ed-provider__body">
         <div className="ed-provider__line">
           <span className="ed-provider__name">{providerName(entry, text)}</span>
-          <span className="ed-chip" data-tone={HEALTH_TONE[health]}>
-            <span className="ed-chip__dot" aria-hidden="true" />
-            {unconfigured ? t("providers.health.notConfigured") : t(`providers.health.${health}`)}
-          </span>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={unconfigured ? "unconfigured" : health}
+              className="ed-chip"
+              data-tone={HEALTH_TONE[health]}
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1, transition: { duration: 0.2, ease: EASE_OUT } }}
+              exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.1, ease: EASE_IN } }}
+            >
+              <span className="ed-chip__dot" aria-hidden="true" />
+              {unconfigured ? t("providers.health.notConfigured") : t(`providers.health.${health}`)}
+            </motion.span>
+          </AnimatePresence>
         </div>
         {details.length > 0 ? <p className="ed-provider__details">{details.join(" · ")}</p> : null}
         {entry.health === "needsUpdate" && entry.latestVersion && !entry.version ? (

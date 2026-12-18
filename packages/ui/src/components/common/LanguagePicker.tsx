@@ -1,3 +1,5 @@
+import { AnimatePresence, motion } from "motion/react";
+import { EASE_IN, EASE_OUT } from "../../motion/presets";
 import { Check, ChevronDown, Search } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import type { LocalePreference } from "../../i18n/LocaleController";
@@ -182,66 +184,74 @@ export function LanguagePicker({ value, onChange, label, locales = SUPPORTED_LOC
         {current?.value === "system" ? <span className="ed-language__hint">{current.secondary}</span> : null}
         <ChevronDown className="ed-language__chevron" aria-hidden="true" />
       </button>
-      {open ? (
-        <div className="ed-language__popup">
-          <div className="ed-language__search">
-            <Search aria-hidden="true" />
-            <input
-              ref={filterRef}
-              className="ed-language__filter"
-              role="combobox"
-              aria-expanded="true"
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={visible[active] ? optionId(active) : undefined}
-              aria-label={t("topBar.languageSearch")}
-              placeholder={t("topBar.languageSearch")}
-              value={query}
-              spellCheck={false}
-              autoComplete="off"
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setActive(0);
-              }}
-              onKeyDown={onFilterKey}
-            />
-          </div>
-          <ul ref={listRef} id={listId} role="listbox" aria-labelledby={labelId} className="ed-language__list">
-            {visible.map((option, index) => {
-              const selected = option.value === value;
-              return (
-                <li
-                  key={option.value}
-                  id={optionId(index)}
-                  data-index={index}
-                  role="option"
-                  aria-selected={selected}
-                  data-active={index === active || undefined}
-                  className="ed-language__option"
-                  onPointerMove={() => setActive(index)}
-                  onPointerDown={(event) => event.preventDefault()}
-                  onClick={() => choose(option)}
-                >
-                  <span className="ed-language__names">
-                    <span className="ed-language__native" lang={option.lang}>
-                      {option.primary}
+      <AnimatePresence>
+        {open ? (
+          <motion.div
+            className="ed-language__popup"
+            initial={{ opacity: 0, y: placement === "top" ? 6 : -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.2, ease: EASE_OUT } }}
+            exit={{ opacity: 0, y: placement === "top" ? 4 : -4, scale: 0.98, transition: { duration: 0.12, ease: EASE_IN } }}
+            style={{ transformOrigin: placement === "top" ? "50% 100%" : "50% 0%" }}
+          >
+            <div className="ed-language__search">
+              <Search aria-hidden="true" />
+              <input
+                ref={filterRef}
+                className="ed-language__filter"
+                role="combobox"
+                aria-expanded="true"
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={visible[active] ? optionId(active) : undefined}
+                aria-label={t("topBar.languageSearch")}
+                placeholder={t("topBar.languageSearch")}
+                value={query}
+                spellCheck={false}
+                autoComplete="off"
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setActive(0);
+                }}
+                onKeyDown={onFilterKey}
+              />
+            </div>
+            <ul ref={listRef} id={listId} role="listbox" aria-labelledby={labelId} className="ed-language__list">
+              {visible.map((option, index) => {
+                const selected = option.value === value;
+                return (
+                  <li
+                    key={option.value}
+                    id={optionId(index)}
+                    data-index={index}
+                    role="option"
+                    aria-selected={selected}
+                    data-active={index === active || undefined}
+                    className="ed-language__option"
+                    onPointerMove={() => setActive(index)}
+                    onPointerDown={(event) => event.preventDefault()}
+                    onClick={() => choose(option)}
+                  >
+                    <span className="ed-language__names">
+                      <span className="ed-language__native" lang={option.lang}>
+                        {option.primary}
+                      </span>
+                      {option.secondary !== option.primary ? (
+                        <span className="ed-language__english">{option.secondary}</span>
+                      ) : null}
                     </span>
-                    {option.secondary !== option.primary ? (
-                      <span className="ed-language__english">{option.secondary}</span>
-                    ) : null}
-                  </span>
-                  {selected ? <Check className="ed-language__check" aria-hidden="true" /> : null}
-                </li>
-              );
-            })}
-          </ul>
-          {visible.length === 0 ? (
-            <p className="ed-language__empty" role="status">
-              {t("topBar.languageEmpty")}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
+                    {selected ? <Check className="ed-language__check" aria-hidden="true" /> : null}
+                  </li>
+                );
+              })}
+            </ul>
+            {visible.length === 0 ? (
+              <p className="ed-language__empty" role="status">
+                {t("topBar.languageEmpty")}
+              </p>
+            ) : null}
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

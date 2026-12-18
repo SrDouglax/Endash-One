@@ -1,3 +1,4 @@
+import { Checkbox } from "../../common/Checkbox";
 import { Eraser, FileText, Search, Undo2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { MemoryEntry } from "../../../data/ServicesSource";
@@ -111,8 +112,7 @@ export function MemorySection() {
                 muted={gone}
                 title={
                   <span className="ed-memory-pick">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={chosen.has(entry.id)}
                       disabled={gone}
                       aria-label={t("services.memory.select", { title: entry.title })}

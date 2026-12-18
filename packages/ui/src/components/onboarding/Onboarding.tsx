@@ -1,9 +1,10 @@
 import { isUsable } from "../../data/ProviderSource";
 import { ArrowLeft } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, type Variants } from "motion/react";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type JSX } from "react";
 import type { OnboardingStep } from "../../data/OnboardingProgress";
-import { useI18n, useOnboarding, useProviders, useRuntime, useThemeSnapshot } from "../../runtime/context";
+import { EASE_IN, EASE_IN_OUT, EASE_OUT, SETTLE, rise } from "../../motion/presets";
+import { useI18n, useOnboarding, useProviders, useRuntime } from "../../runtime/context";
 import { BrandLogo } from "../brand/BrandLogo";
 import { Button } from "../common/Button";
 import { ImportStep, ModelStep, PermissionsStep, PrivacyStep, ProvidersStep, WelcomeStep } from "./OnboardingSteps";
@@ -33,11 +34,39 @@ const STEPS: Readonly<Record<OnboardingStep, () => JSX.Element>> = {
   privacy: PrivacyStep,
 };
 
+const SECTION: Variants = {
+  hidden: {},
+  shown: (sign: number) => ({ transition: { staggerChildren: 0.06, delayChildren: sign === 0 ? 0.5 : 0.04 } }),
+  gone: (sign: number) => ({ opacity: 0, x: -28 * (sign || 1), transition: { duration: 0.18, ease: EASE_IN } }),
+};
+
+const TITLE: Variants = {
+  hidden: (sign: number) => (sign === 0 ? { opacity: 0, y: 14 } : { opacity: 0, x: 40 * sign }),
+  shown: { opacity: 1, x: 0, y: 0, transition: { duration: 0.42, ease: EASE_OUT } },
+};
+
+const LOGO: Variants = {
+  hidden: { opacity: 0, scale: 0.6 },
+  shown: { opacity: 1, scale: 1, transition: SETTLE },
+};
+
+const FINISH: Variants = {
+  finish: { opacity: 0, transition: { duration: 0.46, ease: EASE_IN_OUT } },
+};
+
+const FRAME: Variants = {
+  finish: { opacity: 0, y: -28, scale: 0.97, transition: { duration: 0.32, ease: EASE_IN } },
+};
+
+const DirectionContext = createContext(0);
+
+export function useStepDirection(): number {
+  return useContext(DirectionContext);
+}
 
 export function Onboarding() {
   const runtime = useRuntime();
   const { t } = useI18n();
-  const { tokens } = useThemeSnapshot();
   const step = useOnboarding((state) => state.step);
   const direction = useOnboarding((state) => state.direction);
   const ready = useProviders((state) => state.providers.some((entry) => isUsable(entry.health)));
@@ -51,7 +80,11 @@ export function Onboarding() {
   const register = useCallback((commit: Commit | null) => {
     commitRef.current = commit;
   }, []);
-  const seconds = tokens.motion.durationComponent / 1000;
+  const first = useRef(true);
+  useEffect(() => {
+    first.current = false;
+  }, []);
+  const sign = first.current ? 0 : direction;
 
   const proceed = async () => {
     if (busy) return;
@@ -62,34 +95,31 @@ export function Onboarding() {
   };
 
   return (
-    <div className="ed-onboarding">
-      <div className="ed-onboarding__frame">
+    <motion.div className="ed-onboarding" variants={FINISH} exit="finish">
+      <motion.div className="ed-onboarding__frame" variants={FRAME}>
         <div className="ed-onboarding__top">
           <p className="ed-visually-hidden" aria-live="polite">
             {t("onboarding.progress", { step: index + 1, total: steps.length })}, {t(`onboarding.${step}.title`)}
           </p>
         </div>
         <div className="ed-onboarding__body">
-          <AnimatePresence mode="wait" custom={direction} initial={false}>
+          <AnimatePresence mode="wait" custom={sign}>
             <motion.section
               key={step}
               className="ed-onboarding__step"
-              custom={direction}
-              variants={{
-                enter: (sign: number) => ({ opacity: 0, x: 24 * sign }),
-                center: { opacity: 1, x: 0 },
-                exit: (sign: number) => ({ opacity: 0, x: -24 * sign }),
-              }}
-              initial="enter"
-              animate="center"
-              exit="exit"
-              transition={{ duration: seconds, ease: tokens.motion.easeOut }}
+              custom={sign}
+              variants={SECTION}
+              initial="hidden"
+              animate="shown"
+              exit="gone"
               aria-labelledby="ed-onboarding-title"
             >
-              <StepHeading step={step} />
-              <CommitContext.Provider value={register}>
-                <Step />
-              </CommitContext.Provider>
+              <DirectionContext.Provider value={sign}>
+                <StepHeading step={step} />
+                <CommitContext.Provider value={register}>
+                  <Step />
+                </CommitContext.Provider>
+              </DirectionContext.Provider>
             </motion.section>
           </AnimatePresence>
         </div>
@@ -109,24 +139,33 @@ export function Onboarding() {
             </Button>
           </div>
         </footer>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
 function StepHeading({ step }: { readonly step: OnboardingStep }) {
   const { t } = useI18n();
+  const sign = useStepDirection();
   const ref = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, []);
   return (
     <header className="ed-onboarding__head">
-      {step === "welcome" ? <BrandLogo className="ed-onboarding__logo" size={64} breathe /> : null}
-      <h2 id="ed-onboarding-title" ref={ref} tabIndex={-1} className="ed-onboarding__title">
+      {step === "welcome" ? (
+        <motion.div className="ed-onboarding__mark" variants={LOGO}>
+          <BrandLogo className="ed-onboarding__logo" size={64} breathe intro={sign === 0 ? 0.2 : 0.05} />
+        </motion.div>
+      ) : null}
+      <motion.h2 id="ed-onboarding-title" ref={ref} tabIndex={-1} className="ed-onboarding__title" custom={sign} variants={TITLE}>
         {t(`onboarding.${step}.title`)}
-      </h2>
-      {step === "welcome" ? null : <p className="ed-onboarding__lead">{t(`onboarding.${step}.lead`)}</p>}
+      </motion.h2>
+      {step === "welcome" ? null : (
+        <motion.p className="ed-onboarding__lead" variants={rise}>
+          {t(`onboarding.${step}.lead`)}
+        </motion.p>
+      )}
     </header>
   );
 }

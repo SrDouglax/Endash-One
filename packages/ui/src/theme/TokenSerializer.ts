@@ -17,6 +17,7 @@ export class TokenSerializer {
     variables.set(this.name("ease", "out"), this.bezier(motion.easeOut));
     variables.set(this.name("ease", "in"), this.bezier(motion.easeIn));
     variables.set(this.name("ease", "inOut"), this.bezier(motion.easeInOut));
+    variables.set(this.name("ease", "settle"), this.bezier(motion.easeSettle));
     return variables;
   }
 

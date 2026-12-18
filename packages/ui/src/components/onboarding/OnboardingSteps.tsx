@@ -1,6 +1,9 @@
+import { Checkbox } from "../common/Checkbox";
 import { isUsable, providerName } from "../../data/ProviderSource";
 import { TriangleAlert } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, type Variants } from "motion/react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { EASE_IN, EASE_OUT, SNAP, rise } from "../../motion/presets";
 import { importKind } from "../../data/importKinds";
 import type { ImportReport, ImportSource } from "../../data/ServicesSource";
 import type { CreditWindow, PermissionMode } from "../../data/types";
@@ -18,6 +21,25 @@ const WINDOWS: readonly CreditWindow[] = ["day", "month", "sinceStart"];
 const MODES: readonly PermissionMode[] = ["askEverything", "readFreely", "freeInFolder", "fullAccess"];
 const SOURCES: readonly ImportSource[] = ["claude", "codex", "t3"];
 
+const CONTENT: Variants = {
+  hidden: { opacity: 0, y: 12 },
+  shown: { opacity: 1, y: 0, transition: { duration: 0.34, ease: EASE_OUT, staggerChildren: 0.05, delayChildren: 0.06 } },
+};
+
+const REVEAL = {
+  initial: { opacity: 0, y: -6 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0.24, ease: EASE_OUT } },
+  exit: { opacity: 0, y: -6, transition: { duration: 0.14, ease: EASE_IN } },
+};
+
+function StepContent({ children }: { readonly children: ReactNode }) {
+  return (
+    <motion.div className="ed-onboarding__content" variants={CONTENT}>
+      {children}
+    </motion.div>
+  );
+}
+
 function useMainAgent() {
   return useWorkspace((state) => (state.mainAgentId ? (state.agents[state.mainAgentId] ?? null) : null));
 }
@@ -26,18 +48,22 @@ export function WelcomeStep() {
   const runtime = useRuntime();
   const { t, preference } = useI18n();
   return (
-    <div className="ed-onboarding__content">
+    <StepContent>
       <LanguagePicker label={t("topBar.language")} value={preference} onChange={(value) => runtime.i18n.setPreference(value)} />
-    </div>
+    </StepContent>
   );
 }
 
 export function ProvidersStep() {
   return (
-    <div className="ed-onboarding__content">
-      <ProvidersCheck />
-      <ProviderGroups headingLevel={3} />
-    </div>
+    <StepContent>
+      <motion.div variants={rise}>
+        <ProvidersCheck />
+      </motion.div>
+      <motion.div variants={rise}>
+        <ProviderGroups headingLevel={3} />
+      </motion.div>
+    </StepContent>
   );
 }
 
@@ -62,9 +88,9 @@ export function ModelStep() {
 
   if (models.length === 0) return <p className="ed-callout">{t("onboarding.model.none")}</p>;
   return (
-    <div className="ed-onboarding__content">
+    <StepContent>
       <ModelPicker label={t("onboarding.model.label", { name: main?.name ?? t("agentLabel.main") })} hideLabel tall models={models} value={value} onChange={setChoice} />
-    </div>
+    </StepContent>
   );
 }
 
@@ -88,12 +114,13 @@ export function PermissionsStep() {
   });
 
   return (
-    <div className="ed-onboarding__content">
+    <StepContent>
       <fieldset className="ed-onboarding__fieldset">
         <legend className="ed-visually-hidden">{t("permission.title")}</legend>
         <div className="ed-modes">
           {MODES.map((value) => (
-            <label key={value} className="ed-mode" data-risk={value === "fullAccess" || undefined}>
+            <motion.label key={value} className="ed-mode" data-risk={value === "fullAccess" || undefined} variants={rise}>
+              {mode === value ? <motion.span layoutId="ed-onboarding-mode" className="ed-mode__selection" transition={SNAP} aria-hidden="true" /> : null}
               <input type="radio" name="ed-onboarding-mode" checked={mode === value} onChange={() => setMode(value)} />
               <span className="ed-mode__text">
                 <span className="ed-mode__label">
@@ -108,44 +135,46 @@ export function PermissionsStep() {
                   </span>
                 ) : null}
               </span>
-            </label>
+            </motion.label>
           ))}
         </div>
       </fieldset>
-      <div className="ed-onboarding__limit">
+      <motion.div className="ed-onboarding__limit" variants={rise}>
         <Toggle
           checked={limited}
           label={t("onboarding.permissions.limitToggle")}
           detail={t("onboarding.permissions.limitDetail")}
           onChange={setLimited}
         />
-        {limited ? (
-          <div className="ed-form__row">
-            <label className="ed-field">
-              <span className="ed-field__label">{t("services.core.limitAmount")}</span>
-              <input
-                className="ed-input"
-                type="number"
-                min={1}
-                step={1}
-                value={credits}
-                onChange={(event) => setCredits(Math.max(1, Math.round(Number(event.target.value)) || 1))}
-              />
-            </label>
-            <label className="ed-field">
-              <span className="ed-field__label">{t("services.core.limitWindow")}</span>
-              <select className="ed-select" value={period} onChange={(event) => setPeriod(event.target.value as CreditWindow)}>
-                {WINDOWS.map((value) => (
-                  <option key={value} value={value}>
-                    {t(`services.core.window.${value}`)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-        ) : null}
-      </div>
-    </div>
+        <AnimatePresence initial={false}>
+          {limited ? (
+            <motion.div className="ed-form__row" {...REVEAL}>
+              <label className="ed-field">
+                <span className="ed-field__label">{t("services.core.limitAmount")}</span>
+                <input
+                  className="ed-input"
+                  type="number"
+                  min={1}
+                  step={1}
+                  value={credits}
+                  onChange={(event) => setCredits(Math.max(1, Math.round(Number(event.target.value)) || 1))}
+                />
+              </label>
+              <label className="ed-field">
+                <span className="ed-field__label">{t("services.core.limitWindow")}</span>
+                <select className="ed-select" value={period} onChange={(event) => setPeriod(event.target.value as CreditWindow)}>
+                  {WINDOWS.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`services.core.window.${value}`)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </motion.div>
+          ) : null}
+        </AnimatePresence>
+      </motion.div>
+    </StepContent>
   );
 }
 
@@ -201,7 +230,7 @@ export function ImportStep() {
   };
 
   return (
-    <div className="ed-onboarding__content">
+    <StepContent>
       <ul className="ed-rows">
         {SOURCES.map((source) => {
           const preview = previews[source];
@@ -213,10 +242,9 @@ export function ImportStep() {
                 ? t("onboarding.import.nothing")
                 : counts.map(([kind, count]) => t(`services.imports.kind.${importKind(kind)}`, { count }));
           return (
-            <li key={source} className="ed-row ed-onboarding__source" data-muted={counts.length === 0 || undefined}>
+            <motion.li key={source} className="ed-row ed-onboarding__source" data-muted={counts.length === 0 || undefined} variants={rise}>
               <label className="ed-check">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={selected.has(source) && counts.length > 0}
                   disabled={counts.length === 0}
                   onChange={(event) => toggle(source, event.target.checked)}
@@ -238,11 +266,11 @@ export function ImportStep() {
                   />
                 </details>
               ) : null}
-            </li>
+            </motion.li>
           );
         })}
       </ul>
-    </div>
+    </StepContent>
   );
 }
 
@@ -269,7 +297,7 @@ export function PrivacyStep() {
   });
 
   return (
-    <div className="ed-onboarding__content">
+    <StepContent>
       <Toggle
         checked={enabled ?? true}
         disabled={enabled === null}
@@ -283,7 +311,9 @@ export function PrivacyStep() {
         }
         onChange={setEnabled}
       />
-      <p className="ed-onboarding__note">{t("onboarding.privacy.reports")}</p>
-    </div>
+      <motion.p className="ed-onboarding__note" variants={rise}>
+        {t("onboarding.privacy.reports")}
+      </motion.p>
+    </StepContent>
   );
 }

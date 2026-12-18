@@ -99,6 +99,7 @@ export interface MotionTokens {
   readonly easeOut: CubicBezier;
   readonly easeIn: CubicBezier;
   readonly easeInOut: CubicBezier;
+  readonly easeSettle: CubicBezier;
   readonly springStiffness: number;
   readonly springDamping: number;
 }
@@ -164,6 +165,7 @@ const motion: MotionTokens = {
   easeOut: [0.22, 1, 0.36, 1],
   easeIn: [0.55, 0, 1, 0.45],
   easeInOut: [0.65, 0, 0.35, 1],
+  easeSettle: [0.34, 1.56, 0.64, 1],
   springStiffness: 420,
   springDamping: 34,
 };

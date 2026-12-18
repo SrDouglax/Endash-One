@@ -1,5 +1,5 @@
 import { ReactFlowProvider } from "@xyflow/react";
-import { MotionConfig } from "motion/react";
+import { AnimatePresence, MotionConfig } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { RuntimeContext, useI18n, useMotionSnapshot, useOnboarding, useRuntime, useView, useWorkspace } from "../runtime/context";
 import type { WorkspaceRuntime } from "../runtime/WorkspaceRuntime";
@@ -48,15 +48,14 @@ function WorkspaceShell() {
         <div className="ed-shell">
           <TopBar />
           <main className="ed-stage">
-            {onboarding ? (
-              <Onboarding />
-            ) : (
+            {onboarding ? null : (
               <>
                 {status === "ready" ? <AgentCanvas /> : <StageState failed={status === "failed"} />}
                 {status === "ready" && !settingsOpen ? <ApprovalStack /> : null}
                 <AgentPanel />
               </>
             )}
+            <AnimatePresence>{onboarding ? <Onboarding key="onboarding" /> : null}</AnimatePresence>
           </main>
         </div>
         <DeferredSettings />

@@ -1,3 +1,4 @@
+import { Checkbox } from "../../common/Checkbox";
 import { useId } from "react";
 import { importKind } from "../../../data/importKinds";
 import type { ImportItem } from "../../../data/ServicesSource";
@@ -53,12 +54,9 @@ function ImportGroup({
     <fieldset className="ed-import-items__group" data-kind={kind}>
       <legend className="ed-visually-hidden">{label}</legend>
       <label className="ed-check ed-import-items__all">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={chosen === ids.length}
-          ref={(input) => {
-            if (input) input.indeterminate = chosen > 0 && chosen < ids.length;
-          }}
+          indeterminate={chosen > 0 && chosen < ids.length}
           aria-describedby={id}
           onChange={(event) => onSet(ids, event.target.checked)}
         />
@@ -71,7 +69,7 @@ function ImportGroup({
         {entries.map((entry) => (
           <li key={entry.id}>
             <label className="ed-check">
-              <input type="checkbox" checked={selected.has(entry.id)} onChange={(event) => onSet([entry.id], event.target.checked)} />
+              <Checkbox checked={selected.has(entry.id)} onChange={(event) => onSet([entry.id], event.target.checked)} />
               <span className="ed-row__main">
                 <span className="ed-import-items__name">{entry.name}</span>
                 <span className="ed-row__meta">{t(`services.imports.scope.${entry.scope}`)}</span>

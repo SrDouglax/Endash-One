@@ -1,5 +1,6 @@
 .ed-onboarding {
   position: absolute;
+  z-index: 50;
   inset: 0;
   display: grid;
   overflow-y: auto;
@@ -131,6 +132,8 @@
 }
 
 .ed-mode {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: flex-start;
   gap: var(--ed-space-3);
@@ -146,16 +149,31 @@
 
 .ed-mode:has(input:checked) {
   border-color: var(--ed-color-border-strong);
-  background: var(--ed-color-surface-pressed);
-  box-shadow: inset 4px 0 0 var(--ed-color-text);
+  transition: border-color var(--ed-duration-micro) var(--ed-ease-out);
 }
 
-.ed-mode[data-risk]:has(input:checked) {
+.ed-mode:has(input:checked):hover {
+  background: transparent;
+}
+
+.ed-mode__selection {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--ed-color-surface-pressed);
+  box-shadow: inset 4px 0 0 var(--ed-color-text);
+  pointer-events: none;
+}
+
+.ed-mode[data-risk] .ed-mode__selection {
   box-shadow: inset 4px 0 0 var(--ed-color-warning-text);
 }
 
-.ed-mode input[type="radio"] {
+.ed-mode input[type="radio"],
+.ed-choice input[type="radio"] {
   appearance: none;
+  flex: none;
   display: grid;
   place-items: center;
   width: 16px;
@@ -165,28 +183,48 @@
   background: transparent;
 }
 
-.ed-mode input[type="radio"]::after {
+.ed-mode input[type="radio"]::after,
+.ed-choice input[type="radio"]::after {
   content: "";
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background: var(--ed-color-text);
+  opacity: 0;
   transform: scale(0);
-  transition: transform var(--ed-duration-micro) var(--ed-ease-out);
+  transition:
+    transform 120ms var(--ed-ease-in),
+    opacity 120ms var(--ed-ease-in);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ed-mode input[type="radio"]::after {
-    transition: none;
-  }
+.ed-mode input[type="radio"],
+.ed-choice input[type="radio"] {
+  transition: border-color var(--ed-duration-micro) var(--ed-ease-out);
 }
 
-.ed-mode input[type="radio"]:checked {
+.ed-mode input[type="radio"]:active::after,
+.ed-choice input[type="radio"]:active::after {
+  opacity: 0.4;
+  transform: scale(0.5);
+}
+
+[data-motion="reduced"] .ed-mode input[type="radio"]::after,
+[data-motion="reduced"] .ed-choice input[type="radio"]::after {
+  transform: none;
+}
+
+.ed-mode input[type="radio"]:checked,
+.ed-choice input[type="radio"]:checked {
   border-color: var(--ed-color-text);
 }
 
-.ed-mode input[type="radio"]:checked::after {
+.ed-mode input[type="radio"]:checked::after,
+.ed-choice input[type="radio"]:checked::after {
+  opacity: 1;
   transform: scale(1);
+  transition:
+    transform 340ms var(--ed-ease-settle),
+    opacity 120ms var(--ed-ease-out);
 }
 
 .ed-mode__note {
@@ -241,8 +279,8 @@
   line-height: 24px;
 }
 
-.ed-onboarding__source .ed-check input {
-  margin-top: 5px;
+.ed-onboarding__source .ed-check > .ed-checkbox {
+  margin-top: 4px;
 }
 
 .ed-onboarding__counts > span {
@@ -267,7 +305,8 @@
 }
 
 .ed-mode input,
-.ed-check input {
+.ed-check > input,
+.ed-check > .ed-checkbox {
   flex: none;
   margin: 3px 0 0;
   accent-color: var(--ed-color-text);
@@ -320,8 +359,14 @@
   }
 }
 
-.ed-onboarding__head .ed-onboarding__logo {
+.ed-onboarding__mark {
+  justify-self: start;
   margin-bottom: var(--ed-space-4);
+  transform-origin: 50% 50%;
+}
+
+.ed-onboarding__mark .ed-onboarding__logo {
+  display: block;
 }
 
 .ed-onboarding__choose {

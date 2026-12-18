@@ -2,6 +2,7 @@ import { Check, Search, Star } from "lucide-react";
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { BrandIcon } from "../../icons/BrandIcon";
 import { HARNESS_MARKS, PROVIDER_MARKS, type BrandMark } from "../../icons/brandMarks";
+import { motion, type Transition } from "motion/react";
 import { useFavoriteModels, useI18n, useRuntime } from "../../runtime/context";
 import { matchesQuery, type PickerModel } from "./pickerModels";
 
@@ -30,6 +31,24 @@ interface Thumb {
 }
 
 const ROW_LIMIT = { regular: 200, tall: 380, tallCompact: 230 };
+const ROW_HEIGHT = 50;
+const HEADING_HEIGHT = 30;
+
+const SLIDE: Transition = { type: "spring", stiffness: 520, damping: 42, mass: 0.8 };
+const POP: Transition = { duration: 0.32, ease: [0.34, 1.56, 0.64, 1] };
+
+function PopStar({ on }: { readonly on: boolean }) {
+  return (
+    <motion.span className="ed-picker__star-icon" initial={false} animate={{ scale: on ? [1, 1.4, 1] : [1, 0.8, 1] }} transition={POP}>
+      <Star aria-hidden="true" />
+    </motion.span>
+  );
+}
+
+function limitFor(tall: boolean): number {
+  if (!tall) return ROW_LIMIT.regular;
+  return typeof window !== "undefined" && window.innerHeight < 760 ? ROW_LIMIT.tallCompact : ROW_LIMIT.tall;
+}
 
 function offsetIn(list: HTMLElement, element: HTMLElement): number {
   return element.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop;
@@ -63,8 +82,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
   const [view, setView] = useState<PickerView>(() => (models.some((model) => runtime.favorites.has(model.id)) ? "favorites" : "all"));
   const [current, setCurrent] = useState<string | null>(null);
   const [thumb, setThumb] = useState<Thumb | null>(null);
-  const [height, setHeight] = useState<number | null>(null);
-  const [frame, setFrame] = useState(0);
+  const [limit, setLimit] = useState(() => limitFor(tall));
   const listId = useId();
   const labelId = useId();
   const listRef = useRef<HTMLDivElement>(null);
@@ -102,31 +120,27 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
     setCurrent(inView);
   }, [grouped]);
 
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list) return;
-    const fit = () => {
-      const limit = tall ? (window.innerHeight < 760 ? ROW_LIMIT.tallCompact : ROW_LIMIT.tall) : ROW_LIMIT.regular;
-      const rows = [...list.querySelectorAll<HTMLElement>("[data-row]")];
-      let total = 0;
-      for (const row of rows) {
-        const next = total + row.offsetHeight;
-        if (next > limit) break;
-        total = next;
-      }
-      const content = rows.reduce((sum, row) => sum + row.offsetHeight, 0);
-      const next = content <= limit ? null : Math.max(total, 50);
-      setHeight(next);
-      setFrame((largest) => Math.min(next ?? limit, Math.max(largest, next ?? content)));
-    };
+  useEffect(() => {
+    const fit = () => setLimit(limitFor(tall));
     fit();
     window.addEventListener("resize", fit);
     return () => window.removeEventListener("resize", fit);
-  }, [tall, filtered, grouped]);
+  }, [tall]);
+
+  const height = useMemo(() => {
+    const rows = allGroups.length > 1 ? allGroups.flatMap((group) => [HEADING_HEIGHT, ...group.models.map(() => ROW_HEIGHT)]) : models.map(() => ROW_HEIGHT);
+    let total = 0;
+    for (const row of rows) {
+      if (total + row > limit) break;
+      total += row;
+    }
+    const content = rows.reduce((sum, row) => sum + row, 0);
+    return Math.max(ROW_HEIGHT, content <= limit ? content : total);
+  }, [allGroups, models, limit]);
 
   useLayoutEffect(() => {
     const list = listRef.current;
-    if (!list || placed.current || height === null) return;
+    if (!list || placed.current) return;
     placed.current = true;
     const selected = list.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!selected) return;
@@ -221,6 +235,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onChange(model.id)}
         >
+          {selected ? <motion.span layoutId={`${listId}-selection`} className="ed-picker__selection" transition={SLIDE} aria-hidden="true" /> : null}
           {group ? null : <BrandIcon mark={markOf(model)} size={16} />}
           <span className="ed-picker__main">
             <span className="ed-picker__name">{model.name}</span>
@@ -239,11 +254,13 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => runtime.favorites.toggle(model.id)}
         >
-          <Star aria-hidden="true" />
+          <PopStar on={favorite} />
         </button>
       </div>
     );
   };
+
+  const marker = <motion.span layoutId={`${listId}-rail`} className="ed-picker__marker" transition={SLIDE} aria-hidden="true" />;
 
   const empty = view === "favorites" && !query ? t("models.favorite.empty") : t("models.empty");
 
@@ -286,6 +303,7 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
                 if (listRef.current) listRef.current.scrollTop = 0;
               }}
             >
+              {view === "favorites" ? marker : null}
               <Star aria-hidden="true" />
             </button>
             {allGroups.length > 1
@@ -299,20 +317,22 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
                     title={group.name}
                     onClick={() => jump(group.key)}
                   >
+                    {view === "all" && current === group.key ? marker : null}
                     <BrandIcon mark={group.mark} size={16} />
                   </button>
                 ))
               : null}
           </nav>
           <div className="ed-picker__viewport">
-            <div
+            <motion.div
               ref={listRef}
               id={listId}
               role="listbox"
               aria-labelledby={labelId}
               className="ed-picker__list"
-              style={{ height: height ?? undefined, minHeight: frame || undefined }}
+              style={{ height }}
               onScroll={measure}
+              layoutScroll
             >
               {filtered.length === 0 ? (
                 <p className="ed-picker__empty">{empty}</p>
@@ -327,9 +347,16 @@ export function ModelPicker({ label, hideLabel = false, tall = false, models, va
                   </div>
                 ))
               ) : (
-                filtered.map((model) => option(model))
+                <>
+                  {view === "favorites" ? (
+                    <p className="ed-picker__heading" data-row="">
+                      {t("models.favorite.view")}
+                    </p>
+                  ) : null}
+                  {filtered.map((model) => option(model))}
+                </>
               )}
-            </div>
+            </motion.div>
             {thumb ? <span className="ed-picker__thumb" aria-hidden="true" style={{ height: thumb.height, transform: `translateY(${thumb.top}px)` }} /> : null}
           </div>
         </div>

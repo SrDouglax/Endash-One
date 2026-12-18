@@ -1,5 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { ChevronDown, ChevronUp, Folder, Square } from "lucide-react";
+import { SETTLE, SNAP } from "../../motion/presets";
 import { motion } from "motion/react";
 import { memo, type KeyboardEvent } from "react";
 import { useBottomAnchor } from "./useBottomAnchor";
@@ -135,12 +136,13 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
       tabIndex={flags.tabbable ? 0 : -1}
       onKeyDown={onKeyDown}
       onFocus={() => runtime.view.focus(agent.id)}
-      initial={{ opacity: 0, scale: 0.94 }}
-      animate={data.departing ? { opacity: 0, scale: 0.94 } : { opacity: 1, scale: 1 }}
-      transition={{
-        duration: componentS,
-        ease: data.departing ? tokens.motion.easeIn : tokens.motion.easeOut,
-      }}
+      initial={{ opacity: 0, scale: data.isMain ? 0.86 : 0.92, y: data.isMain ? 0 : -8 }}
+      animate={data.departing ? { opacity: 0, scale: 0.92, y: -8 } : { opacity: 1, scale: 1, y: 0 }}
+      transition={
+        data.departing
+          ? { duration: componentS * 0.8, ease: tokens.motion.easeIn }
+          : { opacity: { duration: componentS, ease: tokens.motion.easeOut }, default: data.isMain ? SETTLE : SNAP }
+      }
     >
       <Handle id="in" type="target" position={Position.Top} className="ed-handle ed-handle--anchor" isConnectable={false} />
       <span className="ed-node__halo" aria-hidden="true" />
