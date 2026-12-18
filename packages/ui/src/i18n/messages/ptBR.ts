@@ -695,7 +695,6 @@ export const ptBR = {
       cancel: "Cancelar importação",
       progress: "Importando {count} de {total}",
       loadingMore: "Carregando",
-      loadMore: "Carregar mais",
       loaded: "{count} de {total}",
       memoryIndex: "Índice de memórias",
       showLess: "Mostrar menos",

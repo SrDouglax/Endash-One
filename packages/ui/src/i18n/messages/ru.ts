@@ -746,7 +746,6 @@ export const ru = {
       cancel: "Отменить импорт",
       progress: "Импорт {count} из {total}",
       loadingMore: "Загрузка",
-      loadMore: "Загрузить ещё",
       loaded: "{count} из {total}",
       memoryIndex: "Указатель памяти",
       showLess: "Показать меньше",

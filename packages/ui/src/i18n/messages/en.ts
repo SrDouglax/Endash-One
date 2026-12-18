@@ -692,7 +692,6 @@ export const en = {
       cancel: "Cancel import",
       progress: "Importing {count} of {total}",
       loadingMore: "Loading",
-      loadMore: "Load more",
       loaded: "{count} of {total}",
       memoryIndex: "Memory index",
       showLess: "Show fewer",

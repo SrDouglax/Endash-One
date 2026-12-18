@@ -117,17 +117,17 @@ export function ApprovalStack({ placement = "canvas" }: { readonly placement?: "
       <p id={hintId} className="ed-visually-hidden">
         {t("approvals.shortcuts")}
       </p>
-      <AnimatePresence mode="wait" initial={false}>
+      <AnimatePresence mode="popLayout" initial={false}>
         {compact ? (
           <CompactApprovals key="compact" approvals={approvals} onSummon={() => setSummoned(true)} />
         ) : (
           <motion.div
             key="full"
             className="ed-approvals__full"
-            initial={placement === "modal" ? { opacity: 0, y: reduced ? 0 : 12 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: reduced ? 0 : 8, transition: { duration: 0.1, ease: tokens.motion.easeIn } }}
-            transition={{ opacity: { duration: 0.12, ease: tokens.motion.easeOut }, y: reduced ? { duration: 0 } : SETTLE }}
+            initial={placement === "modal" ? { opacity: 0, y: reduced ? 0 : 12, scale: reduced ? 1 : 0.96 } : false}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: reduced ? 0 : 8, scale: reduced ? 1 : 0.98, transition: { duration: 0.1, ease: tokens.motion.easeIn } }}
+            transition={{ opacity: { duration: 0.14, ease: tokens.motion.easeOut, delay: 0.03 }, default: reduced ? { duration: 0 } : { ...SETTLE, delay: 0.03 } }}
           >
             {approvals.length > 1 ? (
               <button
@@ -200,8 +200,8 @@ function CompactApprovals({ approvals, onSummon }: { readonly approvals: readonl
       onKeyDown={onKeyDown}
       initial={{ opacity: 0, y: reduced ? 0 : 8 }}
       animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: reduced ? 0 : 6, transition: { duration: 0.1, ease: tokens.motion.easeIn } }}
-      transition={{ opacity: { duration: 0.12, ease: tokens.motion.easeOut }, y: reduced ? { duration: 0 } : SETTLE }}
+      exit={{ opacity: 0, transition: { duration: 0.1, ease: tokens.motion.easeIn } }}
+      transition={{ opacity: { duration: 0.14, ease: tokens.motion.easeOut, delay: 0.03 }, y: reduced ? { duration: 0 } : { ...SETTLE, delay: 0.03 } }}
     >
       <button type="button" className="ed-approvals__summon" aria-keyshortcuts="Control+Shift+A" aria-label={t("approvals.summon", { name })} onClick={summon}>
         {agent ? <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={16} /> : null}

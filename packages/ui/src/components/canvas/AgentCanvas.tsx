@@ -10,7 +10,7 @@ import {
 import { Maximize, Minus, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import type { AgentId } from "../../data/types";
-import type { LayoutResult, Size } from "../../layout/TreeLayout";
+import type { LayoutResult, NodeBox, Size } from "../../layout/TreeLayout";
 import { TreeNavigator, type NavigationKey } from "../../layout/TreeNavigator";
 import { useI18n, useMotionSnapshot, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { AgentGraph } from "../../state/AgentGraph";
@@ -82,6 +82,8 @@ export function AgentCanvas() {
     () => runtime.layout.compute(graph, branchModes, pinned, sizes),
     [runtime, graph, branchModes, pinned, sizes],
   );
+
+  const folding = useFolding(layout.boxes, agents);
 
   const sizesRef = useRef(sizes);
   sizesRef.current = sizes;
@@ -230,8 +232,31 @@ export function AgentCanvas() {
       };
       result.push({ ...base, type: box.variant === "main" ? "main" : box.variant === "full" ? "agent" : "compact" } as FlowNode);
     }
+    for (const [id, box] of folding) {
+      if (layout.boxes.has(id)) continue;
+      const data = {
+        agentId: id,
+        departing: true,
+        hiddenCount: 0,
+        depth: box.depth,
+        hasChildren: false,
+        expanded: false,
+        isMain: false,
+        ...siblingsInfo(id),
+      };
+      result.push({
+        id,
+        position: frame.positions.get(id) ?? { x: box.x, y: box.y },
+        data,
+        draggable: false,
+        selectable: false,
+        focusable: false,
+        type: box.variant === "full" ? "agent" : "compact",
+        ...(sizes.has(id) ? { measured: sizes.get(id) } : {}),
+      } as FlowNode);
+    }
     return result;
-  }, [layout, frame, dragging, graph, departing, agents, branchModes, mainAgentId, siblingsInfo, selectedAgentId, sizes]);
+  }, [layout, frame, dragging, graph, departing, agents, branchModes, mainAgentId, siblingsInfo, selectedAgentId, sizes, folding]);
 
   const edges: FlowEdge[] = useMemo(() => {
     const routes = pulseRoutes(pulses, layout, graph);
@@ -249,6 +274,22 @@ export function AgentCanvas() {
         selectable: false,
         focusable: false,
         data: { pulses: routes.get(`tree:${id}`) ?? [], shape: box.hangs ?? "fan" },
+      });
+    }
+    for (const [id, box] of folding) {
+      const parentId = graph.parent(id);
+      if (layout.boxes.has(id) || !parentId || !(layout.has(parentId) || folding.has(parentId))) continue;
+      result.push({
+        id: `tree:${id}`,
+        type: "tree",
+        source: parentId,
+        target: id,
+        sourceHandle: "out",
+        targetHandle: "in",
+        className: "ed-edge--folding",
+        selectable: false,
+        focusable: false,
+        data: { pulses: [], shape: box.hangs ?? "fan" },
       });
     }
     const seen = new Set<string>();
@@ -274,7 +315,7 @@ export function AgentCanvas() {
       });
     }
     return result;
-  }, [layout, graph, links, pulses]);
+  }, [layout, graph, links, pulses, folding]);
 
   const onNodesChange = useCallback(
     (changes: NodeChangeset<FlowNode>) => {
@@ -445,4 +486,31 @@ export function AgentCanvas() {
       </div>
     </CanvasContext.Provider>
   );
+}
+
+const FOLD_MS = 220;
+
+function useFolding(boxes: ReadonlyMap<AgentId, NodeBox>, agents: Readonly<Record<AgentId, unknown>>): ReadonlyMap<AgentId, NodeBox> {
+  const previous = useRef(boxes);
+  const leaving = useRef<ReadonlyMap<AgentId, { readonly box: NodeBox; readonly until: number }>>(new Map());
+  const [, setTick] = useState(0);
+  if (previous.current !== boxes) {
+    const next = new Map(leaving.current);
+    for (const [id, box] of previous.current) if (!boxes.has(id) && agents[id] && box.variant !== "main") next.set(id, { box, until: performance.now() + FOLD_MS });
+    for (const id of boxes.keys()) next.delete(id);
+    previous.current = boxes;
+    leaving.current = next;
+  }
+  const current = leaving.current;
+  useEffect(() => {
+    if (current.size === 0) return;
+    const soonest = Math.min(...[...current.values()].map((entry) => entry.until));
+    const timer = setTimeout(() => {
+      const now = performance.now();
+      leaving.current = new Map([...leaving.current].filter(([, entry]) => entry.until > now));
+      setTick((value) => value + 1);
+    }, Math.max(0, soonest - performance.now()) + 16);
+    return () => clearTimeout(timer);
+  }, [current]);
+  return useMemo(() => new Map([...current].map(([id, entry]) => [id, entry.box])), [current]);
 }

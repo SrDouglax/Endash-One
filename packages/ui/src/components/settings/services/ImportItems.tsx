@@ -96,7 +96,7 @@ function ImportGroup({
   const ordered = kind === "session" ? [...entries].sort((a, b) => stampOf(b.name) - stampOf(a.name)) : entries;
   const shown = all || !long ? ordered : ordered.slice(0, PREVIEW);
   const partial = entries.length < total && more !== null;
-  const starving = open && partial && entries.length < Math.min(PREVIEW, total);
+  const starving = open && partial && entries.length < (all ? total : Math.min(PREVIEW, total));
   useEffect(() => {
     if (starving && !more?.loading) more?.load();
   }, [starving, more]);
@@ -138,13 +138,9 @@ function ImportGroup({
             {long ? (
               <div className="ed-import-group__foot">
                 {all && partial ? (
-                  <>
-                    <button type="button" className="ed-import-group__more" disabled={more.loading} onClick={() => more.load()}>
-                      {more.loading ? t("services.imports.loadingMore") : t("services.imports.loadMore")}
-                      <ChevronDown className="ed-import-group__more-icon" aria-hidden="true" />
-                    </button>
-                    <span className="ed-import-group__loaded">{t("services.imports.loaded", { count: format.number(entries.length), total: format.number(total) })}</span>
-                  </>
+                  <p className="ed-import-group__loaded" role="status">
+                    {t("services.imports.loadingMore")}, {t("services.imports.loaded", { count: format.number(entries.length), total: format.number(total) })}
+                  </p>
                 ) : (
                   <button type="button" className="ed-import-group__more" data-open={all || undefined} onClick={() => (all ? setAll(false) : showMore())}>
                     {all ? t("services.imports.showLess") : t("services.imports.showAll", { count: total })}

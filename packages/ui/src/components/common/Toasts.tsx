@@ -1,7 +1,9 @@
 import { X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { SETTLE, SNAP } from "../../motion/presets";
+import { SNAP } from "../../motion/presets";
 import { useI18n, useMotionSnapshot, useRuntime, useThemeSnapshot, useView } from "../../runtime/context";
+
+const RISE = { type: "spring", stiffness: 460, damping: 22, mass: 0.8 } as const;
 
 export function Toasts() {
   const toasts = useView((state) => state.toasts);
@@ -22,7 +24,7 @@ export function Toasts() {
             initial={{ opacity: 0, y: reduced ? 0 : 12 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: reduced ? 0 : 6, transition: { duration: tokens.motion.durationMicro / 1000, ease: tokens.motion.easeIn } }}
-            transition={{ opacity: { duration: 0.12, ease: tokens.motion.easeOut }, default: reduced ? { duration: 0 } : SETTLE, layout: SNAP }}
+            transition={{ opacity: { duration: 0.12, ease: tokens.motion.easeOut }, default: reduced ? { duration: 0 } : RISE, layout: SNAP }}
           >
             <span className="ed-toast__text">{toast.text}</span>
             <button type="button" className="ed-toast__close" aria-label={t("toast.dismiss")} onClick={() => view.dismissToast(toast.id)}>

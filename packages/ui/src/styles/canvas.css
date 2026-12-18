@@ -498,6 +498,11 @@
   animation-name: ed-fade-in;
 }
 
-[data-arrive] .ed-topbar__side {
+[data-arrive] .ed-topbar__side,
+[data-arrive] .ed-zoom {
   animation: ed-fade-in 320ms var(--ed-ease-out) 400ms both;
+}
+
+.ed-canvas .react-flow__edge.ed-edge--folding {
+  animation: ed-fade-out 160ms var(--ed-ease-in) both;
 }

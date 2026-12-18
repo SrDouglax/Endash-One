@@ -1,6 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { ChevronDown, ChevronUp, Folder, Square } from "lucide-react";
-import { SETTLE, SNAP } from "../../motion/presets";
+import { EASE_IN_OUT, SETTLE, SNAP } from "../../motion/presets";
 import { motion } from "motion/react";
 import { memo, useRef, type KeyboardEvent } from "react";
 import { useBottomAnchor } from "./useBottomAnchor";
@@ -142,7 +142,9 @@ function AgentNodeView({ data }: NodeProps<AgentFlowNode>) {
             : { opacity: 1, scale: 1, y: 0 }
       }
       transition={
-        data.departing || veiled
+        data.departing
+          ? { duration: 0.18, ease: EASE_IN_OUT }
+          : veiled
           ? { duration: componentS * 0.8, ease: tokens.motion.easeIn }
           : {
               opacity: { duration: componentS, ease: tokens.motion.easeOut, delay },
@@ -264,7 +266,7 @@ function CompactNodeView({ data }: NodeProps<CompactFlowNode>) {
       onKeyDown={onKeyDown}
       onFocus={() => runtime.view.focus(agent.id)}
       initial={{ opacity: 0, y: -4 }}
-      animate={data.departing ? { opacity: 0 } : { opacity: 1, y: 0 }}
+      animate={data.departing ? { opacity: 0, y: -6, transition: { duration: 0.18, ease: EASE_IN_OUT } } : { opacity: 1, y: 0 }}
       transition={{ duration: tokens.motion.durationComponent / 1000, ease: tokens.motion.easeOut }}
     >
       <Handle id="in" type="target" position={Position.Top} className="ed-handle ed-handle--anchor" isConnectable={false} />
@@ -396,7 +398,7 @@ function useArrival(): boolean {
 }
 
 function arrival(main: boolean, depth: number): number {
-  return main ? 0.34 : 0.34 + Math.max(1, Math.min(depth, 3)) * 0.07;
+  return main ? 0.17 : 0.17 + Math.max(1, Math.min(depth, 3)) * 0.07;
 }
 
 export const AgentNode = memo(AgentNodeView);

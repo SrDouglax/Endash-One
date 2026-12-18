@@ -71,7 +71,7 @@ function mockTitle(kind: string, index: number): string {
   if (!first) return `${kind} ${index + 1}`;
   const head = first[index % first.length] ?? kind;
   if (!second) return head;
-  const tail = second[Math.floor(index / first.length) % second.length] ?? "";
+  const tail = second[(index * 3 + Math.floor(index / first.length)) % second.length] ?? "";
   return `${head} ${tail}`;
 }
 

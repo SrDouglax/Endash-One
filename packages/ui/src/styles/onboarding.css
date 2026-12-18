@@ -140,7 +140,7 @@
   bottom: 100%;
   left: 0;
   height: 32px;
-  background: linear-gradient(transparent, var(--ed-color-canvas));
+  background: linear-gradient(transparent, var(--ed-color-canvas) 85%);
   opacity: 0;
   transition: opacity var(--ed-duration-micro) var(--ed-ease-out);
   pointer-events: none;
@@ -155,7 +155,7 @@
 
 .ed-onboarding .ed-collapse__inner {
   scroll-margin-top: 96px;
-  scroll-margin-bottom: 128px;
+  scroll-margin-bottom: 104px;
 }
 
 .ed-onboarding__back {
@@ -518,12 +518,12 @@
   }
 
   .ed-onboarding__footer {
-    margin-top: var(--ed-space-6);
-    padding-bottom: var(--ed-space-4);
+    margin-top: var(--ed-space-4);
+    padding-bottom: var(--ed-space-3);
   }
 
   .ed-onboarding__step {
-    gap: var(--ed-space-4);
+    gap: var(--ed-space-3);
   }
 
   .ed-modes {

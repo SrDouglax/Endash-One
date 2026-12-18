@@ -702,7 +702,6 @@ button.ed-approval__name:hover span {
 }
 
 .ed-composer--node:focus-within {
-  border-color: color-mix(in srgb, var(--ed-color-text-on-block) 60%, transparent);
   outline: 1px solid var(--ed-color-focus);
   outline-offset: 2px;
 }
@@ -954,6 +953,16 @@ button.ed-approval__name:hover span {
   display: contents;
 }
 
+.ed-approvals--modal .ed-approvals__full {
+  transform-origin: 100% 100%;
+}
+
+.ed-approvals--modal .ed-approvals__toggle {
+  padding: 4px 8px;
+  background: var(--ed-color-surface-raised);
+  box-shadow: var(--ed-shadow-floating);
+}
+
 .ed-approvals--modal > .ed-approvals__full {
   display: grid;
   align-content: end;
@@ -1006,6 +1015,8 @@ button.ed-approval__name:hover span {
 .ed-approvals__who {
   overflow: hidden;
   min-width: 0;
+  padding-left: var(--ed-space-2);
+  border-left: 1px solid var(--ed-color-border);
   color: var(--ed-color-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1211,6 +1222,7 @@ button.ed-approval__name:hover span {
 .ed-import-group__loaded {
   color: var(--ed-color-text-subtle);
   font-size: var(--ed-type-size-small);
+  margin: 0;
   font-variant-numeric: tabular-nums;
 }
 

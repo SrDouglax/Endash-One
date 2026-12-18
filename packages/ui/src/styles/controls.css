@@ -654,6 +654,16 @@
   }
 }
 
+@keyframes ed-fade-out {
+  from {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
 [data-motion="reduced"] .ed-dialog[open] {
   animation-name: ed-fade-in;
 }

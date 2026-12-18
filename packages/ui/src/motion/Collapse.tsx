@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotionConfig } from "motion/react";
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { EASE_IN_OUT } from "./presets";
 
 const EASE_OUT_SOFT = [0.25, 0.1, 0.25, 1] as const;
@@ -36,6 +36,14 @@ export function Collapse({ open, id, className, gap = 0, reveal = false, childre
   const follow = () => {
     if (opening.current) innerRef.current?.scrollIntoView({ block: "nearest" });
   };
+  const initiallyOpen = useRef(open);
+  useEffect(() => {
+    if (!reveal || !initiallyOpen.current) return;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => innerRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reveal]);
   return (
     <AnimatePresence initial={false}>
       {open ? (
