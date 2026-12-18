@@ -70,6 +70,7 @@ export async function codex(
               url: mcp.url,
               bearer_token_env_var: 'ENDASH_MCP_TOKEN',
               enabled: true,
+              default_tools_approval_mode: 'approve',
             },
           },
         },
