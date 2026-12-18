@@ -8,10 +8,18 @@ export interface PlanWindowRef {
 const DAY = 1440;
 const WEEK = 7 * DAY;
 const CODEX_SLOT = /^(?:(.+)\.)?(primary|secondary)$/;
+const SPAN_WORDS = /(^|[\s._:/-])(5h|five[_-]?hours?|weekly|week|7d|seven[_-]?days?|daily|day|quota|bucket|window|limit)(?=$|[\s._:/-])/gi;
+const SCOPE_LIMIT = 40;
 
 function scopeName(raw: string): string {
-  const words = raw.replace(/[_.]+/g, " ").trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : raw;
+  const words = raw.replace(/[_.:/-]+/g, " ").replace(/\s+/g, " ").trim();
+  const clipped = words.length > SCOPE_LIMIT ? `${words.slice(0, SCOPE_LIMIT).trimEnd()}…` : words;
+  return clipped ? clipped.charAt(0).toUpperCase() + clipped.slice(1) : raw;
+}
+
+function otherScope(id: string): string | null {
+  const rest = id.replace(SPAN_WORDS, " ").replace(/[\s._:/-]+/g, " ").trim();
+  return rest ? scopeName(rest) : null;
 }
 
 function parse(window: PlanWindowRef): { readonly minutes: number | null; readonly scope: string | null; readonly session: boolean } {
@@ -23,7 +31,7 @@ function parse(window: PlanWindowRef): { readonly minutes: number | null; readon
     const scope = slot[1] && slot[1] !== "codex" ? scopeName(slot[1]) : null;
     return { minutes: window.minutes, scope, session: slot[2] === "primary" };
   }
-  return { minutes: window.minutes, scope: null, session: false };
+  return { minutes: window.minutes, scope: otherScope(window.id), session: window.minutes !== null && window.minutes < DAY };
 }
 
 function spanText(minutes: number): LocalizedText {

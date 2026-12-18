@@ -226,6 +226,9 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
         ) : null}
         {entry.message ? <p className="ed-provider__message">{text(entry.message)}</p> : null}
         {manualLogin ? <p className="ed-provider__message">{t("providers.loginManually", { name: providerName(entry, text) })}</p> : null}
+        {entry.brand.kind === "harness" && entry.brand.id === "antigravity" && entry.health === "needsLogin" ? (
+          <p className="ed-provider__message">{t("providers.separateLogin", { name: entry.name })}</p>
+        ) : null}
         {entry.operation && entry.operation !== "detecting" ? (
           <p className="ed-provider__progress" role="status">
             <span className="ed-provider__spinner" aria-hidden="true" />

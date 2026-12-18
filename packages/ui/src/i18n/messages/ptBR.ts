@@ -68,6 +68,7 @@ export const ptBR = {
     note: "Roda pelo {name}, então algumas garantias funcionam de outro jeito.",
   },
   node: {
+    needsModel: "Escolher modelo",
     kind: {
       subscription: "Assinatura",
       api: "API",
@@ -139,6 +140,9 @@ export const ptBR = {
     hint: "Enter envia, Shift e Enter quebram a linha",
   },
   panel: {
+    noModel: "Sem modelo",
+    needsModel: "O modelo deste agente não está mais disponível. Escolha outro para continuar.",
+    chooseModel: "Escolher modelo",
     addBudget: "Adicionar {amount}",
     spend: "Gastos",
     loadEarlier: "Carregar mensagens anteriores",
@@ -318,6 +322,7 @@ export const ptBR = {
     sections: "Seções das configurações",
   },
   providers: {
+    separateLogin: "O Endash One guarda um login próprio do {name}, separado do app de desktop. Faça login aqui uma vez, mesmo que já tenha feito lá.",
     loginManually: "Faça login no {name} pelo terminal e depois verifique de novo.",
     name: {
       compatible: "Compatível com OpenAI",

@@ -101,6 +101,7 @@ export interface Agent {
   readonly contextUsage: number;
   readonly createdAt: number;
   readonly turnOpen?: boolean;
+  readonly needsModel?: boolean;
 }
 
 export interface Link {

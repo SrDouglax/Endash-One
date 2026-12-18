@@ -68,6 +68,7 @@ export const es = {
     note: "Funciona a través de {name}, así que algunas garantías funcionan de otra forma.",
   },
   node: {
+    needsModel: "Elegir modelo",
     kind: {
       subscription: "Suscripción",
       api: "API",
@@ -139,6 +140,9 @@ export const es = {
     hint: "Intro para enviar, Mayús e Intro para una nueva línea",
   },
   panel: {
+    noModel: "Sin modelo",
+    needsModel: "El modelo de este agente ya no está disponible. Elige otro para continuar.",
+    chooseModel: "Elegir modelo",
     addBudget: "Añadir {amount}",
     spend: "Gastos",
     loadEarlier: "Cargar mensajes anteriores",
@@ -318,6 +322,7 @@ export const es = {
     sections: "Secciones de la configuración",
   },
   providers: {
+    separateLogin: "Endash One guarda su propio inicio de sesión de {name}, aparte de la app de escritorio. Inicia sesión aquí una vez, aunque ya lo hayas hecho allí.",
     loginManually: "Inicia sesión en {name} desde una terminal y luego vuelve a comprobar.",
     name: {
       compatible: "Compatible con OpenAI",

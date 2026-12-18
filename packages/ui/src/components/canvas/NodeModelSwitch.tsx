@@ -1,17 +1,18 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, CircleAlert } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useOnViewportChange } from "@xyflow/react";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { isUsable } from "../../data/ProviderSource";
 import type { Agent } from "../../data/types";
-import { useI18n, useMotionSnapshot, useProviders, useRuntime, useThemeSnapshot, useWorkspace } from "../../runtime/context";
+import { useI18n, useMotionSnapshot, useProviders, useRuntime, useThemeSnapshot, useView, useWorkspace } from "../../runtime/context";
 import { useDismiss } from "../common/useDismiss";
 import { ModelPicker } from "../models/ModelPicker";
 import { childModels, matchPickerModel, usePickerModels } from "../models/pickerModels";
 import { ProviderCompanies } from "../../data/providerCompanies";
 
 const GAP = 6;
+const REVEAL_SETTLE = 480;
 const EDGE = 12;
 
 interface NodeModelSwitchProps {
@@ -33,7 +34,8 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
     const ready = providers.length > 0 ? all.filter((model) => !model.entryId || usable.has(model.entryId)) : all;
     return parentMode ? childModels(ready, providers, parentMode) : ready;
   }, [all, providers, parentMode]);
-  const selected = useMemo(() => matchPickerModel(models, agent)?.id ?? agent.model.id, [models, agent]);
+  const selected = useMemo(() => (agent.needsModel ? "" : (matchPickerModel(models, agent)?.id ?? agent.model.id)), [models, agent]);
+  const request = useView((state) => (state.modelSwitch?.agentId === agent.id ? state.modelSwitch.nonce : null));
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -62,7 +64,13 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
   }, [open]);
+  useEffect(() => {
+    if (request === null) return;
+    const timer = setTimeout(() => setOpen(true), REVEAL_SETTLE);
+    return () => clearTimeout(timer);
+  }, [request]);
   const host = buttonRef.current?.closest<HTMLElement>(".ed-root") ?? null;
+  const name = agent.needsModel ? t("node.needsModel") : agent.model.name;
   const editable = runtime.services.available && models.length > 0;
 
   const choose = async (modelId: string) => {
@@ -81,9 +89,9 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
 
   if (!editable) {
     return (
-      <span className="ed-node__model" title={`${agent.model.name}, ${connection}`}>
-        <span className="ed-node__model-name">{agent.model.name}</span>
-        <span className="ed-node__model-kind">{kind}</span>
+      <span className="ed-node__model" title={agent.needsModel ? name : `${name}, ${connection}`} data-needs={agent.needsModel || undefined}>
+        <span className="ed-node__model-name">{name}</span>
+        {agent.needsModel ? null : <span className="ed-node__model-kind">{kind}</span>}
       </span>
     );
   }
@@ -94,6 +102,7 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
         ref={buttonRef}
         type="button"
         className="ed-node__model ed-node__model-switch"
+        data-needs={agent.needsModel || undefined}
         title={t("node.changeModel")}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -103,10 +112,13 @@ export function NodeModelSwitch({ agent }: NodeModelSwitchProps) {
           setOpen(!open);
         }}
       >
-        <span className="ed-node__model-name">{agent.model.name}</span>
-        <span className="ed-node__model-kind" title={connection}>
-          {kind}
-        </span>
+        {agent.needsModel ? <CircleAlert className="ed-node__model-alert" aria-hidden="true" /> : null}
+        <span className="ed-node__model-name">{name}</span>
+        {agent.needsModel ? null : (
+          <span className="ed-node__model-kind" title={connection}>
+            {kind}
+          </span>
+        )}
         <ChevronDown className="ed-node__model-chevron" aria-hidden="true" />
       </button>
       {host

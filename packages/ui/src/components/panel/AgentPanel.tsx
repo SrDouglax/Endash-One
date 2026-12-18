@@ -76,7 +76,7 @@ function PanelContent({ agent }: { readonly agent: Agent }) {
             {agent.name}
           </h2>
           <p className="ed-panel__model">
-            <span>{agent.model.name}</span>
+            <span>{agent.needsModel ? t("panel.noModel") : agent.model.name}</span>
             {harnessMark && agent.harness ? (
               <span className="ed-badge">
                 <BrandIcon mark={harnessMark} size={12} />
@@ -102,6 +102,14 @@ function PanelContent({ agent }: { readonly agent: Agent }) {
         <span className="ed-panel__state">{t(`state.${agent.state}`)}</span>
         {agent.activity ? <span className="ed-panel__activity">{text(agent.activity)}</span> : null}
       </div>
+      {agent.needsModel ? (
+        <div className="ed-panel__notice">
+          <span>{t("panel.needsModel")}</span>
+          <Button size="sm" tone="secondary" onClick={() => runtime.view.openModelSwitch(agent.id)}>
+            {t("panel.chooseModel")}
+          </Button>
+        </div>
+      ) : null}
       {pending > 0 ? (
         <div className="ed-panel__notice">
           <span>{t("panel.approvalsWaiting", { count: pending })}</span>
@@ -375,14 +383,16 @@ function DetailsView({ agent }: { readonly agent: Agent }) {
         <div className="ed-details__row">
           <dt>{t("panel.model")}</dt>
           <dd>
-            <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={14} />
-            <span>{agent.model.name}</span>
+            {agent.needsModel ? null : <BrandIcon mark={PROVIDER_MARKS[agent.model.provider]} size={14} />}
+            <span>{agent.needsModel ? t("panel.noModel") : agent.model.name}</span>
           </dd>
         </div>
-        <div className="ed-details__row">
-          <dt>{t("panel.runsThrough")}</dt>
-          <dd>{agent.harness ? text(ProviderCompanies.harnessConnection(agent.harness)) : t("panel.apiKey")}</dd>
-        </div>
+        {agent.needsModel ? null : (
+          <div className="ed-details__row">
+            <dt>{t("panel.runsThrough")}</dt>
+            <dd>{agent.harness ? text(ProviderCompanies.harnessConnection(agent.harness)) : t("panel.apiKey")}</dd>
+          </div>
+        )}
         {isMain ? null : (
           <div className="ed-details__row">
             <dt>{t("panel.folder")}</dt>

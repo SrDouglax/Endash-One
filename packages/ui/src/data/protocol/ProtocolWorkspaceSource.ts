@@ -462,7 +462,8 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
         next.model.id !== existing.model.id ||
         next.folder !== existing.folder ||
         next.parentId !== existing.parentId ||
-        next.delegationDepth !== existing.delegationDepth
+        next.delegationDepth !== existing.delegationDepth ||
+        next.needsModel !== existing.needsModel
       ) {
         this.emit({ type: "agentUpdated", agent: next });
       }
@@ -931,7 +932,12 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
     const limit = Math.round(meter.limit * digits) / digits;
     if (meter.unit === "usd") return { key: `notice.usage.${kind}Money`, params: { used, limit } };
     const name = meter.provider ? ModelDirectory.displayName(meter.provider) : "";
-    return { key: `notice.usage.${kind}Plan`, params: { name, window: planWindowLabel({ id: meter.window, minutes: null }), used, limit } };
+    return { key: `notice.usage.${kind}Plan`, params: { name, window: planWindowLabel({ id: meter.window, minutes: this.windowMinutes(meter.provider, meter.window) }), used, limit } };
+  }
+
+  private windowMinutes(provider: string | null, window: string): number | null {
+    const entry = this.providerUsage.find((candidate) => candidate.provider === provider);
+    return entry?.windows.find((candidate) => candidate.id === window)?.minutes ?? null;
   }
 
   private pushSpend(agentId: AgentId, at = Date.now()): void {
@@ -1006,6 +1012,7 @@ export class ProtocolWorkspaceSource implements AgentWorkspaceSource {
       contextUsage: previous?.contextUsage ?? 0,
       createdAt: previous?.createdAt ?? at,
       turnOpen: (this.open.get(agent.id)?.size ?? 0) > 0,
+      ...(agent.needsModel ? { needsModel: true } : {}),
     };
   }
 

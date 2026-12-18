@@ -91,6 +91,21 @@
   flex: none;
 }
 
+.ed-node__model[data-needs] {
+  color: var(--ed-color-warning-text);
+  font-weight: var(--ed-type-weight-medium);
+}
+
+.ed-node--main .ed-node__model[data-needs] {
+  color: var(--ed-color-warning-text);
+}
+
+.ed-node__model-alert {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+
 .ed-node__model-kind::before {
   content: "·";
   margin-inline: 4px;

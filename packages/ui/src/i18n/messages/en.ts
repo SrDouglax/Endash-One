@@ -65,6 +65,7 @@ export const en = {
     note: "Runs through {name}, so some guarantees work differently.",
   },
   node: {
+    needsModel: "Choose a model",
     kind: {
       subscription: "Subscription",
       api: "API",
@@ -136,6 +137,9 @@ export const en = {
     hint: "Enter to send, Shift and Enter for a new line",
   },
   panel: {
+    noModel: "No model",
+    needsModel: "This agent's model is no longer available. Choose another to continue.",
+    chooseModel: "Choose model",
     addBudget: "Add {amount}",
     spend: "Spending",
     loadEarlier: "Load earlier messages",
@@ -315,6 +319,7 @@ export const en = {
     sections: "Settings sections",
   },
   providers: {
+    separateLogin: "Endash One keeps its own {name} sign-in, apart from the desktop app. Sign in here once, even if you are already signed in there.",
     loginManually: "Sign in to {name} in a terminal, then check again.",
     name: {
       compatible: "OpenAI compatible",

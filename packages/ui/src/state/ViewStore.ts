@@ -76,6 +76,7 @@ export interface ViewState {
   readonly settings: SettingsSection | null;
   readonly highlightedAgentId: AgentId | null;
   readonly revealRequest: { readonly agentId: AgentId; readonly nonce: number; readonly center: boolean } | null;
+  readonly modelSwitch: { readonly agentId: AgentId; readonly nonce: number } | null;
   readonly branchModes: Readonly<Record<AgentId, BranchMode>>;
   readonly pinned: Readonly<Record<AgentId, Point>>;
   readonly pulses: readonly Pulse[];
@@ -99,6 +100,7 @@ const INITIAL_VIEW: ViewState = {
   settings: null,
   highlightedAgentId: null,
   revealRequest: null,
+  modelSwitch: null,
   branchModes: {},
   pinned: {},
   pulses: [],
@@ -185,6 +187,11 @@ export class ViewStore {
     if (mode === "expanded") delete branchModes[agentId];
     else branchModes[agentId] = mode;
     this.api.setState({ branchModes });
+  }
+
+  openModelSwitch(agentId: AgentId): void {
+    this.api.setState({ modelSwitch: { agentId, nonce: (this.state.modelSwitch?.nonce ?? 0) + 1 } });
+    this.reveal(agentId, true);
   }
 
   reveal(agentId: AgentId, center = true): void {

@@ -68,6 +68,7 @@ export const ru = {
     note: "Работает через {name}, поэтому некоторые гарантии действуют иначе.",
   },
   node: {
+    needsModel: "Выбрать модель",
     kind: {
       subscription: "Подписка",
       api: "API",
@@ -144,6 +145,9 @@ export const ru = {
     hint: "Enter отправляет, Shift и Enter переносят строку",
   },
   panel: {
+    noModel: "Нет модели",
+    needsModel: "Модель этого агента больше недоступна. Выберите другую, чтобы продолжить.",
+    chooseModel: "Выбрать модель",
     addBudget: "Добавить {amount}",
     spend: "Расходы",
     loadEarlier: "Загрузить более ранние сообщения",
@@ -353,6 +357,7 @@ export const ru = {
     sections: "Разделы настроек",
   },
   providers: {
+    separateLogin: "Endash One хранит свой вход в {name}, отдельно от настольного приложения. Войдите здесь один раз, даже если вы уже вошли там.",
     loginManually: "Войдите в {name} через терминал, затем проверьте снова.",
     name: {
       compatible: "Совместимый с OpenAI",
