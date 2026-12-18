@@ -93,6 +93,14 @@ Each animation is defined in the prototype. Every one starts from the idle line 
 - Providers and external services (Claude, OpenAI, Google, OpenRouter, MCP servers and others) use their official icons, taken from their brand kits and used as their guidelines allow, never imitations drawn by us.
 - Interface icons come from a single consistent icon set.
 
+## Localization
+
+- The interface is localized from the start. Every piece of text goes through translation keys, never hardcoded.
+- The first languages are English and Brazilian Portuguese. The app follows the system language by default, and you can change it in settings.
+- Dates, numbers, credits and durations are formatted for the chosen locale.
+- Messages the backend shows to people (errors, warnings, approval requests) are sent as keys with parameters and translated by the interface.
+- Plugins can ship their own translations.
+
 ## Writing
 
 - Short, functional, active voice, named from the user's side.
