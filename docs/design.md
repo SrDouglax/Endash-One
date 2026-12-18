@@ -27,6 +27,7 @@ Sketch in [sketches/agent-tree.png](sketches/agent-tree.png).
 - Deeper levels do not keep spreading sideways. A node's children stack vertically below it, indented, hanging from a straight rail on the left with short elbow connectors, like an outline.
 - Where there is room, a node's children can also stack in a column to its right.
 - Nodes size to their content, so a busy agent is larger than an idle one.
+- The main agent is anchored. It never moves when subagents appear, move, grow, collapse or disappear. The layout grows out from it, and only the subagents shift.
 
 ## Agent nodes
 
