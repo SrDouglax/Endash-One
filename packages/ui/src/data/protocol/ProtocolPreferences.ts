@@ -1,6 +1,7 @@
 import type { InterfacePreferences } from "@endash/protocol";
 import type { Unsubscribe } from "../AgentWorkspaceSource";
 import type { OnboardingProgress, OnboardingProgressStore } from "../OnboardingProgress";
+import type { FavoriteModelsStore } from "../../state/FavoriteModels";
 import type { I18n } from "../../i18n/I18n";
 import type { MotionPreference } from "../../theme/MotionPreference";
 import type { ThemeController } from "../../theme/ThemeController";
@@ -17,7 +18,8 @@ export interface PreferenceTargets {
   readonly motion: MotionPreference;
 }
 
-export class ProtocolPreferences implements OnboardingProgressStore {
+export class ProtocolPreferences implements OnboardingProgressStore, FavoriteModelsStore {
+  private readonly favoriteListeners = new Set<(ids: readonly string[]) => void>();
   private applied: InterfacePreferences | null = null;
   private loading: Promise<InterfacePreferences> | null = null;
   private targets: PreferenceTargets | null = null;
@@ -31,6 +33,7 @@ export class ProtocolPreferences implements OnboardingProgressStore {
       if (event.type !== "preferences.changed") return;
       noteNewer(connection.revisions, REVISION, event.payload.revision);
       this.apply(event.payload);
+      for (const listener of this.favoriteListeners) listener(event.payload.favoriteModels);
     });
   }
 
@@ -60,7 +63,24 @@ export class ProtocolPreferences implements OnboardingProgressStore {
     this.applied = await this.update({ onboarding: progress });
   }
 
+  async loadFavorites(): Promise<readonly string[]> {
+    const preferences = await this.fetch();
+    return preferences.favoriteModels;
+  }
+
+  async saveFavorites(ids: readonly string[]): Promise<void> {
+    this.applied = await this.update({ favoriteModels: [...ids] });
+  }
+
+  onFavoritesChanged(listener: (ids: readonly string[]) => void): Unsubscribe {
+    this.favoriteListeners.add(listener);
+    return () => {
+      this.favoriteListeners.delete(listener);
+    };
+  }
+
   dispose(): void {
+    this.favoriteListeners.clear();
     this.detachTargets();
     this.detachEvents();
   }

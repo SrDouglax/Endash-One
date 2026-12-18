@@ -1,14 +1,4 @@
-import {
-  Download,
-  KeyRound,
-  LogIn,
-  Plug,
-  RefreshCw,
-  RotateCw,
-  SquareTerminal,
-  Trash,
-  type LucideIcon,
-} from "lucide-react";
+import { Download, KeyRound, LogIn, RefreshCw, RotateCw, Server, SquareTerminal, Trash, type LucideIcon } from "lucide-react";
 import { useId, useState, type FormEvent } from "react";
 import { providerName, type ProviderEntry, type ProviderEntryKind, type ProviderHealth } from "../../data/ProviderSource";
 import { BrandIcon } from "../../icons/BrandIcon";
@@ -133,7 +123,9 @@ interface ProviderRowProps {
 function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowProps) {
   const runtime = useRuntime();
   const { t, text, format } = useI18n();
-  const health: ProviderHealth = entry.operation === "detecting" ? "checking" : entry.health;
+  const health: ProviderHealth = entry.operation === "detecting" ? "checking" : entry.health === "needsUpdate" ? "ready" : entry.health;
+  const unconfigured = entry.health === "notInstalled" && !entry.capabilities.setup && entry.capabilities.executable;
+  const manualLogin = entry.health === "needsLogin" && !entry.capabilities.login;
   const busy = entry.operation !== null;
   const mark = markFor(entry);
   const details = [
@@ -171,19 +163,19 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
     });
     if (entry.keyHint) actions.push({ id: "remove", label: t("providers.action.removeKey"), icon: Trash, tone: "secondary", run: () => void runtime.providers.removeApiKey(entry.id) });
   }
-  if (entry.health === "unreachable") actions.push({ id: "retry", label: t("providers.action.retry"), icon: RefreshCw, tone: "secondary", run: () => void runtime.providers.detect(entry.id) });
+  if (entry.health === "unreachable" || manualLogin) actions.push({ id: "retry", label: t("providers.action.retry"), icon: RefreshCw, tone: "secondary", run: () => void runtime.providers.detect(entry.id) });
 
   return (
     <li className="ed-provider" data-health={health} aria-busy={busy || undefined}>
       <span className="ed-provider__mark">
-        {mark ? <BrandIcon mark={mark} size={24} /> : <Plug className="ed-provider__generic" aria-hidden="true" />}
+        {mark ? <BrandIcon mark={mark} size={24} /> : <Server className="ed-provider__generic" aria-hidden="true" />}
       </span>
       <div className="ed-provider__body">
         <div className="ed-provider__line">
           <span className="ed-provider__name">{providerName(entry, text)}</span>
           <span className="ed-chip" data-tone={HEALTH_TONE[health]}>
             <span className="ed-chip__dot" aria-hidden="true" />
-            {t(`providers.health.${health}`)}
+            {unconfigured ? t("providers.health.notConfigured") : t(`providers.health.${health}`)}
           </span>
         </div>
         {details.length > 0 ? <p className="ed-provider__details">{details.join(" · ")}</p> : null}
@@ -191,6 +183,7 @@ function ProviderRow({ entry, editingKey, onEditKey, onConfirm }: ProviderRowPro
           <p className="ed-provider__details">{t("providers.updateTo", { version: entry.latestVersion })}</p>
         ) : null}
         {entry.message ? <p className="ed-provider__message">{text(entry.message)}</p> : null}
+        {manualLogin ? <p className="ed-provider__message">{t("providers.loginManually", { name: providerName(entry, text) })}</p> : null}
         {entry.operation && entry.operation !== "detecting" ? (
           <p className="ed-provider__progress" role="status">
             <span className="ed-provider__spinner" aria-hidden="true" />

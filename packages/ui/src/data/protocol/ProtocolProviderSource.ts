@@ -33,7 +33,6 @@ const OPERATIONS: Readonly<Record<SetupAction, ProviderOperation>> = {
 
 const SUBSCRIPTIONS = new Set(["claude", "codex"]);
 const INSTALLABLE = new Set(["claude", "codex", "opencode", "gemini"]);
-const SIGN_IN = new Set(["claude", "codex", "opencode"]);
 
 const GENERIC_NAMES: Readonly<Record<string, string>> = {
   acp: "providers.name.acp",
@@ -321,7 +320,7 @@ export class ProtocolProviderSource implements ProviderSource {
       message: status === "unreachable" ? { key: "core.providerMessage.unreachable", params: { host: ProtocolProviderSource.host(info.baseURL) ?? ModelDirectory.displayName(info.id) } } : null,
       capabilities: {
         setup: local && info.kind === "harness" && INSTALLABLE.has(short),
-        login: local && info.kind === "harness" && SIGN_IN.has(short),
+        login: local && info.kind === "harness" && info.canLogin,
         key: info.kind === "api" && short !== "acp" && !harness,
         baseUrl: info.kind === "api" && short === "compatible",
         executable: local && short === "acp",

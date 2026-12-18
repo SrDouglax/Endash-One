@@ -1,3 +1,4 @@
+import { FavoriteModels, type FavoriteModelsStore } from "../state/FavoriteModels";
 import { cubicBezier } from "motion";
 import type { AgentWorkspaceSource } from "../data/AgentWorkspaceSource";
 import type { ConnectionMonitor } from "../data/ConnectionMonitor";
@@ -29,6 +30,7 @@ export interface WorkspaceRuntimeOptions {
   readonly window?: WindowFrame;
   readonly notifier?: SystemNotifier;
   readonly onboarding?: OnboardingProgressStore;
+  readonly favorites?: FavoriteModelsStore;
   readonly i18n?: I18n;
   readonly theme?: ThemeController;
   readonly motion?: MotionPreference;
@@ -48,6 +50,7 @@ export class WorkspaceRuntime {
   readonly connection: ConnectionMonitor | null;
   readonly window: WindowFrame | null;
   readonly onboarding: OnboardingController;
+  readonly favorites: FavoriteModels;
   readonly approvals: ApprovalNotifier;
   readonly layout: TreeLayout;
   readonly animator: LayoutAnimator;
@@ -73,6 +76,7 @@ export class WorkspaceRuntime {
     if (!options.providers) exclude.push("providers");
     if (!options.services) exclude.push("permissions", "import", "privacy");
     this.onboarding = new OnboardingController(options.onboarding ?? null, this.view, exclude);
+    this.favorites = new FavoriteModels(options.favorites ?? null);
     this.approvals = new ApprovalNotifier(this.workspace, this.view, this.i18n, options.notifier ?? null);
   }
 
@@ -84,8 +88,10 @@ export class WorkspaceRuntime {
     void this.providers.start();
     this.services.start();
     void this.onboarding.start();
+    this.favorites.start();
     this.approvals.start();
     return () => {
+      this.favorites.stop();
       this.approvals.stop();
       this.controller.stop();
       this.providers.stop();

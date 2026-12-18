@@ -16,6 +16,7 @@ export interface BackendProviderInfo {
   readonly limitations: readonly Notice[];
   readonly enforceableModes: readonly ("ask" | "read" | "folder" | "full")[];
   readonly attachmentTypes: readonly string[] | null;
+  readonly canLogin: boolean;
 }
 
 const HARNESSES: Readonly<Record<string, { readonly id: HarnessId; readonly name: string; readonly provider: ProviderId }>> = {
@@ -226,6 +227,7 @@ export class ModelDirectory {
         limitations: entry.limitations,
         enforceableModes: entry.enforceableModes,
         attachmentTypes: entry.attachmentTypes ?? null,
+        canLogin: entry.capabilities.login,
       })),
     );
   }

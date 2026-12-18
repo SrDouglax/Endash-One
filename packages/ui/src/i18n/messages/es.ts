@@ -317,6 +317,7 @@ export const es = {
     sections: "Secciones de la configuración",
   },
   providers: {
+    loginManually: "Inicia sesión en {name} desde una terminal y luego vuelve a comprobar.",
     name: {
       compatible: "Compatible con OpenAI",
       acp: "Agente ACP",
@@ -344,6 +345,7 @@ export const es = {
       apiKey: "Paga por uso con tu propia clave.",
     },
     health: {
+      notConfigured: "Sin configurar",
       ready: "Listo",
       needsLogin: "Falta iniciar sesión",
       needsUpdate: "Actualización disponible",
@@ -406,6 +408,15 @@ export const es = {
     },
   },
   models: {
+    favorite: {
+      empty: "Marca modelos con la estrella para verlos aquí.",
+      removeHint: "Quitar de favoritos (Ctrl+D)",
+      addHint: "Añadir a favoritos (Ctrl+D)",
+      remove: "Quitar {name} de favoritos",
+      add: "Añadir {name} a favoritos",
+      view: "Favoritos",
+    },
+    rail: "Proveedores",
     title: "Modelos",
     search: "Buscar modelos",
     searchPlaceholder: "Nombre o proveedor",
@@ -427,7 +438,7 @@ export const es = {
     },
     included: "En la suscripción",
     unknown: "Desconocido",
-    contextTokens: "{size} tokens",
+    contextTokens: "{size} tokens de contexto",
     refresh: "Actualizar lista",
     refreshing: "Actualizando",
     updated: "Actualizado {time}",
@@ -1113,11 +1124,12 @@ export const es = {
       none: "Aún no hay ningún proveedor listo. Vuelve atrás para preparar uno, u omite este paso.",
     },
     permissions: {
+      fullDetail: "Todo está permitido.",
       fullRisk: "El agente puede borrar archivos y ejecutar cualquier comando sin preguntar.",
       limitDetail: "Opcional. Con un límite, los agentes se detienen y te esperan cuando lo alcanzan.",
       limitToggle: "Fijar un límite de gasto",
       title: "Elige qué pueden hacer los agentes",
-      lead: "Cuánto puede hacer el agente principal sin preguntarte. Los subagentes nunca tienen más que su padre.",
+      lead: "Define cuánto puede hacer el agente principal sin preguntarte. Los subagentes nunca tienen más que su padre.",
       recommended: "Recomendado",
     },
     import: {
@@ -1127,10 +1139,12 @@ export const es = {
       nothing: "No se encontró nada",
     },
     privacy: {
+      never: "Nunca prompts, archivos, claves ni nombres de carpetas.",
+      share: "Compartir métricas anónimas",
       off: "Desactivado",
       on: "Activado",
       reports: "Los informes de errores solo se envían cuando eliges enviar uno.",
-      contains: "Qué funciones usas, cuántas sesiones abres, la versión de la app y tu sistema. Nunca prompts, archivos, claves ni nombres de carpetas.",
+      contains: "Qué funciones usas, cuántas sesiones abres, la versión de la app y tu sistema.",
       title: "Ayuda a mejorar Endash One",
       lead: "Las métricas anónimas muestran qué partes de la app funcionan y cuáles fallan.",
     },

@@ -314,6 +314,7 @@ export const en = {
     sections: "Settings sections",
   },
   providers: {
+    loginManually: "Sign in to {name} in a terminal, then check again.",
     name: {
       compatible: "OpenAI compatible",
       acp: "ACP agent",
@@ -341,6 +342,7 @@ export const en = {
       apiKey: "Pay per use with your own key.",
     },
     health: {
+      notConfigured: "Not configured",
       ready: "Ready",
       needsLogin: "Needs login",
       needsUpdate: "Update available",
@@ -403,6 +405,15 @@ export const en = {
     },
   },
   models: {
+    favorite: {
+      empty: "Mark models with the star to see them here.",
+      removeHint: "Remove from favorites (Ctrl+D)",
+      addHint: "Add to favorites (Ctrl+D)",
+      remove: "Remove {name} from favorites",
+      add: "Add {name} to favorites",
+      view: "Favorites",
+    },
+    rail: "Providers",
     title: "Models",
     search: "Search models",
     searchPlaceholder: "Name or provider",
@@ -424,7 +435,7 @@ export const en = {
     },
     included: "In subscription",
     unknown: "Unknown",
-    contextTokens: "{size} tokens",
+    contextTokens: "{size} tokens of context",
     refresh: "Refresh list",
     refreshing: "Refreshing",
     updated: "Updated {time}",
@@ -1110,11 +1121,12 @@ export const en = {
       none: "No provider is ready yet. Go back and get one ready, or skip this step.",
     },
     permissions: {
+      fullDetail: "Everything is allowed.",
       fullRisk: "The agent can delete files and run any command without asking.",
       limitDetail: "Optional. With a limit, agents stop and wait for you when they reach it.",
       limitToggle: "Set a spending limit",
       title: "Choose what agents may do",
-      lead: "How much the main agent can do without asking you. Subagents never get more than their parent.",
+      lead: "Set how much the main agent can do without asking you. Subagents never get more than their parent.",
       recommended: "Recommended",
     },
     import: {
@@ -1124,10 +1136,12 @@ export const en = {
       nothing: "Nothing found",
     },
     privacy: {
+      never: "Never prompts, files, keys or folder names.",
+      share: "Share anonymous metrics",
       off: "Off",
       on: "On",
       reports: "Bug reports are sent only when you choose to send one.",
-      contains: "Which features you use, how many sessions you open, the app version and your system. Never prompts, files, keys or folder names.",
+      contains: "Which features you use, how many sessions you open, the app version and your system.",
       title: "Help improve Endash One",
       lead: "Anonymous metrics show which parts of the app work and which fail.",
     },

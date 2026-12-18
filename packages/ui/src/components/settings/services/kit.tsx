@@ -158,7 +158,7 @@ export function Loading() {
 export interface ToggleProps {
   readonly checked: boolean;
   readonly label: string;
-  readonly detail?: string;
+  readonly detail?: ReactNode;
   readonly state?: string;
   readonly disabled?: boolean;
   readonly onChange: (checked: boolean) => void;

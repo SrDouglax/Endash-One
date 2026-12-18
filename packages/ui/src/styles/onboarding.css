@@ -37,7 +37,7 @@
 
 .ed-onboarding__head {
   display: grid;
-  gap: var(--ed-space-2);
+  gap: var(--ed-space-3);
 }
 
 .ed-onboarding__title {
@@ -56,7 +56,7 @@
 }
 
 .ed-onboarding__lead {
-  max-width: 60ch;
+  max-width: none;
   color: var(--ed-color-text-muted);
   font-size: var(--ed-type-size-title);
   line-height: var(--ed-type-line-body);
@@ -96,7 +96,15 @@
 }
 
 .ed-onboarding__back {
-  margin-left: calc(-1 * var(--ed-space-3));
+  margin-left: calc(-1 * var(--ed-space-3) - 3px);
+}
+
+.ed-onboarding__footer .ed-button {
+  min-height: 40px;
+}
+
+.ed-onboarding__line {
+  display: block;
 }
 
 .ed-onboarding__back[hidden] {
@@ -126,7 +134,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--ed-space-3);
-  padding: var(--ed-space-3) var(--ed-space-4);
+  padding: 10px var(--ed-space-4);
   border: 1px solid var(--ed-color-border);
   border-radius: var(--ed-radius-lg);
   cursor: pointer;
@@ -137,8 +145,8 @@
 }
 
 .ed-mode:has(input:checked) {
-  border-color: var(--ed-color-border-strong);
-  background: var(--ed-color-surface-raised);
+  border-color: var(--ed-color-text-muted);
+  background: var(--ed-color-surface-pressed);
 }
 
 .ed-mode[data-risk]:has(input:checked) {
@@ -203,19 +211,36 @@
   margin-top: 2px;
 }
 
+.ed-onboarding .ed-onboarding__limit {
+  margin-top: var(--ed-space-2);
+}
+
 .ed-onboarding__limit .ed-toggle {
   margin-left: 1px;
 }
 
 .ed-onboarding__note {
-  color: var(--ed-color-text-muted);
+  color: var(--ed-color-text-subtle);
   font-size: var(--ed-type-size-small);
 }
 
 .ed-onboarding__counts {
   display: flex;
   flex-wrap: wrap;
-  column-gap: var(--ed-space-3);
+  column-gap: var(--ed-space-4);
+}
+
+.ed-onboarding__source .ed-check {
+  flex: 1 1 0;
+}
+
+.ed-onboarding__source .ed-row__title {
+  font-size: var(--ed-type-size-title);
+  line-height: 24px;
+}
+
+.ed-onboarding__source .ed-check input {
+  margin-top: 5px;
 }
 
 .ed-onboarding__counts > span {
@@ -226,8 +251,12 @@
   align-items: flex-start;
 }
 
+.ed-onboarding__source .ed-onboarding__choose {
+  margin-top: 0;
+}
+
 .ed-onboarding__source .ed-onboarding__choose > summary {
-  line-height: 20px;
+  line-height: 24px;
 }
 
 .ed-mode:has(input:focus-visible) {
@@ -307,3 +336,13 @@
 }
 
 
+
+@media (max-height: 700px) {
+  .ed-onboarding__title {
+    font-size: var(--ed-type-size-display);
+  }
+
+  .ed-mode {
+    padding-block: var(--ed-space-2);
+  }
+}

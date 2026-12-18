@@ -317,6 +317,7 @@ export const ptBR = {
     sections: "Seções das configurações",
   },
   providers: {
+    loginManually: "Faça login no {name} pelo terminal e depois verifique de novo.",
     name: {
       compatible: "Compatível com OpenAI",
       acp: "Agente ACP",
@@ -344,6 +345,7 @@ export const ptBR = {
       apiKey: "Pague pelo uso com a sua própria chave.",
     },
     health: {
+      notConfigured: "Não configurado",
       ready: "Pronto",
       needsLogin: "Precisa de login",
       needsUpdate: "Atualização disponível",
@@ -406,6 +408,15 @@ export const ptBR = {
     },
   },
   models: {
+    favorite: {
+      empty: "Marque modelos com a estrela para vê-los aqui.",
+      removeHint: "Remover dos favoritos (Ctrl+D)",
+      addHint: "Adicionar aos favoritos (Ctrl+D)",
+      remove: "Remover {name} dos favoritos",
+      add: "Adicionar {name} aos favoritos",
+      view: "Favoritos",
+    },
+    rail: "Provedores",
     title: "Modelos",
     search: "Buscar modelos",
     searchPlaceholder: "Nome ou provedor",
@@ -427,7 +438,7 @@ export const ptBR = {
     },
     included: "Na assinatura",
     unknown: "Desconhecido",
-    contextTokens: "{size} tokens",
+    contextTokens: "{size} tokens de contexto",
     refresh: "Atualizar lista",
     refreshing: "Atualizando",
     updated: "Atualizado {time}",
@@ -719,8 +730,8 @@ export const ptBR = {
           other: "{count} arquivos de configuração",
         },
         settings: {
-          one: "{count} arquivo de configurações",
-          other: "{count} arquivos de configurações",
+          one: "{count} arquivo de ajustes",
+          other: "{count} arquivos de ajustes",
         },
         theme: {
           one: "{count} tema",
@@ -1113,11 +1124,12 @@ export const ptBR = {
       none: "Nenhum provedor está pronto ainda. Volte para deixar um pronto, ou pule este passo.",
     },
     permissions: {
+      fullDetail: "Tudo é permitido.",
       fullRisk: "O agente pode apagar arquivos e rodar qualquer comando sem perguntar.",
       limitDetail: "Opcional. Com um limite, os agentes param e esperam por você quando chegam nele.",
       limitToggle: "Definir um limite de gasto",
       title: "Escolha o que os agentes podem fazer",
-      lead: "Quanto o agente principal pode fazer sem perguntar a você. Subagentes nunca têm mais que o pai.",
+      lead: "Defina quanto o agente principal pode fazer sem perguntar a você. Subagentes nunca têm mais que o pai.",
       recommended: "Recomendado",
     },
     import: {
@@ -1127,10 +1139,12 @@ export const ptBR = {
       nothing: "Nada encontrado",
     },
     privacy: {
+      never: "Nunca prompts, arquivos, chaves ou nomes de pastas.",
+      share: "Compartilhar métricas anônimas",
       off: "Desativado",
       on: "Ativado",
       reports: "Relatórios de erro só são enviados quando você escolhe enviar um.",
-      contains: "Quais recursos você usa, quantas sessões abre, a versão do app e o seu sistema. Nunca prompts, arquivos, chaves ou nomes de pastas.",
+      contains: "Quais recursos você usa, quantas sessões abre, a versão do app e o seu sistema.",
       title: "Ajude a melhorar o Endash One",
       lead: "Métricas anônimas mostram quais partes do app funcionam e quais falham.",
     },

@@ -36,6 +36,7 @@ function createRuntime(): WorkspaceRuntime {
       connection: backend.connection,
       window: frame,
       onboarding: backend.preferences,
+      favorites: backend.preferences,
       i18n,
     });
     backend.preferences.bind({ i18n, theme: runtime.theme, motion: runtime.motion });

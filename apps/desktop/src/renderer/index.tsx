@@ -29,6 +29,7 @@ class DesktopApp {
     window: this.frame,
     notifier: new ElectronSystemNotifier(window.endash),
     onboarding: this.backend.preferences,
+    favorites: this.backend.preferences,
     i18n: this.i18n,
   })
 

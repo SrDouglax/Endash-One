@@ -100,7 +100,7 @@ export function PermissionsStep() {
                   {t(`permission.mode.${value}`)}
                   {value === "readFreely" ? <span className="ed-mode__note">{t("onboarding.permissions.recommended")}</span> : null}
                 </span>
-                <span className="ed-mode__detail">{t(`permission.detail.${value}`)}</span>
+                <span className="ed-mode__detail">{value === "fullAccess" ? t("onboarding.permissions.fullDetail") : t(`permission.detail.${value}`)}</span>
                 {value === "fullAccess" ? (
                   <span className="ed-mode__risk">
                     <TriangleAlert aria-hidden="true" />
@@ -273,9 +273,14 @@ export function PrivacyStep() {
       <Toggle
         checked={enabled ?? true}
         disabled={enabled === null}
-        label={t("services.privacy.share")}
+        label={t("onboarding.privacy.share")}
         state={(enabled ?? true) ? t("onboarding.privacy.on") : t("onboarding.privacy.off")}
-        detail={t("onboarding.privacy.contains")}
+        detail={
+          <>
+            <span className="ed-onboarding__line">{t("onboarding.privacy.contains")}</span>
+            <span className="ed-onboarding__line">{t("onboarding.privacy.never")}</span>
+          </>
+        }
         onChange={setEnabled}
       />
       <p className="ed-onboarding__note">{t("onboarding.privacy.reports")}</p>

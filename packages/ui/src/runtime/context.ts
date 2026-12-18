@@ -32,6 +32,11 @@ export function useI18n(): I18nSnapshot {
   return useSyncExternalStore(i18n.subscribe, i18n.getSnapshot);
 }
 
+export function useFavoriteModels(): readonly string[] {
+  const { favorites } = useRuntime();
+  return useSyncExternalStore(favorites.subscribe, favorites.getSnapshot);
+}
+
 export function useThemeSnapshot(): ThemeSnapshot {
   const { theme } = useRuntime();
   return useSyncExternalStore(theme.subscribe, theme.getSnapshot);
