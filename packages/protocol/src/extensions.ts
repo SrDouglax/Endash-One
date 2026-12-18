@@ -10,6 +10,7 @@ const change = z.strictObject({ revision, description: text, timestamp: text })
 const plugin = z.strictObject({
   manifest: manifestSchema,
   builtin: z.boolean(),
+  execution: z.enum(['trusted', 'sandbox']).optional(),
   enabled,
   status: z.enum(['disabled', 'blocked', 'starting', 'running', 'failed', 'restarting']),
   pid: z.int().optional(),

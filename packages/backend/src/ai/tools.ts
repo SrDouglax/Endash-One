@@ -1,0 +1,113 @@
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, relative, resolve } from 'node:path'
+import { z } from 'zod'
+import { defineManifest, type Json } from '@endash/plugin-sdk'
+import type { Extensions } from '../extensions/registry.js'
+import type { ProtectedCore } from '../core/index.js'
+import { canonical } from '../core/permissions.js'
+import type { Home } from '../home.js'
+import type { TrustedPlugin } from '../plugins/trusted.js'
+import type { Invocation } from './contracts.js'
+import { within } from './graph.js'
+import { Rejected } from './errors.js'
+import { Shell } from './shell.js'
+
+const text = z.string().min(1)
+const schemas = {
+  read: z.strictObject({ path: text }),
+  write: z.strictObject({ path: text, content: z.string() }),
+  edit: z.strictObject({ path: text, before: text, after: z.string() }),
+  shell: z.strictObject({ command: text, cwd: text.optional() }),
+  delegate: z.strictObject({
+    message: text, provider: text.optional(), model: text.optional(), childId: text.optional(),
+    folder: text.optional(), depth: z.int().nonnegative().optional(), preset: z.enum(['small','medium','large']),
+    mode: z.enum(['ask','read','folder','full']).optional(),
+  }),
+  askParent: z.strictObject({ question: text }),
+  consult: z.strictObject({ to: text, question: text }),
+  finish: z.strictObject({ answer: text }),
+  deleteAgent: z.strictObject({ childId: text }),
+  suggest: z.strictObject({ content: text }),
+}
+type Tool = keyof typeof schemas
+const descriptions: Record<Tool, string> = {
+  read: 'Read a UTF-8 file. Relative paths use your folder. Sensitive locations require authorization.',
+  write: 'Create or replace a UTF-8 file. Prefer edit for a targeted change. User layer changes are committed.',
+  edit: 'Replace one exact, unique occurrence of before with after. Read first to check the original text.',
+  shell: 'Run a shell command in the isolated folder mounted at /work. Use cwd to narrow the folder. Choose a project subfolder when working from home. No network or host credentials.',
+  delegate: 'Give a child a focused task, model, remaining depth and credit preset. A credit estimates USD 0.01. At USD 2 per million input tokens, 5000 tokens cost one credit. Output can cost more. Reserve small for short lookups and large for longer work. A child can only narrow your folder, mode, depth and balance. Unspent credits return after the task. Reuse a child by childId.',
+  askParent: 'Ask your direct parent for clarification. The response uses its existing context.',
+  consult: 'Ask a connected agent for information only. Your task pays for its answer. It cannot take actions for you.',
+  finish: 'Return the final answer and end this task. Available even over budget.',
+  deleteAgent: 'Delete a finished delegated child only when you will not need it again. Canvas agents belong to the user.',
+  suggest: 'Propose a protected setting change for the user to apply. This never applies the change.',
+}
+const owner = 'endash.tools'
+
+export class BuiltinTools implements TrustedPlugin {
+  readonly manifest = defineManifest({
+    id: owner, name: 'tools.title', version: '1.0.0', engine: '^1', permissions: [], backend: 'index.js',
+    contributions: (Object.keys(schemas) as Tool[]).map(name => ({
+      kind: 'tool', id: name.toLowerCase(), description: descriptions[name], feature: name.toLowerCase(),
+      input: Object.fromEntries(Object.keys(schemas[name].shape).map(key => [key,'json' as const])),
+    })),
+  })
+  private readonly shell: Shell
+
+  constructor(private readonly home: Home, private readonly core: ProtectedCore,
+    private readonly suggest: (agentId: string, content: string) => void) {
+    this.shell = new Shell(home, core.permissions)
+  }
+
+  activate(registry: Extensions) {
+    for (const declaration of this.manifest.contributions) {
+      if (declaration.kind !== 'tool') continue
+      const name = (Object.keys(schemas) as Tool[]).find(key => key.toLowerCase() === declaration.id)!
+      registry.add('tool', {
+        owner, id: owner + '.' + declaration.id, declaration, parameters: schemas[name],
+        invoke: async (input, _, ctx) => {
+          if (!ctx || ctx.readOnly) throw new Rejected('permissions.denied')
+          const data = schemas[name].parse(input)
+          switch (name) {
+            case 'shell': return this.shell.run(String(input.command), ctx, typeof input.cwd === 'string' ? input.cwd : undefined)
+            case 'delegate': return ctx.delegate(data)
+            case 'askParent': return ctx.question(String(input.question))
+            case 'consult': return ctx.question(String(input.question), String(input.to))
+            case 'finish': return String(input.answer)
+            case 'deleteAgent': ctx.remove(String(input.childId)); return true
+            case 'suggest': this.suggest(ctx.agent.id, String(input.content)); return true
+            default: return this.file(name, input, ctx)
+          }
+        },
+      })
+    }
+  }
+
+  private async file(name: 'read' | 'write' | 'edit', data: Record<string, Json>, ctx: Invocation) {
+    const path = canonical(resolve(ctx.agent.folder, String(data.path)))
+    const action = name === 'read' ? 'read' : 'write'
+    if (name === 'edit' && !await ctx.authorize('read', path)) throw new Rejected('permissions.denied')
+    if (!await ctx.authorize(action, path)) throw new Rejected('permissions.denied')
+    ctx.signal.throwIfAborted()
+    if (canonical(path) !== path || this.core.permissions.check({ agentId: ctx.agent.id, action, target: path }) === 'deny') {
+      throw new Rejected('permissions.pathChanged')
+    }
+    let content = String(data.content)
+    if (name !== 'write') {
+      const stat = statSync(path)
+      if (!stat.isFile() || stat.size > 1048576) throw new Rejected('tools.invalidFile')
+      const original = readFileSync(path, 'utf8')
+      if (name === 'read') return original
+      const parts = original.split(String(data.before))
+      if (parts.length !== 2) throw new Rejected('tools.editNotUnique')
+      content = parts.join(String(data.after))
+    }
+    mkdirSync(dirname(path), { recursive: true })
+    writeFileSync(path, content, { mode: 0o600 })
+    if (within(this.home.app, path)) {
+      const file = relative(this.home.app, path)
+      this.core.history.snapshot(file)
+    }
+    return true
+  }
+}

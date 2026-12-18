@@ -1,0 +1,216 @@
+import type { ModelMessage } from 'ai'
+import { aiMethods, type Agent, type AgentMessage, type Params, type Preset } from '@endash/protocol'
+import type { ProtectedCore } from '../core/index.js'
+import type { EventBus } from '../events.js'
+import type { Graph } from './graph.js'
+import type { Ledger } from './ledger.js'
+import type { ModelLoop } from './loop.js'
+import type { Invocation } from './contracts.js'
+import { failure, notice, Rejected } from './errors.js'
+
+interface Turn {
+  agentId: string
+  taskId: string
+  controller: AbortController
+  result: Promise<string>
+}
+
+interface Start {
+  actor: Agent
+  message: string
+  preset: Preset
+  parent?: Turn
+  question?: Agent
+  consult?: boolean
+  delegated?: boolean
+}
+
+export class Runtime {
+  private readonly turns = new Map<string, Turn>()
+
+  constructor(
+    readonly graph: Graph,
+    readonly ledger: Ledger,
+    private readonly core: ProtectedCore,
+    private readonly events: EventBus,
+    private readonly loop: ModelLoop,
+  ) {}
+
+  idle(id: string) {
+    if (this.turns.has(id)) throw new Rejected('agent.busy')
+  }
+
+  stop(agentId: string) {
+    this.turns.get(agentId)?.controller.abort()
+  }
+
+  async stopAll() {
+    const active = [...this.turns.values()]
+    for (const turn of active) turn.controller.abort()
+    await Promise.allSettled(active.map(turn => turn.result))
+  }
+
+  private record(payload: AgentMessage) {
+    this.events.publish({ type: 'agent.message', agentId: payload.agentId, payload })
+  }
+
+  private start(options: Start) {
+    const { actor, preset, parent } = options
+    const agentId = actor.id
+    this.idle(agentId)
+    const taskId = this.ledger.start(agentId, preset, parent?.taskId)
+    const controller = new AbortController()
+    const turn: Turn = { agentId, taskId, controller, result: Promise.resolve('') }
+    this.turns.set(agentId, turn)
+    turn.result = this.run(turn, options)
+    void turn.result.catch(() => {})
+    return turn
+  }
+
+  send(input: Params<'agents.send'>) {
+    const actor = this.graph.get(input.agentId)
+    const { taskId, agentId } = this.start({ actor, delegated: actor.kind === 'delegated', message: input.message, preset: input.preset ?? 'medium' })
+    return { taskId, agentId }
+  }
+
+  delegate(input: Params<'agents.delegate'>, parent?: Turn) {
+    const { agentId, childId, message, preset, ...options } = input
+    if (!parent) this.idle(agentId)
+    if (parent && this.ledger.get(parent.taskId).remaining <= 0) throw new Rejected('credits.insufficient')
+    const actor = childId ? this.graph.get(childId) : this.graph.create({ parent: agentId, ...options }, true)
+    if (actor.parent !== agentId || actor.kind !== 'delegated') throw new Rejected('agent.notChild')
+    if (childId && Object.keys(options).length) {
+      this.idle(childId)
+      this.graph.update({ agentId: childId, ...options })
+    }
+    const turn = this.start({ actor: this.graph.get(actor.id), message, preset, parent, delegated: true })
+    this.events.publish({ type: 'agent.delegated', agentId, payload: { from: agentId, to: actor.id, taskId: turn.taskId } })
+    return turn
+  }
+
+  private target(from: string, to?: string) {
+    const actor = this.graph.get(from)
+    if (to && !this.graph.connected(from, to)) throw new Rejected('agent.notConnected')
+    const target = to ?? actor.parent
+    if (!target) throw new Rejected('agent.noParent')
+    const agent = this.graph.get(target)
+    if (['endash.providers.acp','endash.providers.codex'].includes(agent.provider)) {
+      throw new Rejected('providers.readOnlyUnavailable')
+    }
+    return agent
+  }
+
+  ask(from: string, question: string, to?: string) {
+    const actor = this.graph.get(from)
+    const target = this.target(from, to)
+    const { taskId, agentId } = this.start({ actor, question: target, consult: !!to, message: question, preset: 'medium' })
+    return { taskId, agentId }
+  }
+
+  private async query(turn: Turn, target: Agent, question: string, consult = false) {
+    const { agentId: from, taskId } = turn
+    const to = target.id
+    this.events.publish({ type: consult ? 'agent.consulted' : 'agent.asked', agentId: from, payload: { from, to, question } })
+    const ctx = this.context(turn, target, true)
+    ctx.messages.push({ role: 'user', content: question })
+    const answer = await this.loop.run(ctx, () => {})
+    this.record({ agentId: to, taskId, role: 'user', content: question })
+    this.record({ agentId: to, taskId, role: 'assistant', content: answer })
+    return answer
+  }
+
+  private async run(turn: Turn, options: Start) {
+    const { taskId, agentId, controller } = turn
+    const { actor, message, parent, question, delegated } = options
+    const local = { taskId, agentId }
+    const interrupt = () => controller.abort()
+    parent?.controller.signal.addEventListener('abort', interrupt, { once: true })
+    try {
+      this.record({ ...local, role: 'user', content: message })
+      this.graph.status(agentId, 'thinking')
+      const record = (role: 'assistant' | 'tool', content: string) => this.record({ ...local, role, content })
+      const answer = question ? await this.query(turn, question, message, options.consult)
+        : await this.loop.run(this.context(turn, actor, false), record)
+      controller.signal.throwIfAborted()
+      if (question) record('assistant', answer)
+      this.graph.status(agentId, 'finishing')
+      const reminder = delegated ? notice('agent.childRetained', { childId: agentId }) : undefined
+      if (delegated && actor.parent && !parent) {
+        this.record({ agentId: actor.parent, taskId, role: 'tool', content: answer, notice: reminder })
+      }
+      this.events.publish({ type: 'task.completed', agentId, payload: { ...local, answer, notice: reminder } })
+      this.graph.status(agentId, this.ledger.level(taskId) === 'overBudget' ? 'overBudget' : 'done')
+      return answer
+    } catch (error) {
+      if (controller.signal.aborted) {
+        this.events.publish({ type: 'task.stopped', agentId, payload: local })
+        this.graph.status(agentId, 'idle')
+      } else {
+        this.events.publish({ type: 'task.failed', agentId, payload: { ...local, notice: failure(error) } })
+        this.graph.status(agentId, 'error')
+      }
+      throw error
+    } finally {
+      this.ledger.close(taskId)
+      parent?.controller.signal.removeEventListener('abort', interrupt)
+      this.turns.delete(agentId)
+    }
+  }
+
+  private context(turn: Turn, agent: Agent, readOnly: boolean): Invocation {
+    const { agentId, taskId, controller: { signal } } = turn
+    const messages: ModelMessage[] = this.graph.context(agent.id).map(m => ({
+      role: m.role === 'tool' ? 'assistant' : m.role,
+      content: m.notice ? JSON.stringify({ content: m.content, notice: m.notice }) : m.content,
+    }))
+    const wait = async () => {
+      const paused = this.core.limit.paused
+      if (paused) this.graph.status(agentId, 'waiting')
+      await this.core.limit.wait(signal)
+      if (this.ledger.level(taskId) === 'overBudget') this.graph.status(agentId, 'overBudget')
+      else if (paused || this.graph.get(agentId).status === 'waiting') this.graph.status(agentId, 'thinking')
+    }
+    return {
+      agent, signal, taskId, messages, readOnly, tools: {}, wait,
+      delta: text => {
+        if (!signal.aborted) this.events.publish({ type: 'agent.delta', agentId, payload: { taskId, agentId, text } })
+      },
+      authorize: async (action, target) => {
+        if (readOnly) return false
+        await wait()
+        if (this.ledger.level(taskId) === 'overBudget' && action !== 'read') return false
+        const request = { action, target, agentId }
+        const decision = this.core.permissions.check(request)
+        if (decision !== 'ask') return decision === 'allow'
+        this.graph.status(agentId, 'waiting')
+        const approved = await this.core.approvals.ask(request, signal)
+        await wait()
+        return approved && this.core.permissions.check(request) !== 'deny'
+      },
+      activity: (tool, callId, done) => {
+        const payload = { taskId, tool, callId }
+        if (done === undefined) {
+          this.graph.status(agentId, 'usingTool')
+          this.events.publish({ type: 'tool.started', agentId, payload })
+        } else {
+          this.events.publish({ type: 'tool.completed', agentId, payload: { ...payload, success: done } })
+          this.graph.status(agentId, 'thinking')
+        }
+      },
+      delegate: async input => {
+        const params = aiMethods['agents.delegate'].params.parse({ ...input, agentId })
+        this.graph.status(agentId, 'delegating')
+        const child = this.delegate(params, turn)
+        const answer = await child.result
+        return { childId: child.agentId, answer, notice: notice('agent.childRetained', { childId: child.agentId }) }
+      },
+      question: (question, to) => this.query(turn, this.target(agentId, to), question, !!to),
+      remove: id => {
+        this.idle(id)
+        const child = this.graph.get(id)
+        if (child.kind !== 'delegated' || child.parent !== agentId) throw new Rejected('agent.notChild')
+        this.graph.delete(id)
+      },
+    }
+  }
+}

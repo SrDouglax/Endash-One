@@ -1,3 +1,4 @@
+import type { Invocation } from '../ai/contracts.js'
 import type { z } from 'zod'
 import type { Declaration, Input, Kind, Operation, Output, Theme } from '@endash/plugin-sdk'
 import type { SkillInfo } from '@endash/protocol'
@@ -5,7 +6,7 @@ import type { Session } from '../protocol/registry.js'
 
 export type Skill = SkillInfo & { content: string }
 type Contracts = {
-  [K in Operation]: { invoke(input: Input<K>, session?: Session): Promise<Output<K>> }
+  [K in Operation]: { invoke(input: Input<K>, session?: Session, context?: Invocation): Promise<Output<K>> }
 } & {
   theme: { theme: Theme }
   skill: { skill: Skill }
@@ -18,7 +19,7 @@ export type Entry<K extends Kind> = {
   owner: string
   id: string
   declaration: Declaration<K>
-} & Contracts[K]
+} & Contracts[K] & (K extends 'tool' ? { parameters?: z.ZodObject } : {})
 
 export interface Extensions {
   add<K extends Kind>(kind: K, entry: Entry<K>): void

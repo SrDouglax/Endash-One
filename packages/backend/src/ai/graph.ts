@@ -1,0 +1,140 @@
+import { randomUUID } from 'node:crypto'
+import { realpathSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { relative, resolve } from 'node:path'
+import type { Agent, AgentMessage, AgentStatus, Params } from '@endash/protocol'
+import type { EventBus } from '../events.js'
+import { notice, Rejected } from './errors.js'
+
+export const modes = ['ask','read','folder','full'] as const
+export function within(folder: string, target: string) {
+  const path = relative(folder, target)
+  return path !== '..' && !path.startsWith('../')
+}
+
+export class Graph {
+  readonly agents = new Map<string, Agent>()
+  private readonly links = new Map<string, Params<'agents.connect'>>()
+  private readonly messages = new Map<string, AgentMessage[]>()
+
+  constructor(private readonly events: EventBus) {
+    events.subscribe(0, event => {
+      switch (event.type) {
+        case 'agent.created':
+        case 'agent.updated':
+          this.agents.set(event.payload.id, { ...event.payload })
+          break
+        case 'agent.deleted':
+          this.agents.delete(event.payload.agentId)
+          for (const [key, edge] of this.links) {
+            if ([edge.from, edge.to].includes(event.payload.agentId)) this.links.delete(key)
+          }
+          break
+        case 'agent.connected':
+          this.links.set(this.key(event.payload), event.payload)
+          break
+        case 'agent.disconnected':
+          this.links.delete(this.key(event.payload))
+          break
+        case 'agent.status':
+          this.get(event.payload.agentId).status = event.payload.status
+          break
+        case 'agent.message': {
+          const list = this.messages.get(event.payload.agentId) ?? []
+          list.push(event.payload)
+          this.messages.set(event.payload.agentId, list)
+        }
+      }
+    })
+    if (!this.agents.has('main')) this.events.publish({ type: 'agent.created', agentId: 'main', payload: {
+      id: 'main', parent: null, kind: 'main', mode: 'read', folder: realpathSync(homedir()),
+      status: 'idle', depth: 4, provider: 'endash.providers.openai', model: 'gpt-4.1-mini',
+    } })
+    for (const agent of this.agents.values()) {
+      if (!['idle','done','error'].includes(agent.status)) this.status(agent.id, 'idle')
+    }
+  }
+
+  list() {
+    return { agents: [...this.agents.values()], links: [...this.links.values()] }
+  }
+
+  context(id: string) {
+    return this.messages.get(id) ?? []
+  }
+
+  get(id: string) {
+    const agent = this.agents.get(id)
+    if (!agent) throw new Rejected('agent.unknown')
+    return agent
+  }
+
+  status(agentId: string, status: AgentStatus) {
+    if (this.get(agentId).status !== status) {
+      this.events.publish({ type: 'agent.status', agentId, payload: { agentId, status } })
+    }
+  }
+
+  private key({ from, to }: Params<'agents.connect'>) {
+    return JSON.stringify([from, to].sort())
+  }
+
+  connected(from: string, to: string) {
+    return this.links.has(this.key({ from, to }))
+  }
+
+  link(edge: Params<'agents.connect'>, connect: boolean) {
+    this.get(edge.from)
+    this.get(edge.to)
+    if (edge.from === edge.to) throw new Rejected('agent.selfConnection')
+    this.events.publish({ type: connect ? 'agent.connected' : 'agent.disconnected', agentId: edge.from, payload: edge })
+  }
+
+  private folder(root: string, folder?: string) {
+    try {
+      return realpathSync(resolve(root, folder ?? '.'))
+    } catch {
+      throw new Rejected('agent.invalidFolder')
+    }
+  }
+
+  private validate(agent: Agent, parent?: Agent) {
+    if (!statSync(agent.folder, { throwIfNoEntry: false })?.isDirectory()) throw new Rejected('agent.invalidFolder')
+    if (!parent) return
+    if (agent.depth >= parent.depth || agent.depth < 0) throw new Rejected('agent.depthExceeded')
+    if (modes.indexOf(agent.mode) > modes.indexOf(parent.mode)) throw new Rejected('permissions.parentCap')
+    if (!within(parent.folder, agent.folder)) throw new Rejected('agent.folderOutsideParent')
+  }
+
+  create(input: Params<'agents.create'>, delegated = false) {
+    const parent = this.get(input.parent)
+    const agent: Agent = {
+      id: randomUUID(), parent: parent.id, kind: delegated ? 'delegated' : 'canvas',
+      mode: input.mode ?? parent.mode, depth: input.depth ?? parent.depth - 1,
+      folder: this.folder(parent.folder, input.folder), status: 'idle',
+      model: input.model ?? parent.model, provider: input.provider ?? parent.provider,
+    }
+    this.validate(agent, parent)
+    this.events.publish({ type: 'agent.created', agentId: agent.id, payload: agent })
+    return agent
+  }
+
+  update({ agentId, ...patch }: Params<'agents.update'>) {
+    const current = this.get(agentId)
+    const next = { ...current, ...patch, folder: this.folder(current.folder, patch.folder) }
+    this.validate(next, next.parent ? this.get(next.parent) : undefined)
+    for (const child of this.agents.values()) if (child.parent === agentId) this.validate(child, next)
+    this.events.publish({ type: 'agent.updated', agentId, payload: next })
+    if (next.mode === 'full' && current.mode !== next.mode) {
+      this.events.publish({ type: 'agent.notice', agentId, payload: { agentId, notice: notice('permissions.fullWarning') } })
+    }
+    return next
+  }
+
+  delete(agentId: string) {
+    if (!this.get(agentId).parent || [...this.agents.values()].some(a => a.parent === agentId)) {
+      throw new Rejected('agent.hasDependents')
+    }
+    this.events.publish({ type: 'agent.deleted', agentId, payload: { agentId } })
+  }
+}

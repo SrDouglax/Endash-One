@@ -1,3 +1,4 @@
+import type { TrustedPlugin } from './trusted.js'
 import { basename, join } from 'node:path'
 import { renameSync, mkdtempSync } from 'node:fs'
 import { watch, type FSWatcher } from 'chokidar'
@@ -18,7 +19,7 @@ import type { PluginStorage } from './storage.js'
 
 interface Active {
   pkg: Package
-  host: PluginProcess
+  host?: PluginProcess
   since: number
 }
 
@@ -33,6 +34,7 @@ export interface PluginManager {
 }
 
 export class Manager implements PluginManager {
+  private readonly trusted = new Map<string, TrustedPlugin>()
   private readonly running = new Map<string, Active>()
   private readonly records = new Map<string, PluginInfo>()
   private readonly retries = new Map<string, NodeJS.Timeout>()
@@ -55,6 +57,12 @@ export class Manager implements PluginManager {
     private readonly log: Logger,
   ) {
     this.contributions = new Contributions(registry, events, storage, log)
+  }
+
+  registerBuiltin(plugin: TrustedPlugin) {
+    const { id } = plugin.manifest
+    if (!id.startsWith('endash.') || this.trusted.has(id)) throw new Error('plugins.invalidBuiltin')
+    this.trusted.set(id, plugin)
   }
 
   async start() {
@@ -102,7 +110,7 @@ export class Manager implements PluginManager {
     if (!active) return
     this.running.delete(id)
     this.registry.remove(id)
-    await active.host.stop()
+    await active.host?.stop()
     this.announce(id, 'stopped')
   }
 
@@ -136,6 +144,13 @@ export class Manager implements PluginManager {
     const { id, migrations, permissions } = pkg.manifest
     this.announce(id, 'starting')
     info.status = 'starting'
+    const builtin = this.trusted.get(id)
+    if (builtin) {
+      builtin.activate(this.registry)
+      this.running.set(id, { pkg, since: Date.now() })
+      this.announce(id, 'started', { pid: process.pid })
+      return
+    }
     let startup: Effect[] | undefined = []
     const host: PluginProcess = new HostProcess(
       effect => {
@@ -158,13 +173,16 @@ export class Manager implements PluginManager {
       await host.stop()
       this.announce(id, 'failed')
       info.status = 'failed'
-      info.reason = 'Activation failed'
+      info.reason = 'plugins.activationFailed'
       this.retry(id)
     }
   }
 
   private async sync(force?: string) {
     const packages = this.catalog.scan()
+    for (const [id, { manifest }] of this.trusted) {
+      packages.set(id, { builtin: true, root: '', hash: manifest.version, manifest })
+    }
     const order = new Set<string>()
     const visit = (id: string, stack = new Set<string>()): boolean => {
       if (order.has(id)) return true
@@ -203,10 +221,10 @@ export class Manager implements PluginManager {
       const old = this.records.get(id)
       if (!old) this.announce(id, 'discovered')
       const enabled = this.preferences.plugin(id)
-      const info: PluginInfo = { manifest, builtin, enabled, status: enabled ? 'blocked' : 'disabled' }
+      const info: PluginInfo = { manifest, builtin, execution: this.trusted.has(id) ? 'trusted' : 'sandbox', enabled, status: enabled ? 'blocked' : 'disabled' }
       if (this.retries.has(id)) info.status = 'restarting'
       else if (enabled && !order.has(id)) {
-        info.reason = 'Missing, disabled, incompatible or cyclic dependency'
+        info.reason = 'plugins.dependencyBlocked'
         if (old?.status !== 'blocked') this.announce(id, 'blocked')
       }
       this.records.set(id, info)
@@ -214,7 +232,7 @@ export class Manager implements PluginManager {
     for (const id of order) {
       const info = this.info(id)
       if (Object.keys(info.manifest.dependencies).some(dep => !this.running.has(dep))) {
-        info.reason = 'Dependency failed to start'
+        info.reason = 'plugins.dependencyFailed'
         this.announce(id, 'blocked')
         continue
       }
@@ -222,7 +240,7 @@ export class Manager implements PluginManager {
       const active = this.running.get(id)
       if (active) {
         info.status = 'running'
-        info.pid = active.host.pid
+        info.pid = active.host?.pid ?? process.pid
         if (reload.has(id)) this.announce(id, 'reloaded', { pid: info.pid })
       }
     }

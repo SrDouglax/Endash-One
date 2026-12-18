@@ -6,6 +6,7 @@ export interface Encryption {
 }
 
 export interface CredentialVault {
+  has(name: string): boolean
   get(name: string): Promise<string | undefined>
   set(name: string, value: string): Promise<void>
   delete(name: string): void
@@ -17,6 +18,10 @@ export class EncryptedVault implements CredentialVault {
   private requireEncryption() {
     if (!this.encryption) throw new Error('Credentials require the desktop keyring')
     return this.encryption
+  }
+
+  has(name: string) {
+    return this.store.read(name) !== undefined
   }
 
   async get(name: string) {

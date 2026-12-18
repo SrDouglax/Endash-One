@@ -6,7 +6,9 @@ const text = z.string()
 export const operations = {
   provider: {
     input: z.strictObject({ model: text, messages: z.array(z.object({ role: text, content: text })) }),
-    output: z.strictObject({ content: text, usage: args.optional() }),
+    output: z.strictObject({ content: text, usage: args.optional(), calls: z.array(z.strictObject({
+      id: text, name: text, input: args,
+    })).optional() }),
   },
   tool: { input: args, output: z.json() },
   method: { input: args, output: z.json() },

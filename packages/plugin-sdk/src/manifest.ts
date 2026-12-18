@@ -6,8 +6,8 @@ export const engineVersion = '1.0.0'
 const path = z.string().max(240).regex(/^(?:[\w-]+\/)*[\w-][\w.-]*$/)
 const label = z.string().trim().min(1).max(256)
 const base = { id: identifier, feature: identifier.optional() }
-const fields = z.record(identifier, z.enum(['string', 'number', 'boolean', 'json']))
-const callable = { ...base, description: label }
+const fields = z.record(z.string().max(80).regex(/^[a-z][a-zA-Z0-9.-]*$/), z.enum(['string', 'number', 'boolean', 'json']))
+const callable = { ...base, description: z.string().trim().min(1).max(4096) }
 export const contributionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('provider'), ...callable, models: z.array(label) }),
   z.strictObject({ kind: z.literal('tool'), ...callable, input: fields }),

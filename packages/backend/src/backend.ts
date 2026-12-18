@@ -1,5 +1,6 @@
-import { BaseCore, type ProtectedCore } from './core/index.js'
-import { EncryptedVault, type Encryption } from './core/vault.js'
+import { AIService } from './ai/service.js'
+import type { ProtectedCore } from './core/index.js'
+import type { Encryption } from './core/vault.js'
 import { PersistentEventBus, type EventBus } from './events.js'
 import { LocalHome } from './home.js'
 import { FileLogger, type Logger } from './logging.js'
@@ -20,7 +21,7 @@ export class LocalBackend implements Backend {
 
   private constructor(
     readonly url: string,
-    readonly core: ProtectedCore,
+    private readonly ai: AIService,
     readonly extensions: ExtensionService,
     private readonly store: Store,
     private readonly events: EventBus,
@@ -28,13 +29,15 @@ export class LocalBackend implements Backend {
     private readonly log: Logger,
   ) {}
 
+  get core() { return this.ai.core }
+
   static async start(options: ServerOptions, encryption?: Encryption): Promise<Backend> {
     const home = new LocalHome()
     const log = new FileLogger(home)
     const store = new SQLiteStore(home)
     const events = new PersistentEventBus(store)
     const extensions = new ExtensionService(home, events, log)
-    const core = new BaseCore(new EncryptedVault(store.credentials, encryption), extensions.history)
+
     const registry = extensions.methods
     const server = new LocalServer(registry, events, log)
     const { version } = manifest
@@ -51,10 +54,11 @@ export class LocalBackend implements Backend {
 
     try {
       events.publish({ type: 'server.started', payload: { version } })
+      const ai = new AIService(home, store, events, extensions, encryption)
       await extensions.plugins.start()
       const url = await server.listen(options)
       log.info('Backend started', { url })
-      return new LocalBackend(url, core, extensions, store, events, server, log)
+      return new LocalBackend(url, ai, extensions, store, events, server, log)
     } catch (error) {
       await extensions.close()
       await server.close()
@@ -70,6 +74,7 @@ export class LocalBackend implements Backend {
 
   private async shutdown() {
     try {
+      await this.ai.runtime.stopAll()
       await this.extensions.close()
       this.events.publish({ type: 'server.stopped', payload: {} })
     } finally {

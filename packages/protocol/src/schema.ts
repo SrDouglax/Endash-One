@@ -1,3 +1,4 @@
+import { aiEvents, aiMethods } from './ai.js'
 import { extensionEvents, extensionMethods } from './extensions.js'
 import { z } from 'zod'
 
@@ -20,6 +21,7 @@ export const eventTypes = {
   'server.started': z.strictObject({ version: z.string() }),
   'server.stopped': z.strictObject({}),
   ...extensionEvents,
+  ...aiEvents,
 }
 
 function envelope<K extends keyof typeof eventTypes>(type: K) {
@@ -35,6 +37,7 @@ export type EventDraft = Draft<BackendEvent>
 
 export const methods = {
   ...extensionMethods,
+  ...aiMethods,
   ping: {
     params: z.strictObject({}),
     result: z.literal('pong'),

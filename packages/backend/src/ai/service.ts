@@ -1,0 +1,112 @@
+import { BaseCore } from '../core/index.js'
+import { EncryptedVault, type Encryption } from '../core/vault.js'
+import { CreditPolicy } from '../core/limit.js'
+import { Inbox, PermissionEngine } from '../core/permissions.js'
+import type { EventBus } from '../events.js'
+import type { ExtensionService } from '../extensions/service.js'
+import type { Home } from '../home.js'
+import type { Store } from '../store/index.js'
+import { Providers } from '../providers/index.js'
+import { BuiltinTools } from './tools.js'
+import { Graph } from './graph.js'
+import { Ledger } from './ledger.js'
+import { ModelLoop } from './loop.js'
+import { Runtime } from './runtime.js'
+
+export class AIService {
+  readonly core: BaseCore
+  readonly runtime: Runtime
+
+  constructor(home: Home, store: Store, events: EventBus, extensions: ExtensionService, encryption?: Encryption) {
+    const { methods, registry, plugins, history } = extensions
+    const graph = new Graph(events)
+    const limit = new CreditPolicy(events)
+    const permissions = new PermissionEngine(graph, home, events)
+    const inbox = new Inbox(events)
+    const vault = new EncryptedVault(store.credentials, encryption)
+    this.core = new BaseCore(vault, history, permissions, inbox, limit)
+    const ledger = new Ledger(events, limit)
+    const runtime = new Runtime(graph, ledger, this.core, events, new ModelLoop(registry, ledger))
+    this.runtime = runtime
+    const providers = new Providers(events, vault)
+    plugins.registerBuiltin(providers)
+    plugins.registerBuiltin(new BuiltinTools(home, this.core, (agentId, content) => {
+      events.publish({ type: 'agent.suggestion', agentId, payload: { agentId, content } })
+    }))
+
+    methods.register('providers.list', () => providers.list(registry))
+    methods.register('providers.configure', config => {
+      providers.configure(config)
+      return true
+    })
+    methods.register('providers.setKey', async ({ id, key }) => {
+      await providers.key(id, key)
+      return true as const
+    })
+    methods.register('providers.deleteKey', async ({ id }) => {
+      await providers.key(id)
+      return true as const
+    })
+    methods.register('agents.list', () => graph.list())
+    methods.register('agents.create', input => graph.create(input))
+    methods.register('agents.update', input => {
+      runtime.idle(input.agentId)
+      return graph.update(input)
+    })
+    methods.register('agents.connect', edge => {
+      graph.link(edge, true)
+      return true
+    })
+    methods.register('agents.disconnect', edge => {
+      graph.link(edge, false)
+      return true
+    })
+    methods.register('agents.delete', ({ agentId }) => {
+      runtime.idle(agentId)
+      graph.delete(agentId)
+      return true
+    })
+    methods.register('agents.send', input => runtime.send(input))
+    methods.register('agents.delegate', input => {
+      const { agentId, taskId } = runtime.delegate(input)
+      return { agentId, taskId }
+    })
+    methods.register('agents.askParent', ({ agentId, question }) => runtime.ask(agentId, question))
+    methods.register('agents.consult', ({ from, to, question }) => runtime.ask(from, question, to))
+    methods.register('agents.stop', ({ agentId }) => {
+      runtime.stop(agentId)
+      return true
+    })
+    methods.register('agents.stopAll', async () => {
+      await runtime.stopAll()
+      return true as const
+    })
+    methods.register('agents.context', ({ agentId }) => graph.context(agentId))
+    methods.register('agents.history', ({ agentId, after }) =>
+      Array.from(store.readAfter(after ?? 0)).filter(event => event.agentId === agentId))
+    methods.register('permissions.get', () => permissions.policy)
+    methods.register('permissions.set', policy => {
+      permissions.configure(policy)
+      return true
+    })
+    methods.register('permissions.check', request => permissions.check(request))
+    methods.register('permissions.mode', input => {
+      runtime.idle(input.agentId)
+      return graph.update(input)
+    })
+    methods.register('approvals.list', () => inbox.pending())
+    methods.register('approvals.resolve', ({ id, allowed }) => {
+      inbox.resolve(id, allowed)
+      return true
+    })
+    methods.register('credits.status', () => ledger.status())
+    methods.register('credits.configure', settings => {
+      limit.configure(settings)
+      return true
+    })
+    methods.register('credits.confirm', () => {
+      limit.confirm()
+      return true
+    })
+  }
+}

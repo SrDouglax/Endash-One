@@ -1,0 +1,61 @@
+import { Readable, Writable } from 'node:stream'
+import { ClientApp, ndJsonStream, PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
+import type { Answer, Invocation } from '../ai/contracts.js'
+import { worker } from './worker.js'
+
+export async function acp(ctx: Invocation, prompt: string, path: string, args: string[] = []): Promise<Answer> {
+  const child = worker(path, args, ctx.agent.folder)
+  const stream = ndJsonStream(Writable.toWeb(child.stdin), Readable.toWeb(child.stdout))
+  const answer: Answer = { content: '' }
+  const app = new ClientApp()
+  app.onRequest('session/request_permission', async ({ params }) => {
+    const tool = params.toolCall
+    const option = params.options.find(o => o.kind === 'allow_once')
+    const locations = tool.locations ?? []
+    let allowed = !ctx.readOnly && !!option
+    if (allowed && ['read','edit','delete','move'].includes(tool.kind ?? '')) {
+      allowed = locations.length > 0
+      for (const file of locations) {
+        if (!await ctx.authorize(tool.kind === 'read' ? 'read' : 'write', file.path)) {
+          allowed = false
+          break
+        }
+      }
+    } else if (allowed) allowed = await ctx.authorize('execute', tool.title || 'acp.tool')
+    return allowed && option ? { outcome: { outcome: 'selected', optionId: option.optionId } }
+      : { outcome: { outcome: 'cancelled' } }
+  })
+  app.onNotification('session/update', ({ params: { update } }) => {
+    if (update.sessionUpdate === 'agent_message_chunk' && update.content.type === 'text') {
+      answer.content += update.content.text
+      ctx.delta(update.content.text)
+    }
+    if (update.sessionUpdate === 'tool_call') ctx.activity(update.kind ?? 'acp', update.toolCallId)
+    if (update.sessionUpdate === 'tool_call_update' && ['completed','failed'].includes(update.status ?? '')) {
+      ctx.activity(update.kind ?? 'acp', update.toolCallId, update.status === 'completed')
+    }
+    if (update.sessionUpdate === 'usage_update' && update.cost?.currency === 'USD') answer.usage = { usd: update.cost.amount }
+  })
+  const connection = app.connect(stream)
+  const { agent } = connection
+  let sessionId = ''
+  const abort = () => {
+    if (sessionId) void agent.notify('session/cancel', { sessionId }).catch(() => {})
+    connection.close()
+    child.kill()
+  }
+  ctx.signal.addEventListener('abort', abort, { once: true })
+  try {
+    await agent.request('initialize', { protocolVersion: PROTOCOL_VERSION, clientCapabilities: {} })
+    const session = await agent.request('session/new', { cwd: ctx.agent.folder, mcpServers: [] })
+    sessionId = session.sessionId
+    const model = session.configOptions?.find(c => c.category === 'model')
+    if (model) await agent.request('session/set_config_option', { sessionId, configId: model.id, value: ctx.agent.model })
+    await agent.request('session/prompt', { sessionId, prompt: [{ type: 'text', text: prompt }] })
+    return answer
+  } finally {
+    ctx.signal.removeEventListener('abort', abort)
+    connection.close()
+    child.kill()
+  }
+}
